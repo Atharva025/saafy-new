@@ -797,14 +797,114 @@ input[type="range"]:hover::-moz-range-thumb {
   padding-block: clamp(var(--space-4), 3vw, var(--space-8));
 }
 
+/* ── Global Responsive Utilities ────────────────────────────────── */
+
+/* Fluid content horizontal padding used by page-level containers */
+:root {
+  --content-px:  clamp(12px, 4vw, 40px);
+  --content-py:  clamp(88px, 12vw, 100px);   /* top offset for fixed header */
+
+  /* Fluid type scale */
+  --text-2xs: clamp(0.62rem, 1.5vw, 0.72rem);   /* 10-11.5px */
+  --text-xs:  clamp(0.70rem, 1.8vw, 0.80rem);   /* 11-13px */
+  --text-sm:  clamp(0.78rem, 2.0vw, 0.875rem);  /* 12.5-14px */
+  --text-base:clamp(0.875rem,2.2vw, 1rem);       /* 14-16px */
+  --text-lg:  clamp(1rem,   2.5vw, 1.125rem);   /* 16-18px */
+  --text-xl:  clamp(1.1rem, 3.0vw, 1.35rem);    /* 17.6-21.6px */
+  --text-2xl: clamp(1.3rem, 3.8vw, 1.75rem);    /* 20.8-28px */
+  --text-3xl: clamp(1.5rem, 4.5vw, 2.25rem);    /* 24-36px */
+  --text-4xl: clamp(1.8rem, 5.5vw, 3rem);       /* 28.8-48px */
+}
+
+/* Kill 300ms tap-delay on all interactive elements */
+button, a, [role="button"], input, select, textarea, label {
+  touch-action: manipulation;
+}
+
+/* Responsive modal sizing */
+.modal-content {
+  width: min(92vw, 480px);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+@media (max-width: 359px) {
+  .modal-content {
+    width: 96vw;
+    max-height: 95dvh;
+    border-radius: 16px;
+    padding: 20px 16px;
+  }
+}
+
+/* Fluid section headings */
+.section-heading {
+  font-size: var(--text-2xl) !important;
+}
+
+/* Scrollable containers: momentum scrolling on iOS */
+.scroll-x, .carousel-track, .category-nav-ribbon {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Ensure images never overflow their container */
+img {
+  max-width: 100%;
+}
+
+/* Prevent horizontal overflow at page level */
+body {
+  overflow-x: hidden;
+}
+
 /* ── Responsive ─────────────────────────────────────────────────── */
 
-/* Tablet — collapse sidebar */
-@media (max-width: 1024px) {
+/* ── Tablet (640px – 1023px) ── */
+@media (min-width: 640px) and (max-width: 1023px) {
+  /* Sidebar collapses to icon-only mode */
   .app-sidebar {
     width: var(--layout-sidebar-collapsed);
   }
+
+  /* Main content accounts for narrower sidebar */
+  .main-content {
+    padding-left: clamp(16px, 3vw, 24px) !important;
+    padding-right: clamp(16px, 3vw, 24px) !important;
+  }
+
+  /* Cards: let them shrink comfortably */
+  .card-title {
+    font-size: clamp(0.85rem, 2vw, 1rem);
+  }
+
+  /* Hide verbose header labels on tablet */
+  .header-greeting {
+    display: none !important;
+  }
 }
+
+/* ── Desktop ≥ 1024px ── */
+@media (min-width: 1024px) {
+  /* Sidebar at full width */
+  .app-sidebar {
+    width: var(--layout-sidebar-width);
+  }
+}
+
+/* ── Wide Desktop 2xl ≥ 1536px ── */
+@media (min-width: 1536px) {
+  /* Increase base font sizes slightly for large displays */
+  :root {
+    --text-base: 1.05rem;
+    --text-lg:   1.2rem;
+    --text-xl:   1.45rem;
+  }
+
+  .main-content {
+    padding-left: clamp(32px, 4vw, 60px) !important;
+    padding-right: clamp(32px, 4vw, 60px) !important;
+  }
+}
+
 
 /* Mobile — hide sidebar */
 @media (max-width: 640px) {
@@ -1582,4 +1682,245 @@ input[type="range"]:hover::-moz-range-thumb {
 :root:not([data-theme="dark"]) .logo-text,
 [data-theme="light"] .logo-text {
   background-image: linear-gradient(135deg, #1A1614 30%, var(--color-accent) 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PREMIUM DEPTH PASS
+   A shared layer for the web experience.  It intentionally reuses the existing
+   palette, type, and skeuomorphic tokens—only hierarchy, tactility, and polish
+   are enhanced here.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --premium-hairline: rgba(255, 255, 255, 0.10);
+  --premium-shadow-soft: 0 18px 42px -28px var(--ske-shadow-deep);
+  --premium-shadow-float: 0 28px 72px -32px var(--ske-shadow-deep);
+  --premium-highlight: inset 0 1px 0 var(--ske-highlight-strong);
+}
+
+[data-theme="dark"] {
+  --premium-hairline: rgba(255, 233, 213, 0.09);
+}
+
+/* Give the entire product a deliberate backdrop and keep its layers separated. */
+.app-shell {
+  background:
+    radial-gradient(900px circle at 3% -12%, var(--color-accent-subtle), transparent 52%),
+    radial-gradient(720px circle at 100% 15%, var(--color-brand-subtle), transparent 48%),
+    var(--color-paper);
+}
+
+.app-sidebar,
+.app-header,
+.app-player {
+  isolation: isolate;
+}
+
+.app-sidebar::after,
+.app-header::after,
+.app-player::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border: 1px solid var(--premium-hairline);
+  border-radius: inherit;
+  box-shadow: var(--premium-highlight);
+  opacity: 0.72;
+}
+
+.app-sidebar {
+  box-shadow: 12px 0 30px -28px var(--ske-shadow-deep), var(--premium-highlight);
+}
+
+.app-header {
+  box-shadow: 0 14px 30px -32px var(--ske-shadow-deep), var(--premium-highlight);
+}
+
+.app-content,
+.main-content {
+  position: relative;
+}
+
+.app-content::before,
+.main-content::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, var(--premium-hairline), transparent 18%, transparent 82%, var(--premium-hairline));
+  opacity: 0.32;
+  mask-image: linear-gradient(to bottom, black, transparent 24%);
+}
+
+/* Cards, panels, sheets, and menus gain a visible top edge and a softer lift. */
+.ske-card,
+.ske-float,
+.modal-content,
+[role="dialog"] > div {
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-ske-md), var(--premium-shadow-soft), var(--premium-highlight);
+}
+
+.ske-card:hover,
+.ske-lift:hover {
+  box-shadow: var(--shadow-ske-lg), var(--premium-shadow-float), var(--premium-highlight);
+}
+
+.ske-float,
+.modal-content {
+  box-shadow: var(--shadow-ske-lg), var(--premium-shadow-float), var(--premium-highlight);
+}
+
+/* Make all interactive controls feel like part of the same crafted system. */
+button,
+[role="button"],
+.icon-btn,
+.icon-button,
+.mobile-nav-tab,
+.carousel-arrow,
+.bottom-sheet-btn {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icon-btn,
+.icon-button,
+.carousel-arrow,
+.bottom-sheet-btn {
+  border: 1px solid transparent;
+  box-shadow: var(--premium-highlight);
+}
+
+.icon-btn:hover,
+.icon-button:hover,
+.carousel-arrow:hover,
+.bottom-sheet-btn:hover {
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-ske-sm), var(--premium-highlight);
+}
+
+.icon-btn.active,
+.mobile-nav-tab.active {
+  box-shadow: 0 10px 24px -10px var(--color-accent-border), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Inputs retain their current colors but read as inset, premium controls. */
+input:not([type="range"]),
+textarea,
+select {
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-ske-inset-sm), inset 0 1px 0 var(--ske-inner-shadow);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base), background-color var(--transition-base);
+}
+
+input:not([type="range"]):hover,
+textarea:hover,
+select:hover {
+  border-color: var(--color-accent-border);
+}
+
+input:not([type="range"]):focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-ske-inset-sm), 0 0 0 3px var(--color-accent-subtle);
+}
+
+/* Album art and media thumbnails receive a consistent framed, elevated finish. */
+.ske-art,
+.artwork-3d-card,
+.cover-edit-overlay {
+  border: 1px solid var(--premium-hairline);
+  box-shadow: var(--shadow-ske-sm), 0 12px 22px -16px var(--ske-shadow-deep), var(--premium-highlight);
+}
+
+.ske-art:hover,
+.artwork-3d-card:hover {
+  box-shadow: var(--shadow-ske-md), 0 24px 36px -22px var(--ske-shadow-deep), var(--premium-highlight);
+}
+
+/* Tables and song rows obtain a quiet, readable rhythm without changing layouts. */
+.playlist-track-row,
+.song-row,
+.track-row,
+[class*="song-row"],
+[class*="track-row"] {
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  transition: background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
+}
+
+.playlist-track-row:hover,
+.song-row:hover,
+.track-row:hover,
+[class*="song-row"]:hover,
+[class*="track-row"]:hover {
+  border-color: var(--color-border);
+  box-shadow: 0 10px 18px -18px var(--ske-shadow-deep), inset 0 1px 0 var(--premium-hairline);
+  transform: translateX(2px);
+}
+
+/* Persistent player: a confident floating control deck rather than a flat footer. */
+.app-player,
+.player-bar-wrapper {
+  box-shadow: 0 -12px 30px -28px var(--ske-shadow-deep), 0 -1px 0 var(--premium-hairline), var(--premium-highlight);
+}
+
+.player-bar-wrapper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-accent-subtle), transparent);
+  opacity: 0.28;
+}
+
+/* Refined scrollbar is intentionally subtle and applies to every web surface. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-light) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, var(--color-paper-darker), var(--color-ink-light));
+  border: 3px solid var(--color-paper);
+  border-radius: var(--radius-full);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-ink-light));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ske-card,
+  .ske-float,
+  .ske-lift,
+  .ske-raised,
+  .ske-art,
+  .playlist-track-row,
+  .song-row,
+  .track-row,
+  [class*="song-row"],
+  [class*="track-row"] {
+    transition-duration: 1ms !important;
+  }
 }

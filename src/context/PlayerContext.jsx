@@ -1,5 +1,5 @@
-import { createContext, useContext, useReducer, useRef, useEffect, useState, useCallback } from 'react'
-import { getSong, addSongToRecommender, getRecommendations, searchSongs } from '@/lib/api'
+import { createContext, useContext, useReducer, useRef, useEffect, useState, useCallback, useMemo } from 'react'
+import { getSong, addSongToRecommender, getRecommendations, searchSongs, syncSession, trackPlay, getFavorites, addFavorite, removeFavorite, syncCloudSettings, getCloudSettings, getListeningHistoryFromDb } from '@/lib/api'
 import { getForYouMix } from '@/lib/discovery'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { addToSessionPlayedSongs, hasBeenPlayedInSession } from '@/utils/sessionStorage'
@@ -7,6 +7,7 @@ import { updateTray, registerMediaControlHandler } from '@/lib/electron'
 import { extractDominantColor } from '@/utils/colorExtractor'
 import { cacheSong, getCachedSong } from '@/lib/offlineCache'
 import { useTheme } from '@/context/ThemeContext'
+import { useToast } from '@/context/ToastContext'
 import { adjustColorForTheme } from '@/lib/utils'
 
 
@@ -30,7 +31,12 @@ const PlayerContext = createContext()
 const getSafeLocalStorage = (key, fallback) => {
     try {
         const item = localStorage.getItem(key)
-        return item ? JSON.parse(item) : fallback
+        if (!item) return fallback
+        const parsed = JSON.parse(item)
+        if (Array.isArray(fallback) && !Array.isArray(parsed)) {
+            return fallback
+        }
+        return parsed
     } catch {
         return fallback
     }
@@ -39,7 +45,7 @@ const getSafeLocalStorage = (key, fallback) => {
 const getInitialState = () => {
     const currentSong = getSafeLocalStorage('saafy_current_song', null)
     const queue = getSafeLocalStorage('saafy_queue', [])
-    
+
     let volume = 0.7
     try {
         const storedVolume = localStorage.getItem('saafy_volume')
@@ -47,7 +53,7 @@ const getInitialState = () => {
             volume = parseFloat(storedVolume)
             if (isNaN(volume)) volume = 0.7
         }
-    } catch {}
+    } catch { }
 
     const repeatMode = localStorage.getItem('saafy_repeat_mode') || 'none'
     const shuffleMode = localStorage.getItem('saafy_shuffle_mode') === 'true'
@@ -137,62 +143,82 @@ const playerReducer = (state, action) => {
         case 'ADD_TO_QUEUE': {
             // Append song to the end of the queue
             const song = action.payload
-            if (state.queue.find(s => s.id === song.id)) {
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            if (currentQueue.find(s => s.id === song.id)) {
                 return state // Already in queue
             }
+            const nextQueue = [...currentQueue, song]
             return {
                 ...state,
-                queue: [...state.queue, song],
-                originalQueue: state.shuffleMode ? [...state.originalQueue, song] : [...state.queue, song]
+                queue: nextQueue,
+                originalQueue: state.shuffleMode
+                    ? [...(Array.isArray(state.originalQueue) ? state.originalQueue : []), song]
+                    : nextQueue
             }
         }
 
         case 'ADD_TO_END': {
             // Add song to end of queue
             const song = action.payload
-            if (state.queue.find(s => s.id === song.id)) {
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            if (currentQueue.find(s => s.id === song.id)) {
                 return state
             }
+            const nextQueue = [...currentQueue, song]
             return {
                 ...state,
-                queue: [...state.queue, song],
-                originalQueue: state.shuffleMode ? [...state.originalQueue, song] : [...state.queue, song]
+                queue: nextQueue,
+                originalQueue: state.shuffleMode
+                    ? [...(Array.isArray(state.originalQueue) ? state.originalQueue : []), song]
+                    : nextQueue
             }
         }
 
         case 'EXTEND_QUEUE': {
             // For autoplay queue extension
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            const currentOriginalQueue = Array.isArray(state.originalQueue) ? state.originalQueue : []
             return {
                 ...state,
-                queue: appendUnique(state.queue, action.payload),
-                originalQueue: state.shuffleMode 
-                    ? appendUnique(state.originalQueue, action.payload) 
-                    : appendUnique(state.queue, action.payload)
+                queue: appendUnique(currentQueue, action.payload),
+                originalQueue: state.shuffleMode
+                    ? appendUnique(currentOriginalQueue, action.payload)
+                    : appendUnique(currentQueue, action.payload)
             }
         }
 
         case 'REMOVE_FROM_QUEUE': {
-            const songId = action.payload
+            const index = action.payload
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            const currentOriginalQueue = Array.isArray(state.originalQueue) ? state.originalQueue : []
             return {
                 ...state,
-                queue: state.queue.filter(song => song.id !== songId),
-                originalQueue: state.originalQueue.filter(song => song.id !== songId)
+                queue: currentQueue.filter((_, idx) => idx !== index),
+                originalQueue: currentOriginalQueue.filter((_, idx) => idx !== index)
             }
         }
 
-        case 'REORDER_QUEUE':
+        case 'REORDER_QUEUE': {
+            const { startIndex, endIndex } = action.payload
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            const result = Array.from(currentQueue)
+            const [removed] = result.splice(startIndex, 1)
+            result.splice(endIndex, 0, removed)
             return {
                 ...state,
-                queue: action.payload
+                queue: result,
+                originalQueue: state.shuffleMode ? state.originalQueue : result
             }
+        }
 
         case 'PLAY_NEXT': {
             // Move to next song in queue
-            if (state.queue.length === 0) {
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
+            if (currentQueue.length === 0) {
                 return state
             }
 
-            const [nextSong, ...remainingQueue] = state.queue
+            const [nextSong, ...remainingQueue] = currentQueue
 
             return {
                 ...state,
@@ -211,11 +237,12 @@ const playerReducer = (state, action) => {
 
             const previousSong = state.history[state.history.length - 1]
             const newHistory = state.history.slice(0, -1)
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
 
             return {
                 ...state,
                 currentSong: previousSong,
-                queue: state.currentSong ? [state.currentSong, ...state.queue] : state.queue,
+                queue: state.currentSong ? [state.currentSong, ...currentQueue] : currentQueue,
                 history: newHistory,
                 progress: 0
             }
@@ -253,9 +280,10 @@ const playerReducer = (state, action) => {
             }
 
         case 'TOGGLE_SHUFFLE': {
+            const currentQueue = Array.isArray(state.queue) ? state.queue : []
             if (!state.shuffleMode) {
                 // Enable shuffle
-                const shuffled = [...state.queue]
+                const shuffled = [...currentQueue]
                 for (let i = shuffled.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
@@ -264,7 +292,7 @@ const playerReducer = (state, action) => {
                 return {
                     ...state,
                     shuffleMode: true,
-                    originalQueue: state.queue,
+                    originalQueue: currentQueue,
                     queue: shuffled
                 }
             } else {
@@ -272,7 +300,7 @@ const playerReducer = (state, action) => {
                 return {
                     ...state,
                     shuffleMode: false,
-                    queue: state.originalQueue,
+                    queue: Array.isArray(state.originalQueue) ? state.originalQueue : [],
                     originalQueue: []
                 }
             }
@@ -300,7 +328,7 @@ const playerReducer = (state, action) => {
 function createReverbImpulseResponse(audioContext, type) {
     let duration = 2.5;
     let decay = 2.0;
-    
+
     if (type === 'Cozy Room') {
         duration = 0.8;
         decay = 0.6;
@@ -314,7 +342,7 @@ function createReverbImpulseResponse(audioContext, type) {
         duration = 4.0;
         decay = 3.5;
     }
-    
+
     const sampleRate = audioContext.sampleRate;
     const length = sampleRate * duration;
     const impulse = audioContext.createBuffer(2, length, sampleRate);
@@ -335,8 +363,22 @@ function createReverbImpulseResponse(audioContext, type) {
 
 export function PlayerProvider({ children }) {
     const { isDark } = useTheme()
+    const toast = useToast()
     const [state, dispatch] = useReducer(playerReducer, initialState)
     const audioRef = useRef(null)
+    const audio1Ref = useRef(null)
+    const audio2Ref = useRef(null)
+    const [activeAudioIndex, setActiveAudioIndex] = useState(1)
+    const [crossfadeTime, setCrossfadeTime] = useState(() => {
+        const val = localStorage.getItem('saafy_settings_crossfade')
+        return val !== null ? parseInt(val, 10) : 0
+    })
+    const crossfadeTriggeredRef = useRef(false)
+    const crossfadeIntervalRef = useRef(null)
+    const playLoggedRef = useRef(false)
+    const source1Ref = useRef(null)
+    const source2Ref = useRef(null)
+
     const autoQueueingRef = useRef(false)
     const defaultFaviconRef = useRef(null)
     const defaultFaviconTypeRef = useRef(null)
@@ -355,7 +397,8 @@ export function PlayerProvider({ children }) {
     // Playlist system state
     const [playlists, setPlaylists] = useState([])
     const [playlistsLoading, setPlaylistsLoading] = useState(false)
-    
+    const [likedSongs, setLikedSongs] = useState([])
+
     // DSP & Audio Effects state / refs
     const eqFiltersRef = useRef([])
     const convolverNodeRef = useRef(null)
@@ -369,14 +412,14 @@ export function PlayerProvider({ children }) {
     const [vocalReducerEnabled, setVocalReducerEnabled] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_vocal_reducer', false)
     })
-    
+
     const [eqGains, setEqGains] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_eq_gains', [0, 0, 0, 0, 0])
     })
     const [eqPreset, setEqPresetState] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_eq_preset', 'Flat')
     })
-    
+
     const [reverbEnabled, setReverbEnabled] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_reverb_enabled', false)
     })
@@ -386,7 +429,7 @@ export function PlayerProvider({ children }) {
     const [reverbType, setReverbType] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_reverb_type', 'Concert Hall')
     })
-    
+
     // Premium Settings
     const [settings, setSettings] = useState(() => {
         return getSafeLocalStorage('saafy_settings_premium', {
@@ -399,10 +442,50 @@ export function PlayerProvider({ children }) {
     const [playlistLoopSongs, setPlaylistLoopSongs] = useState(null)
 
     // Dominant color extraction for dynamic backdrop color sync
-    const [dominantColor, setDominantColor] = useState(null)
+        const [dominantColor, setDominantColor] = useState(null)
+
+    // Sleep Timer
+    const [sleepTimerTimeLeft, setSleepTimerTimeLeft] = useState(null)
+    const [sleepTimerType, setSleepTimerType] = useState(null) // 'time' | 'track-end'
+    const sleepTimerTypeRef = useRef(null)
+
+    useEffect(() => {
+        sleepTimerTypeRef.current = sleepTimerType
+    }, [sleepTimerType])
+
+    useEffect(() => {
+        if (sleepTimerType !== 'time' || sleepTimerTimeLeft === null || sleepTimerTimeLeft <= 0) return
+
+        const timer = setTimeout(() => {
+            setSleepTimerTimeLeft(prev => {
+                if (prev <= 1) {
+                    const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+                    if (audio) {
+                        audio.pause()
+                    }
+                    dispatch({ type: 'SET_PLAYING', payload: false })
+                    setSleepTimerType(null)
+                    toast.show('Sleep Timer', 'Playback paused by sleep timer.', 'info')
+                    return null
+                }
+                return prev - 1
+            })
+        }, 1000)
+
+        return () => clearTimeout(timer)
+    }, [sleepTimerTimeLeft, sleepTimerType, activeAudioIndex, toast])
+
+    // Custom EQ Presets
+    const [customEqPresets, setCustomEqPresets] = useState(() => {
+        const val = localStorage.getItem('saafy_dsp_custom_eq_presets')
+        return val ? JSON.parse(val) : []
+    })
 
     // Listening History state
     const [listeningHistory, setListeningHistory] = useState([])
+
+    // Liked Songs state
+    const [likedSongIds, setLikedSongIds] = useState(new Set())
 
     // Fullscreen Immersive Playback Mode state
     const [isImmersiveOpen, setIsImmersiveOpen] = useState(false)
@@ -417,9 +500,17 @@ export function PlayerProvider({ children }) {
             const audioContext = new AudioContextClass()
             const analyser = audioContext.createAnalyser()
 
-            // Connect element source
-            const source = audioContext.createMediaElementSource(audioRef.current)
-            
+            // Connect element sources safely once
+            if (!source1Ref.current && audio1Ref.current) {
+                source1Ref.current = audioContext.createMediaElementSource(audio1Ref.current)
+            }
+            if (!source2Ref.current && audio2Ref.current) {
+                source2Ref.current = audioContext.createMediaElementSource(audio2Ref.current)
+            }
+
+            const source1 = source1Ref.current
+            const source2 = source2Ref.current
+
             // 1. Equalizer Filters
             const frequencies = [60, 230, 910, 4000, 14000]
             const filters = frequencies.map((freq, i) => {
@@ -438,29 +529,33 @@ export function PlayerProvider({ children }) {
             })
             eqFiltersRef.current = filters
 
-            // Connect source to EQ chain
-            let currentConnection = source
-            filters.forEach(filter => {
-                currentConnection.connect(filter)
-                currentConnection = filter
-            })
+            // Connect both sources to the first EQ filter
+            if (source1) source1.connect(filters[0])
+            if (source2) source2.connect(filters[0])
+
+            // Connect EQ filters in series (filters[0] -> filters[1] -> ... -> filters[4])
+            for (let i = 0; i < filters.length - 1; i++) {
+                filters[i].connect(filters[i + 1])
+            }
+
+            let currentConnection = filters[filters.length - 1]
 
             // 2. Vocal Reducer (Karaoke) Setup
             const vrDirectGain = audioContext.createGain()
             const vrProcessedGain = audioContext.createGain()
-            
+
             const splitter = audioContext.createChannelSplitter(2)
             const leftGain = audioContext.createGain()
             const rightGain = audioContext.createGain()
             const sumGain = audioContext.createGain()
             const merger = audioContext.createChannelMerger(2)
-            
+
             rightGain.gain.value = -1.0
             sumGain.gain.value = 0.5 // prevent clipping
-            
+
             currentConnection.connect(vrDirectGain)
             currentConnection.connect(splitter)
-            
+
             splitter.connect(leftGain, 0)
             splitter.connect(rightGain, 1)
             leftGain.connect(sumGain)
@@ -468,41 +563,41 @@ export function PlayerProvider({ children }) {
             sumGain.connect(merger, 0, 0)
             sumGain.connect(merger, 0, 1)
             merger.connect(vrProcessedGain)
-            
+
             vrDirectGain.gain.value = vocalReducerEnabled ? 0.0 : 1.0
             vrProcessedGain.gain.value = vocalReducerEnabled ? 1.4 : 0.0 // slight boost to balance lost elements
-            
+
             vocalReducerNodeRef.current = { vrDirectGain, vrProcessedGain }
 
             const vrMixNode = audioContext.createGain()
             vrDirectGain.connect(vrMixNode)
             vrProcessedGain.connect(vrMixNode)
-            
+
             currentConnection = vrMixNode
 
             // 3. Spatial Reverb Setup
             const convolver = audioContext.createConvolver()
             const dryGain = audioContext.createGain()
             const wetGain = audioContext.createGain()
-            
+
             convolverNodeRef.current = convolver
             dryGainRef.current = dryGain
             wetGainRef.current = wetGain
-            
+
             convolver.buffer = createReverbImpulseResponse(audioContext, reverbType)
-            
+
             const mixVal = reverbMix
             dryGain.gain.value = reverbEnabled ? (1.0 - mixVal) : 1.0
             wetGain.gain.value = reverbEnabled ? mixVal * 1.5 : 0.0
-            
+
             currentConnection.connect(dryGain)
             currentConnection.connect(convolver)
             convolver.connect(wetGain)
-            
+
             const reverbMixNode = audioContext.createGain()
             dryGain.connect(reverbMixNode)
             wetGain.connect(reverbMixNode)
-            
+
             currentConnection = reverbMixNode
 
             // Connect final output to analyser and destination
@@ -544,7 +639,7 @@ export function PlayerProvider({ children }) {
     const setEqPreset = useCallback((presetName) => {
         setEqPresetState(presetName)
         localStorage.setItem('saafy_dsp_eq_preset', presetName)
-        
+
         let gains = [0, 0, 0, 0, 0]
         if (presetName === 'Bass Boost') {
             gains = [6, 4, 0, 0, -2]
@@ -554,17 +649,22 @@ export function PlayerProvider({ children }) {
             gains = [4, 1, 2, 3, 2]
         } else if (presetName === 'Treble Boost') {
             gains = [-3, -1, 1, 4, 7]
-        } // Flat is all 0
-        
+        } else {
+            const custom = customEqPresets.find(p => p.name === presetName)
+            if (custom) {
+                gains = custom.gains
+            }
+        }
+
         setEqGains(gains)
         localStorage.setItem('saafy_dsp_eq_gains', JSON.stringify(gains))
-        
+
         gains.forEach((gain, i) => {
             if (eqFiltersRef.current[i]) {
                 eqFiltersRef.current[i].gain.value = gain
             }
         })
-    }, [])
+    }, [customEqPresets])
 
     const toggleReverb = useCallback(() => {
         setReverbEnabled(prev => {
@@ -626,31 +726,31 @@ export function PlayerProvider({ children }) {
             } else {
                 localStorage.removeItem('saafy_current_song')
             }
-        } catch {}
+        } catch { }
     }, [state.currentSong])
 
     useEffect(() => {
         try {
             localStorage.setItem('saafy_queue', JSON.stringify(state.queue))
-        } catch {}
+        } catch { }
     }, [state.queue])
 
     useEffect(() => {
         try {
             localStorage.setItem('saafy_volume', String(state.volume))
-        } catch {}
+        } catch { }
     }, [state.volume])
 
     useEffect(() => {
         try {
             localStorage.setItem('saafy_repeat_mode', state.repeatMode)
-        } catch {}
+        } catch { }
     }, [state.repeatMode])
 
     useEffect(() => {
         try {
             localStorage.setItem('saafy_shuffle_mode', String(state.shuffleMode))
-        } catch {}
+        } catch { }
     }, [state.shuffleMode])
 
     // Prime the audio element on mount if a song was persisted
@@ -678,11 +778,218 @@ export function PlayerProvider({ children }) {
         }
     }, [setListeningHistory])
 
+    const loadLikedSongs = useCallback(async (userId) => {
+        if (!userId || userId === 'guest') {
+            setLikedSongIds(new Set())
+            setLikedSongs([])
+            return
+        }
+        try {
+            const res = await getFavorites(userId)
+            if (res.success && Array.isArray(res.favorites)) {
+                const ids = new Set(res.favorites.map(fav => String(fav.song.id)))
+                setLikedSongIds(ids)
+                setLikedSongs(res.favorites.map(fav => ({
+                    ...fav.song,
+                    title: fav.song.name
+                })))
+            } else {
+                setLikedSongIds(new Set())
+                setLikedSongs([])
+            }
+        } catch (err) {
+            log.error('Failed to load liked songs:', err)
+            setLikedSongIds(new Set())
+            setLikedSongs([])
+        }
+    }, [])
+
+    const loadCloudSettingsAndHistory = useCallback(async (userId) => {
+        if (!userId || userId === 'guest') {
+            loadListeningHistory(userId)
+            return
+        }
+
+        // Fetch DB-backed history
+        try {
+            const historyRes = await getListeningHistoryFromDb(userId)
+            if (historyRes.success && Array.isArray(historyRes.history)) {
+                setListeningHistory(historyRes.history)
+                encryptedSetItem(`listening_history_${userId}`, historyRes.history)
+            } else {
+                loadListeningHistory(userId)
+            }
+        } catch (err) {
+            log.warn('Failed to load DB listening history, using fallback:', err)
+            loadListeningHistory(userId)
+        }
+
+        // Fetch DB-backed settings
+        try {
+            const settingsRes = await getCloudSettings(userId)
+            if (settingsRes.success) {
+                const cloudSettings = settingsRes.settings || {}
+                const cloudPresets = settingsRes.customEqPresets || []
+
+                if (cloudPresets.length > 0) {
+                    setCustomEqPresets(cloudPresets)
+                    localStorage.setItem('saafy_dsp_custom_eq_presets', JSON.stringify(cloudPresets))
+                }
+
+                // Apply equalizer gains
+                if (Array.isArray(cloudSettings.eqGains)) {
+                    setEqGains(cloudSettings.eqGains)
+                    localStorage.setItem('saafy_dsp_eq_gains', JSON.stringify(cloudSettings.eqGains))
+                    cloudSettings.eqGains.forEach((gain, i) => {
+                        if (eqFiltersRef.current[i]) {
+                            eqFiltersRef.current[i].gain.value = gain
+                        }
+                    })
+                }
+
+                // Apply equalizer preset name
+                if (cloudSettings.eqPreset) {
+                    setEqPresetState(cloudSettings.eqPreset)
+                    localStorage.setItem('saafy_dsp_eq_preset', cloudSettings.eqPreset)
+                }
+
+                // Apply vocal reducer
+                if (cloudSettings.vocalReducerEnabled !== undefined) {
+                    setVocalReducerEnabled(cloudSettings.vocalReducerEnabled)
+                    localStorage.setItem('saafy_dsp_vocal_reducer', String(cloudSettings.vocalReducerEnabled))
+                }
+
+                // Apply reverb configurations
+                if (cloudSettings.reverbEnabled !== undefined) {
+                    setReverbEnabled(cloudSettings.reverbEnabled)
+                    localStorage.setItem('saafy_dsp_reverb_enabled', String(cloudSettings.reverbEnabled))
+                }
+                if (cloudSettings.reverbMix !== undefined) {
+                    setReverbMix(cloudSettings.reverbMix)
+                    localStorage.setItem('saafy_dsp_reverb_mix', String(cloudSettings.reverbMix))
+                }
+                if (cloudSettings.reverbType) {
+                    setReverbType(cloudSettings.reverbType)
+                    localStorage.setItem('saafy_dsp_reverb_type', cloudSettings.reverbType)
+                }
+
+                // Apply premium settings
+                if (cloudSettings.settings) {
+                    setSettings(cloudSettings.settings)
+                    localStorage.setItem('saafy_settings_premium', JSON.stringify(cloudSettings.settings))
+                }
+
+                // Apply crossfade
+                if (cloudSettings.crossfadeTime !== undefined) {
+                    setCrossfadeTime(cloudSettings.crossfadeTime)
+                    localStorage.setItem('saafy_settings_crossfade', String(cloudSettings.crossfadeTime))
+                }
+            }
+        } catch (err) {
+            log.warn('Failed to load cloud settings:', err)
+        }
+    }, [loadListeningHistory])
+
+    const syncSettingsToCloud = useCallback(async (forcedUser, forcedSettings, forcedPresets) => {
+        const user = forcedUser || encryptedGetItem('saafy_user', null)
+        if (!user) return
+
+        const userId = user.id || user._id
+        const currentSettings = forcedSettings || {
+            vocalReducerEnabled,
+            eqPreset,
+            eqGains,
+            reverbEnabled,
+            reverbMix,
+            reverbType,
+            settings,
+            crossfadeTime
+        }
+        const presets = forcedPresets || customEqPresets
+
+        try {
+            await syncCloudSettings(userId, currentSettings, presets)
+            log.info('Settings synced to Cloud successfully')
+        } catch (err) {
+            log.warn('Failed to sync settings to Cloud:', err)
+        }
+    }, [vocalReducerEnabled, eqPreset, eqGains, reverbEnabled, reverbMix, reverbType, settings, crossfadeTime, customEqPresets])
+
+    // Debounced settings sync hook
+    useEffect(() => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (!user) return
+
+        const timer = setTimeout(() => {
+            syncSettingsToCloud()
+        }, 3000)
+
+        return () => clearTimeout(timer)
+    }, [vocalReducerEnabled, eqPreset, eqGains, reverbEnabled, reverbMix, reverbType, settings, crossfadeTime, syncSettingsToCloud])
+
+    const toggleLikeSong = useCallback(async (song) => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (!user) {
+            toast.warning('Please sign in to like songs')
+            return
+        }
+
+        const userId = user.id || user._id
+        const songId = String(song.id)
+        const isCurrentlyLiked = likedSongIds.has(songId)
+
+        try {
+            if (isCurrentlyLiked) {
+                const res = await removeFavorite(userId, songId)
+                if (res.success) {
+                    setLikedSongIds(prev => {
+                        const next = new Set(prev)
+                        next.delete(songId)
+                        return next
+                    })
+                    setLikedSongs(prev => prev.filter(s => String(s.id) !== songId))
+                    toast.success('Removed from Liked Songs')
+                } else {
+                    toast.error(res.error || 'Failed to remove from Liked Songs')
+                }
+            } else {
+                const res = await addFavorite(userId, song)
+                if (res.success) {
+                    const cleanSong = {
+                        id: String(song.id),
+                        name: song.name || song.title,
+                        title: song.name || song.title,
+                        primaryArtists: song.primaryArtists || '',
+                        image: song.image?.[2]?.link || song.image?.[2]?.url ||
+                               song.image?.[1]?.link || song.image?.[1]?.url ||
+                               song.image?.[0]?.link || song.image?.[0]?.url ||
+                               song.image || song.imageUrl || '',
+                        duration: Number(song.duration) || 0,
+                        album: song.album?.name || song.album || ''
+                    }
+                    setLikedSongIds(prev => {
+                        const next = new Set(prev)
+                        next.add(songId)
+                        return next
+                    })
+                    setLikedSongs(prev => [cleanSong, ...prev])
+                    toast.success('Added to Liked Songs')
+                } else {
+                    toast.error(res.error || 'Failed to add to Liked Songs')
+                }
+            }
+        } catch (err) {
+            log.error('Failed to toggle like:', err)
+            toast.error('An error occurred while updating Liked Songs')
+        }
+    }, [likedSongIds, toast])
+
     useEffect(() => {
         const user = encryptedGetItem('saafy_user', null)
         const userId = user ? (user.id || user._id) : 'guest'
-        loadListeningHistory(userId)
-    }, [])
+        loadCloudSettingsAndHistory(userId)
+        loadLikedSongs(userId)
+    }, [loadLikedSongs, loadCloudSettingsAndHistory])
 
     useEffect(() => {
         const song = state.currentSong
@@ -692,10 +999,10 @@ export function PlayerProvider({ children }) {
         }
 
         const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
-                         song.image?.[1]?.link || song.image?.[1]?.url ||
-                         song.image?.[0]?.link || song.image?.[0]?.url ||
-                         song.imageUrl || ''
-                         
+            song.image?.[1]?.link || song.image?.[1]?.url ||
+            song.image?.[0]?.link || song.image?.[0]?.url ||
+            song.imageUrl || ''
+
         if (!imageUrl) {
             setDominantColor(null)
             return
@@ -718,7 +1025,7 @@ export function PlayerProvider({ children }) {
             const adjusted = adjustColorForTheme(dominantColor, isDark)
             const hex = adjusted?.hex || dominantColor.hex
             const rgba = (alpha) => adjusted?.rgba(alpha) || dominantColor.rgba(alpha)
-            
+
             document.documentElement.style.setProperty('--color-accent', hex)
             document.documentElement.style.setProperty('--color-accent-hover', rgba(0.85))
             document.documentElement.style.setProperty('--color-accent-active', rgba(0.70))
@@ -731,7 +1038,7 @@ export function PlayerProvider({ children }) {
             document.documentElement.style.removeProperty('--color-accent-subtle')
             document.documentElement.style.removeProperty('--color-accent-border')
         }
-        
+
         return () => {
             document.documentElement.style.removeProperty('--color-accent')
             document.documentElement.style.removeProperty('--color-accent-hover')
@@ -783,6 +1090,8 @@ export function PlayerProvider({ children }) {
     function extractAudioUrl(song) {
         if (!song) return null
 
+        let rawUrl = null
+
         // Try downloadUrl array (highest quality select)
         if (song.downloadUrl && Array.isArray(song.downloadUrl) && song.downloadUrl.length > 0) {
             let highestItem = song.downloadUrl[0]
@@ -798,11 +1107,15 @@ export function PlayerProvider({ children }) {
                     }
                 }
             }
-            return highestItem?.url || highestItem?.link || null
+            rawUrl = highestItem?.url || highestItem?.link || null
         }
 
-        // Fallback chain
-        return song.download_url || song.streamUrl || song.url || song.previewUrl || null
+        if (!rawUrl) {
+            // Fallback chain
+            rawUrl = song.download_url || song.streamUrl || song.url || song.previewUrl || null
+        }
+
+        return rawUrl
     }
 
     const promoteSongToFront = (queue, song) => {
@@ -825,7 +1138,7 @@ export function PlayerProvider({ children }) {
 
         try {
             let tracksToAppend = []
-            
+
             if (settings.smartAutoplay && state.currentSong?.id) {
                 log.info('🧠 Smart Autoplay: Fetching recommendations for song:', state.currentSong.id)
                 const response = await getRecommendations(state.currentSong.id, 10)
@@ -837,7 +1150,7 @@ export function PlayerProvider({ children }) {
                                 if (songResponse.success && songResponse.data) {
                                     return normalizeImageForSong(songResponse.data)
                                 }
-                            } catch (e) {}
+                            } catch (e) { }
                             return null
                         })
                     )
@@ -845,7 +1158,7 @@ export function PlayerProvider({ children }) {
                     log.info(`🧠 Smart Autoplay resolved ${tracksToAppend.length} recommendations`)
                 }
             }
-            
+
             // Fallback to general mix if no smart recommendations found
             if (tracksToAppend.length === 0) {
                 log.info('🧠 Smart Autoplay: Falling back to general For You Mix')
@@ -909,6 +1222,7 @@ export function PlayerProvider({ children }) {
     }, [loadPlaylists])
 
     const updatePlaylist = useCallback(async (userId, playlistId, name, image = null) => {
+        if (playlistId === 'liked-songs-playlist-id') return false
         if (!userId || !playlistId) return false
         try {
             const response = await fetch('/api/playlists/update', {
@@ -929,6 +1243,7 @@ export function PlayerProvider({ children }) {
     }, [loadPlaylists])
 
     const deletePlaylist = useCallback(async (userId, playlistId) => {
+        if (playlistId === 'liked-songs-playlist-id') return false
         if (!userId || !playlistId) return false
         try {
             const response = await fetch('/api/playlists/delete', {
@@ -949,7 +1264,8 @@ export function PlayerProvider({ children }) {
     }, [loadPlaylists])
 
     const addSongToPlaylist = useCallback(async (userId, playlistId, song) => {
-        if (!userId || !playlistId || !song) return { success: false, error: 'Invalid parameters' }
+        if (playlistId === 'liked-songs-playlist-id') return { success: false, error: 'Cannot add directly to Liked Songs' }
+        if (!userId || !playlistId || !song) return { success: false, error: 'Missing parameters' }
         try {
             const response = await fetch('/api/playlists/add-song', {
                 method: 'POST',
@@ -970,6 +1286,24 @@ export function PlayerProvider({ children }) {
 
     const removeSongFromPlaylist = useCallback(async (userId, playlistId, songId) => {
         if (!userId || !playlistId || !songId) return false
+        if (playlistId === 'liked-songs-playlist-id') {
+            try {
+                const res = await removeFavorite(userId, songId)
+                if (res.success) {
+                    setLikedSongIds(prev => {
+                        const next = new Set(prev)
+                        next.delete(songId)
+                        return next
+                    })
+                    setLikedSongs(prev => prev.filter(s => String(s.id) !== songId))
+                    return true
+                }
+                return false
+            } catch (err) {
+                log.error('Failed to remove song from liked songs:', err)
+                return false
+            }
+        }
         try {
             const response = await fetch('/api/playlists/remove-song', {
                 method: 'POST',
@@ -1012,123 +1346,79 @@ export function PlayerProvider({ children }) {
     // AUDIO EVENT HANDLERS
     // ============================================================================
 
-    useEffect(() => {
-        const audio = audioRef.current
-        if (!audio) return
+    const resolveSongDetails = useCallback(async (song) => {
+        if (!song) return null
 
-        const handleTimeUpdate = () => {
-            dispatch({ type: 'SET_PROGRESS', payload: audio.currentTime })
-        }
+        // Check offline cache first
+        try {
+            const cachedSong = await getCachedSong(song.id)
+            if (cachedSong) {
+                let audioUrl = null
+                if (cachedSong.audioData) {
+                    audioUrl = cachedSong.audioData
+                } else if (cachedSong.audioBlob) {
+                    audioUrl = URL.createObjectURL(cachedSong.audioBlob)
+                }
 
-        const handleLoadedMetadata = () => {
-            dispatch({ type: 'SET_DURATION', payload: audio.duration })
-        }
-
-        const handleEnded = () => {
-            handleNextRef.current?.()
-        }
-
-        const handleError = (e) => {
-            log.error('Audio error:', e)
-            dispatch({ type: 'SET_ERROR', payload: 'Failed to play audio' })
-        }
-
-        audio.addEventListener('timeupdate', handleTimeUpdate)
-        audio.addEventListener('loadedmetadata', handleLoadedMetadata)
-        audio.addEventListener('ended', handleEnded)
-        audio.addEventListener('error', handleError)
-
-        return () => {
-            audio.removeEventListener('timeupdate', handleTimeUpdate)
-            audio.removeEventListener('loadedmetadata', handleLoadedMetadata)
-            audio.removeEventListener('ended', handleEnded)
-            audio.removeEventListener('error', handleError)
-        }
-    }, [])
-
-    // ============================================================================
-    // UPDATE PAGE TITLE WITH CURRENT SONG
-    // ============================================================================
-
-    useEffect(() => {
-        const defaultTitle = 'Saafy - Music Experience'
-
-        if (state.currentSong && state.isPlaying) {
-            const songName = state.currentSong.name || state.currentSong.title || 'Unknown Song'
-            const artist = state.currentSong.primaryArtists || 'Unknown Artist'
-            document.title = `${songName} - ${artist}`
-        } else if (state.currentSong) {
-            const songName = state.currentSong.name || state.currentSong.title || 'Unknown Song'
-            document.title = `${songName} (Paused) - Saafy`
-        } else {
-            document.title = defaultTitle
-        }
-
-        return () => {
-            document.title = defaultTitle
-        }
-    }, [state.currentSong, state.isPlaying])
-
-    // ============================================================================
-    // DYNAMIC FAVICON BASED ON PLAYING SONG
-    // ============================================================================
-
-    useEffect(() => {
-        const faviconLink = document.querySelector("link[rel*='icon']")
-        if (faviconLink && !defaultFaviconRef.current) {
-            defaultFaviconRef.current = faviconLink.getAttribute('href') || '/logo.svg'
-            defaultFaviconTypeRef.current = faviconLink.getAttribute('type') || 'image/svg+xml'
-        }
-    }, [])
-
-    useEffect(() => {
-        const faviconLink = document.querySelector("link[rel*='icon']")
-        if (!faviconLink) return
-
-        let active = true
-
-        if (state.currentSong) {
-            const imageUrl = state.currentSong.image?.[0]?.link || 
-                             state.currentSong.image?.[1]?.link || 
-                             state.currentSong.image?.[2]?.link || 
-                             state.currentSong.imageUrl || ''
-            
-            if (imageUrl) {
-                const img = new Image()
-                img.src = imageUrl
-                img.onload = () => {
-                    if (active) {
-                        faviconLink.setAttribute('href', imageUrl)
-                        faviconLink.setAttribute('type', 'image/jpeg')
+                if (audioUrl) {
+                    log.info('Resolved song from offline cache:', song.id)
+                    return {
+                        ...song,
+                        name: song.name || cachedSong.name,
+                        primaryArtists: song.primaryArtists || cachedSong.artist,
+                        image: song.image || cachedSong.image,
+                        url: audioUrl,
+                        isOfflineCached: true
                     }
                 }
-                img.onerror = () => {
-                    if (active && defaultFaviconRef.current) {
-                        faviconLink.setAttribute('href', defaultFaviconRef.current)
-                        faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
+            }
+        } catch (cacheErr) {
+            log.warn('Offline cache resolve failed:', cacheErr)
+        }
+
+        // If it already has an audio URL, return it directly
+        if (extractAudioUrl(song)) {
+            return song
+        }
+
+        log.info('Lazy resolving song details for:', song.id || song.name)
+
+        try {
+            let resolved = null
+
+            // 1. If it's a standard JioSaavn ID (doesn't start with spotify:)
+            if (song.id && typeof song.id === 'string' && !song.id.startsWith('spotify:')) {
+                const response = await getSong(song.id)
+                if (response.success && response.data) {
+                    resolved = response.data
+                }
+            }
+
+            // 2. If it's a Spotify ID or JioSaavn lookup failed, search fallback
+            if (!resolved) {
+                const searchTitle = song.name || song.title || ''
+                const searchArtist = song.primaryArtists || ''
+                if (searchTitle) {
+                    const searchResult = await searchSongs(`${searchTitle} ${searchArtist}`, 0, 1)
+                    if (searchResult.success && searchResult.data?.results?.[0]) {
+                        resolved = searchResult.data.results[0]
                     }
                 }
-            } else {
-                if (defaultFaviconRef.current) {
-                    faviconLink.setAttribute('href', defaultFaviconRef.current)
-                    faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
+            }
+
+            if (resolved) {
+                // Keep the original ID to ensure correct queue and playback states match
+                return {
+                    ...resolved,
+                    id: song.id // preserve the playlist's original ID (spotify:xxx or other)
                 }
             }
-        } else {
-            if (defaultFaviconRef.current) {
-                faviconLink.setAttribute('href', defaultFaviconRef.current)
-                faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
-            }
+        } catch (err) {
+            log.warn('Failed to resolve song details:', err)
         }
 
-        return () => {
-            active = false
-        }
-    }, [state.currentSong])
-
-    // ============================================================================
-    // RECOMMENDATION SYSTEM
-    // ============================================================================
+        return song // fallback to the original song object
+    }, [])
 
     /**
      * Fetch recommendations for a given song
@@ -1209,7 +1499,7 @@ export function PlayerProvider({ children }) {
             const user = encryptedGetItem('saafy_user', null)
             const userId = user ? (user.id || user._id) : 'guest'
             const key = `listening_history_${userId}`
-            
+
             let history = []
             try {
                 const existing = encryptedGetItem(key, [])
@@ -1217,7 +1507,7 @@ export function PlayerProvider({ children }) {
             } catch (err) {
                 log.warn('Failed to read listening history from storage:', err)
             }
-            
+
             // Normalize song format for history
             const songWithTime = {
                 id: String(song.id),
@@ -1229,7 +1519,7 @@ export function PlayerProvider({ children }) {
                 album: song.album || {},
                 playedAt: Date.now()
             }
-            
+
             const filtered = history.filter(s => String(s.id) !== String(song.id))
             const updated = [songWithTime, ...filtered].slice(0, 10)
             encryptedSetItem(key, updated)
@@ -1301,79 +1591,306 @@ export function PlayerProvider({ children }) {
         await fetchRecommendations(song.id)
     }, [setListeningHistory, fetchRecommendations])
 
-    const resolveSongDetails = useCallback(async (song) => {
-        if (!song) return null
-        
-        // Check offline cache first
+    // Cross-Device Session Sync Function
+    const syncActiveSession = useCallback(async () => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (!user) return
+
+        const userId = user.id || user._id
+        const currentSong = state.currentSong
+        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+        const progressSeconds = audio ? audio.currentTime : 0
+        const isPlaying = state.isPlaying
+        const queue = state.queue
+
         try {
-            const cachedSong = await getCachedSong(song.id)
-            if (cachedSong) {
-                let audioUrl = null
-                if (cachedSong.audioData) {
-                    audioUrl = cachedSong.audioData
-                } else if (cachedSong.audioBlob) {
-                    audioUrl = URL.createObjectURL(cachedSong.audioBlob)
-                }
-
-                if (audioUrl) {
-                    log.info('Resolved song from offline cache:', song.id)
-                    return {
-                        ...song,
-                        name: song.name || cachedSong.name,
-                        primaryArtists: song.primaryArtists || cachedSong.artist,
-                        image: song.image || cachedSong.image,
-                        url: audioUrl,
-                        isOfflineCached: true
-                    }
-                }
-            }
-        } catch (cacheErr) {
-            log.warn('Offline cache resolve failed:', cacheErr)
-        }
-
-        // If it already has an audio URL, return it directly
-        if (extractAudioUrl(song)) {
-            return song
-        }
-
-        log.info('Lazy resolving song details for:', song.id || song.name)
-        
-        try {
-            let resolved = null
-
-            // 1. If it's a standard JioSaavn ID (doesn't start with spotify:)
-            if (song.id && typeof song.id === 'string' && !song.id.startsWith('spotify:')) {
-                const response = await getSong(song.id)
-                if (response.success && response.data) {
-                    resolved = response.data
-                }
-            }
-
-            // 2. If it's a Spotify ID or JioSaavn lookup failed, search fallback
-            if (!resolved) {
-                const searchTitle = song.name || song.title || ''
-                const searchArtist = song.primaryArtists || ''
-                if (searchTitle) {
-                    const searchResult = await searchSongs(`${searchTitle} ${searchArtist}`, 0, 1)
-                    if (searchResult.success && searchResult.data?.results?.[0]) {
-                        resolved = searchResult.data.results[0]
-                    }
-                }
-            }
-
-            if (resolved) {
-                // Keep the original ID to ensure correct queue and playback states match
-                return {
-                    ...resolved,
-                    id: song.id // preserve the playlist's original ID (spotify:xxx or other)
-                }
-            }
+            await syncSession(userId, currentSong, progressSeconds, isPlaying, queue)
         } catch (err) {
-            log.warn('Failed to resolve song details:', err)
+            log.warn('Failed to sync session:', err)
+        }
+    }, [state.currentSong, state.isPlaying, state.queue, activeAudioIndex])
+
+    // Periodic sync every 5 seconds when playing
+    useEffect(() => {
+        if (!state.isPlaying || !state.currentSong) return
+
+        const interval = setInterval(() => {
+            syncActiveSession()
+        }, 5000)
+
+        return () => clearInterval(interval)
+    }, [state.isPlaying, state.currentSong, syncActiveSession])
+
+    // Immediate sync on play/pause or song changes
+    useEffect(() => {
+        syncActiveSession()
+    }, [state.isPlaying, state.currentSong, syncActiveSession])
+
+    // Log play instance for listening analytics
+    const logPlay = useCallback(async () => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (!user || !state.currentSong) return
+
+        const userId = user.id || user._id
+        const songId = state.currentSong.id
+        const songName = state.currentSong.name || state.currentSong.title
+        const artistName = state.currentSong.primaryArtists || 'Unknown Artist'
+        const duration = state.currentSong.duration || 0
+
+        try {
+            await trackPlay(userId, songId, songName, artistName, duration, state.currentSong)
+            log.info('Play logged for analytics successfully')
+        } catch (err) {
+            log.warn('Failed to log play for analytics:', err)
+        }
+    }, [state.currentSong])
+
+    // Programmatic gapless preloading and linear crossfading
+    const triggerCrossfade = useCallback(async () => {
+        if (state.queue.length === 0) return
+
+        const nextSongRaw = state.queue[0]
+        log.info('Crossfade triggered - preloading next song:', nextSongRaw.name || nextSongRaw.title)
+
+        try {
+            const nextSong = await resolveSongDetails(nextSongRaw)
+            const nextUrl = extractAudioUrl(nextSong)
+            if (!nextUrl) {
+                log.warn('Crossfade: No audio URL found for next song, skipping crossfade')
+                return
+            }
+
+            const standbyAudio = activeAudioIndex === 1 ? audio2Ref.current : audio1Ref.current
+            const activeAudio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+            if (!standbyAudio || !activeAudio) return
+
+            // Stop any active crossfade intervals
+            if (crossfadeIntervalRef.current) {
+                clearInterval(crossfadeIntervalRef.current)
+            }
+
+            standbyAudio.crossOrigin = 'anonymous'
+            standbyAudio.preload = 'auto'
+            standbyAudio.src = nextUrl
+            standbyAudio.volume = 0
+            standbyAudio.load()
+
+            await standbyAudio.play()
+            log.info('Crossfade standby audio playing')
+
+            // Toggle active audio index immediately to shift focus and controls to the new track
+            setActiveAudioIndex(prev => prev === 1 ? 2 : 1)
+
+            // Update queue state and active track pointers
+            dispatch({ type: 'PLAY_NEXT' })
+            dispatch({ type: 'UPDATE_CURRENT_SONG', payload: normalizeImageForSong(nextSong) })
+            // Track song in session and fetch recommendations in background (non-blocking)
+            handleSongPlayback(normalizeImageForSong(nextSong))
+
+            // Linear crossfade loop
+            const durationMs = crossfadeTime * 1000
+            const steps = 30
+            const stepTime = durationMs / steps
+            let step = 0
+
+            crossfadeIntervalRef.current = setInterval(() => {
+                step++
+                const ratio = step / steps
+
+                // Active fades down: state.volume -> 0
+                activeAudio.volume = state.volume * (1 - ratio)
+                // Standby fades up: 0 -> state.volume
+                standbyAudio.volume = state.volume * ratio
+
+                if (step >= steps) {
+                    clearInterval(crossfadeIntervalRef.current)
+                    crossfadeIntervalRef.current = null
+
+                    activeAudio.pause()
+                    activeAudio.currentTime = 0
+
+                    crossfadeTriggeredRef.current = false
+                }
+            }, stepTime)
+
+        } catch (err) {
+            log.error('Failed to trigger crossfade:', err)
+            crossfadeTriggeredRef.current = false
+        }
+    }, [state.queue, state.volume, activeAudioIndex, crossfadeTime, resolveSongDetails, handleSongPlayback])
+
+    useEffect(() => {
+        const audio1 = audio1Ref.current
+        const audio2 = audio2Ref.current
+        if (!audio1 || !audio2) return
+
+        const handleTimeUpdate = (e) => {
+            const audio = e.target
+            const currentActiveAudio = activeAudioIndex === 1 ? audio1 : audio2
+            if (audio === currentActiveAudio) {
+                dispatch({ type: 'SET_PROGRESS', payload: audio.currentTime })
+
+                // Trigger crossfade check
+                if (crossfadeTime > 0 &&
+                    audio.duration &&
+                    audio.currentTime >= audio.duration - crossfadeTime &&
+                    !crossfadeTriggeredRef.current &&
+                    state.queue.length > 0) {
+
+                    crossfadeTriggeredRef.current = true
+                    triggerCrossfade()
+                }
+
+                // Log play analytics if 30 seconds completed
+                if (audio.currentTime >= 30 && !playLoggedRef.current) {
+                    playLoggedRef.current = true
+                    logPlay()
+                }
+            }
         }
 
-        return song // fallback to the original song object
+        const handleLoadedMetadata = (e) => {
+            const audio = e.target
+            const currentActiveAudio = activeAudioIndex === 1 ? audio1 : audio2
+            if (audio === currentActiveAudio) {
+                dispatch({ type: 'SET_DURATION', payload: audio.duration })
+            }
+        }
+
+        const handleEnded = (e) => {
+            const audio = e.target
+            const currentActiveAudio = activeAudioIndex === 1 ? audio1 : audio2
+            if (audio === currentActiveAudio) {
+                if (sleepTimerTypeRef.current === 'track-end') {
+                    audio.pause()
+                    dispatch({ type: 'SET_PLAYING', payload: false })
+                    setSleepTimerType(null)
+                    setSleepTimerTimeLeft(null)
+                    toast.show('Sleep Timer', 'Playback paused at the end of the track.', 'info')
+                } else {
+                    handleNextRef.current?.()
+                }
+            }
+        }
+
+        const handleError = (e) => {
+            const audio = e.target
+            const currentActiveAudio = activeAudioIndex === 1 ? audio1 : audio2
+            if (audio === currentActiveAudio) {
+                log.error('Audio element error:', e)
+                dispatch({ type: 'SET_ERROR', payload: 'Failed to play audio' })
+            }
+        }
+
+        audio1.addEventListener('timeupdate', handleTimeUpdate)
+        audio1.addEventListener('loadedmetadata', handleLoadedMetadata)
+        audio1.addEventListener('ended', handleEnded)
+        audio1.addEventListener('error', handleError)
+
+        audio2.addEventListener('timeupdate', handleTimeUpdate)
+        audio2.addEventListener('loadedmetadata', handleLoadedMetadata)
+        audio2.addEventListener('ended', handleEnded)
+        audio2.addEventListener('error', handleError)
+
+        return () => {
+            audio1.removeEventListener('timeupdate', handleTimeUpdate)
+            audio1.removeEventListener('loadedmetadata', handleLoadedMetadata)
+            audio1.removeEventListener('ended', handleEnded)
+            audio1.removeEventListener('error', handleError)
+
+            audio2.removeEventListener('timeupdate', handleTimeUpdate)
+            audio2.removeEventListener('loadedmetadata', handleLoadedMetadata)
+            audio2.removeEventListener('ended', handleEnded)
+            audio2.removeEventListener('error', handleError)
+        }
+    }, [activeAudioIndex, crossfadeTime, state.queue, triggerCrossfade, logPlay])
+
+    // ============================================================================
+    // UPDATE PAGE TITLE WITH CURRENT SONG
+    // ============================================================================
+
+    useEffect(() => {
+        const defaultTitle = 'Saafy - Music Experience'
+
+        if (state.currentSong && state.isPlaying) {
+            const songName = state.currentSong.name || state.currentSong.title || 'Unknown Song'
+            const artist = state.currentSong.primaryArtists || 'Unknown Artist'
+            document.title = `${songName} - ${artist}`
+        } else if (state.currentSong) {
+            const songName = state.currentSong.name || state.currentSong.title || 'Unknown Song'
+            document.title = `${songName} (Paused) - Saafy`
+        } else {
+            document.title = defaultTitle
+        }
+
+        return () => {
+            document.title = defaultTitle
+        }
+    }, [state.currentSong, state.isPlaying])
+
+    // ============================================================================
+    // DYNAMIC FAVICON BASED ON PLAYING SONG
+    // ============================================================================
+
+    useEffect(() => {
+        const faviconLink = document.querySelector("link[rel*='icon']")
+        if (faviconLink && !defaultFaviconRef.current) {
+            defaultFaviconRef.current = faviconLink.getAttribute('href') || '/logo.svg'
+            defaultFaviconTypeRef.current = faviconLink.getAttribute('type') || 'image/svg+xml'
+        }
     }, [])
+
+    useEffect(() => {
+        const faviconLink = document.querySelector("link[rel*='icon']")
+        if (!faviconLink) return
+
+        let active = true
+
+        if (state.currentSong) {
+            const imageUrl = state.currentSong.image?.[0]?.link ||
+                state.currentSong.image?.[1]?.link ||
+                state.currentSong.image?.[2]?.link ||
+                state.currentSong.imageUrl || ''
+
+            if (imageUrl) {
+                const img = new Image()
+                img.src = imageUrl
+                img.onload = () => {
+                    if (active) {
+                        faviconLink.setAttribute('href', imageUrl)
+                        faviconLink.setAttribute('type', 'image/jpeg')
+                    }
+                }
+                img.onerror = () => {
+                    if (active && defaultFaviconRef.current) {
+                        faviconLink.setAttribute('href', defaultFaviconRef.current)
+                        faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
+                    }
+                }
+            } else {
+                if (defaultFaviconRef.current) {
+                    faviconLink.setAttribute('href', defaultFaviconRef.current)
+                    faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
+                }
+            }
+        } else {
+            if (defaultFaviconRef.current) {
+                faviconLink.setAttribute('href', defaultFaviconRef.current)
+                faviconLink.setAttribute('type', defaultFaviconTypeRef.current || 'image/svg+xml')
+            }
+        }
+
+        return () => {
+            active = false
+        }
+    }, [state.currentSong])
+
+    // ============================================================================
+    // RECOMMENDATION SYSTEM
+    // ============================================================================
+
+
+
 
     // ============================================================================
     // PLAYER ACTIONS
@@ -1382,17 +1899,19 @@ export function PlayerProvider({ children }) {
     const setVolume = useCallback((volume) => {
         const safeVolume = Math.max(0, Math.min(1, Number(volume) || 0))
         dispatch({ type: 'SET_VOLUME', payload: safeVolume })
-        if (audioRef.current) {
-            audioRef.current.volume = safeVolume
+        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+        if (audio) {
+            audio.volume = safeVolume
         }
-    }, [])
+    }, [activeAudioIndex])
 
     const seekTo = useCallback((time) => {
-        if (audioRef.current && !isNaN(time)) {
-            audioRef.current.currentTime = Math.max(0, Math.min(time, state.duration))
+        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+        if (audio && !isNaN(time)) {
+            audio.currentTime = Math.max(0, Math.min(time, state.duration))
             dispatch({ type: 'SET_PROGRESS', payload: time })
         }
-    }, [state.duration])
+    }, [state.duration, activeAudioIndex])
 
     const toggleRepeat = useCallback(() => {
         const modes = ['none', 'all', 'one']
@@ -1459,20 +1978,33 @@ export function PlayerProvider({ children }) {
                 setPlaylistLoopSongs(null)
             }
 
-            // CHANGE: Always play single song only - context is ignored
-            // Users must manually add songs to queue using "Add to Queue" option
             dispatch({
                 type: 'PLAY_NOW',
                 payload: { song: normalizedSong, context: null }
             })
 
             // Setup and play audio
-            if (audioRef.current) {
-                const audio = audioRef.current
+            const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+            const standbyAudio = activeAudioIndex === 1 ? audio2Ref.current : audio1Ref.current
+            if (audio) {
+                // Clear any active crossfade intervals
+                if (crossfadeIntervalRef.current) {
+                    clearInterval(crossfadeIntervalRef.current)
+                    crossfadeIntervalRef.current = null
+                }
+                crossfadeTriggeredRef.current = false
+                playLoggedRef.current = false
+
                 audio.crossOrigin = 'anonymous'
                 audio.preload = 'auto'
                 audio.src = audioUrl
+                audio.volume = state.volume
                 audio.load()
+
+                if (standbyAudio) {
+                    standbyAudio.pause()
+                    standbyAudio.currentTime = 0
+                }
 
                 initAudioAnalyser()
                 resumeAudioContext()
@@ -1483,8 +2015,8 @@ export function PlayerProvider({ children }) {
                     await audio.play()
                     log.info('Playback started')
 
-                    // Track song in session and fetch recommendations (await to ensure completion)
-                    await handleSongPlayback(normalizedSong)
+                    // Track song in session and fetch recommendations in background (non-blocking)
+                    handleSongPlayback(normalizedSong)
                 } catch (playError) {
                     log.warn('Playback failed:', playError.message)
                     dispatch({ type: 'SET_PLAYING', payload: false })
@@ -1494,24 +2026,25 @@ export function PlayerProvider({ children }) {
             log.error('playSong error:', error)
             dispatch({ type: 'SET_ERROR', payload: 'Failed to play song' })
         }
-    }, [dispatch, resolveSongDetails, setPlaylistLoopSongs, initAudioAnalyser, resumeAudioContext, handleSongPlayback])
+    }, [dispatch, activeAudioIndex, state.volume, resolveSongDetails, setPlaylistLoopSongs, initAudioAnalyser, resumeAudioContext, handleSongPlayback])
 
     const togglePlay = useCallback(() => {
-        if (!audioRef.current || !state.currentSong) return
+        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+        if (!audio || !state.currentSong) return
 
         initAudioAnalyser()
         resumeAudioContext()
 
         if (state.isPlaying) {
-            audioRef.current.pause()
+            audio.pause()
         } else {
-            audioRef.current.play().catch(() => {
+            audio.play().catch(() => {
                 dispatch({ type: 'SET_PLAYING', payload: false })
             })
         }
 
         dispatch({ type: 'SET_PLAYING', payload: !state.isPlaying })
-    }, [dispatch, state.isPlaying, state.currentSong, initAudioAnalyser, resumeAudioContext])
+    }, [dispatch, state.isPlaying, state.currentSong, activeAudioIndex, initAudioAnalyser, resumeAudioContext])
 
     const handleNext = useCallback(async () => {
         if (state.repeatMode === 'one' && state.currentSong) {
@@ -1593,8 +2126,8 @@ export function PlayerProvider({ children }) {
                     await audio.play()
                     dispatch({ type: 'SET_PLAYING', payload: true })
 
-                    // Track song in session and fetch recommendations
-                    await handleSongPlayback(normalizeImageForSong(nextSong))
+                    // Track song in session and fetch recommendations in background (non-blocking)
+                    handleSongPlayback(normalizeImageForSong(nextSong))
                 } catch (error) {
                     log.warn('Failed to play next song:', error)
                     dispatch({ type: 'SET_PLAYING', payload: false })
@@ -1638,7 +2171,8 @@ export function PlayerProvider({ children }) {
                 try {
                     await audio.play()
                     dispatch({ type: 'SET_PLAYING', payload: true })
-                    await handleSongPlayback(normalizeImageForSong(previousSong))
+                    // Track song in session and fetch recommendations in background (non-blocking)
+                    handleSongPlayback(normalizeImageForSong(previousSong))
                 } catch (error) {
                     log.warn('Failed to play previous song:', error)
                     dispatch({ type: 'SET_PLAYING', payload: false })
@@ -1692,6 +2226,120 @@ export function PlayerProvider({ children }) {
         handlePreviousRef.current = handlePrevious
     }, [togglePlay, handleNext, handlePrevious])
 
+    const saveCustomEqPreset = useCallback(async (name, gains) => {
+        if (!name) return { success: false, error: 'Name is required' }
+        const newPreset = { name, gains }
+
+        setCustomEqPresets(prev => {
+            const filtered = prev.filter(p => p.name.toLowerCase() !== name.toLowerCase())
+            const next = [...filtered, newPreset]
+            localStorage.setItem('saafy_dsp_custom_eq_presets', JSON.stringify(next))
+            return next
+        })
+
+        const user = encryptedGetItem('saafy_user', null)
+        if (user) {
+            const userId = user.id || user._id
+            const currentSettings = {
+                vocalReducerEnabled,
+                eqPreset: name,
+                eqGains: gains,
+                reverbEnabled,
+                reverbMix,
+                reverbType,
+                settings,
+                crossfadeTime
+            }
+            try {
+                const updatedPresets = [...customEqPresets.filter(p => p.name.toLowerCase() !== name.toLowerCase()), newPreset]
+                await syncCloudSettings(userId, currentSettings, updatedPresets)
+                log.info('Custom EQ Preset synced to Cloud successfully')
+            } catch (err) {
+                log.warn('Failed to sync Custom EQ Preset to Cloud:', err)
+            }
+        }
+
+        toast.show('Equalizer', `Preset "${name}" saved successfully.`, 'success')
+        return { success: true }
+    }, [customEqPresets, vocalReducerEnabled, reverbEnabled, reverbMix, reverbType, settings, crossfadeTime, toast])
+
+    const deleteCustomEqPreset = useCallback(async (name) => {
+        setCustomEqPresets(prev => {
+            const next = prev.filter(p => p.name !== name)
+            localStorage.setItem('saafy_dsp_custom_eq_presets', JSON.stringify(next))
+            return next
+        })
+
+        const user = encryptedGetItem('saafy_user', null)
+        if (user) {
+            const userId = user.id || user._id
+            const currentSettings = {
+                vocalReducerEnabled,
+                eqPreset,
+                eqGains,
+                reverbEnabled,
+                reverbMix,
+                reverbType,
+                settings,
+                crossfadeTime
+            }
+            try {
+                const updatedPresets = customEqPresets.filter(p => p.name !== name)
+                await syncCloudSettings(userId, currentSettings, updatedPresets)
+                log.info('Custom EQ Preset deletion synced to Cloud')
+            } catch (err) {
+                log.warn('Failed to sync preset deletion to Cloud:', err)
+            }
+        }
+
+        toast.show('Equalizer', `Preset "${name}" deleted.`, 'info')
+    }, [customEqPresets, eqPreset, eqGains, vocalReducerEnabled, reverbEnabled, reverbMix, reverbType, settings, crossfadeTime, toast])
+
+    const setSleepTimer = useCallback((minutes) => {
+        if (minutes === 'ended') {
+            setSleepTimerType('track-end')
+            setSleepTimerTimeLeft(null)
+            toast.show('Sleep Timer', 'Playback will pause at the end of this track.', 'info')
+        } else if (minutes === null) {
+            setSleepTimerType(null)
+            setSleepTimerTimeLeft(null)
+            toast.show('Sleep Timer', 'Sleep timer disabled.', 'info')
+        } else {
+            const secs = Number(minutes) * 60
+            setSleepTimerTimeLeft(secs)
+            setSleepTimerType('time')
+            toast.show('Sleep Timer', `Playback will pause in ${minutes} minutes.`, 'info')
+        }
+    }, [toast])
+
+    const resetPlayerStateOnLogout = useCallback(() => {
+        setCustomEqPresets([])
+        localStorage.removeItem('saafy_dsp_custom_eq_presets')
+        setEqPresetState('Flat')
+        setEqGains([0, 0, 0, 0, 0])
+        setReverbEnabled(false)
+        setVocalReducerEnabled(false)
+        if (eqFiltersRef.current) {
+            eqFiltersRef.current.forEach(filter => {
+                if (filter) filter.gain.value = 0
+            })
+        }
+    }, [])
+
+    const combinedPlaylists = useMemo(() => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (!user) return []
+
+        const likedSongsPlaylist = {
+            _id: 'liked-songs-playlist-id',
+            name: 'Liked Songs',
+            songs: likedSongs,
+            isLikedSongs: true,
+            createdAt: new Date().toISOString()
+        }
+        return [likedSongsPlaylist, ...playlists]
+    }, [playlists, likedSongs])
+
     // ============================================================================
     // CONTEXT VALUE
     // ============================================================================
@@ -1721,7 +2369,7 @@ export function PlayerProvider({ children }) {
         fetchRecommendations,
         dominantColor,
         // Playlists
-        playlists,
+        playlists: combinedPlaylists,
         playlistsLoading,
         loadPlaylists,
         createPlaylist,
@@ -1730,13 +2378,25 @@ export function PlayerProvider({ children }) {
         addSongToPlaylist,
         removeSongFromPlaylist,
         importSpotifyPlaylist,
+        // Liked Songs
+        likedSongs,
         // Listening History
         listeningHistory,
         loadListeningHistory,
+        // Liked Songs
+        likedSongIds,
+        loadLikedSongs,
+        toggleLikeSong,
         // Immersive Player Overlay State
         isImmersiveOpen,
         setIsImmersiveOpen,
-        // Global Audio Analyser Node
+        crossfadeTime,
+        setCrossfadeTime: (time) => {
+            const val = Number(time) || 0
+            setCrossfadeTime(val)
+            localStorage.setItem('saafy_settings_crossfade', String(val))
+        },
+        // Analyser visualizer
         analyserNode,
         // DSP & Audio Effects
         eqGains,
@@ -1753,15 +2413,37 @@ export function PlayerProvider({ children }) {
         toggleVocalReducer,
         // Premium Settings
         premiumSettings: settings,
-        togglePremiumSetting
+        togglePremiumSetting,
+        // Sleep Timer
+        sleepTimerTimeLeft,
+        sleepTimerType,
+        setSleepTimer,
+        // Custom EQ Presets
+        customEqPresets,
+        saveCustomEqPreset,
+        deleteCustomEqPreset,
+        // Cloud Profile & Sync
+        loadCloudSettingsAndHistory,
+        syncSettingsToCloud,
+        resetPlayerStateOnLogout
     }
 
+    useEffect(() => {
+        audioRef.current = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+    }, [activeAudioIndex])
 
     return (
         <PlayerContext.Provider value={value}>
             {children}
             <audio
-                ref={audioRef}
+                ref={audio1Ref}
+                crossOrigin="anonymous"
+                preload="metadata"
+                onPlay={() => dispatch({ type: 'SET_PLAYING', payload: true })}
+                onPause={() => dispatch({ type: 'SET_PLAYING', payload: false })}
+            />
+            <audio
+                ref={audio2Ref}
                 crossOrigin="anonymous"
                 preload="metadata"
                 onPlay={() => dispatch({ type: 'SET_PLAYING', payload: true })}

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { getArtist, getArtistSongs } from '@/lib/api'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
+import { useResponsive } from '@/hooks/useResponsive'
 import BasicPlayer from './BasicPlayer'
 import Tooltip from './Tooltip'
 
@@ -11,6 +12,7 @@ export default function ArtistPage() {
     const navigate = useNavigate()
     const { playSong, currentSong, isPlaying } = usePlayer()
     const { colors, fonts, isDark } = useTheme()
+    const { isMobile, isTiny } = useResponsive()
     
     const [artist, setArtist] = useState(null)
     const [songs, setSongs] = useState([])
@@ -127,7 +129,7 @@ export default function ArtistPage() {
                 <div style={{
                     maxWidth: '1000px',
                     margin: '0 auto',
-                    padding: '16px 32px',
+                    padding: isMobile ? '12px 16px' : '16px 32px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -170,15 +172,16 @@ export default function ArtistPage() {
 
             {/* Artist Hero */}
             <div style={{
-                padding: '64px 32px',
+                padding: isMobile ? 'clamp(24px,6vw,40px) clamp(16px,4vw,32px)' : '64px 32px',
                 maxWidth: '1000px',
                 margin: '0 auto',
             }}>
                 <div style={{
                     display: 'flex',
-                    alignItems: 'flex-end',
-                    gap: '40px',
-                    flexWrap: 'wrap',
+                    alignItems: isMobile ? 'center' : 'flex-end',
+                    flexDirection: isMobile ? 'column' : 'row',
+                    gap: isMobile ? '20px' : '40px',
+                    textAlign: isMobile ? 'center' : 'left',
                 }}>
                     {artistImage ? (
                         <img
@@ -186,8 +189,8 @@ export default function ArtistPage() {
                             alt={artist?.name}
                             className="ske-art"
                             style={{
-                                width: '200px',
-                                height: '200px',
+                                width: isTiny ? '120px' : isMobile ? '160px' : '200px',
+                                height: isTiny ? '120px' : isMobile ? '160px' : '200px',
                                 objectFit: 'cover',
                                 borderRadius: '16px',
                                 border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.60)'}`,
@@ -198,8 +201,8 @@ export default function ArtistPage() {
                         <div 
                             className="ske-recessed"
                             style={{
-                                width: '200px',
-                                height: '200px',
+                                width: isTiny ? '120px' : isMobile ? '160px' : '200px',
+                                height: isTiny ? '120px' : isMobile ? '160px' : '200px',
                                 background: colors.paperDarker,
                                 borderRadius: '16px',
                                 border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.60)'}`,
@@ -227,7 +230,7 @@ export default function ArtistPage() {
                         </div>
                         <h1 style={{
                             fontFamily: fonts.display,
-                            fontSize: 'clamp(2.5rem, 5vw, 4rem)',
+                            fontSize: isTiny ? '1.8rem' : isMobile ? 'clamp(1.8rem, 8vw, 2.5rem)' : 'clamp(2.5rem, 5vw, 4rem)',
                             fontWeight: 800,
                             color: colors.ink,
                             lineHeight: 1,
@@ -250,12 +253,12 @@ export default function ArtistPage() {
             </div>
 
             {/* Divider */}
-            <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 32px', marginBottom: '48px' }}>
+            <div style={{ maxWidth: '1000px', margin: '0 auto', padding: isMobile ? '0 16px' : '0 32px', marginBottom: '32px' }}>
                 <hr className="ske-groove" />
             </div>
 
             {/* Songs */}
-            <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 32px' }}>
+            <div style={{ maxWidth: '1000px', margin: '0 auto', padding: isMobile ? '0 16px' : '0 32px' }}>
                 <div style={{
                     display: 'flex',
                     alignItems: 'baseline',
@@ -263,11 +266,11 @@ export default function ArtistPage() {
                     marginBottom: '24px',
                 }}>
                     <h2 style={{
-                        fontFamily: fonts.display,
-                        fontSize: '1.5rem',
-                        fontWeight: 700,
-                        color: colors.ink,
-                    }}>
+                            fontFamily: fonts.display,
+                            fontSize: isMobile ? '1.2rem' : '1.5rem',
+                            fontWeight: 700,
+                            color: colors.ink,
+                        }}>
                         Popular Songs
                     </h2>
                     <span style={{
@@ -424,7 +427,7 @@ export default function ArtistPage() {
                                         )}
                                     </div>
 
-                                    <div style={{
+                                    {!isTiny && <div style={{
                                         fontFamily: fonts.mono,
                                         fontSize: '0.75rem',
                                         color: colors.inkLight,
@@ -432,7 +435,7 @@ export default function ArtistPage() {
                                         textAlign: 'right',
                                     }}>
                                         {formatDuration(song.duration)}
-                                    </div>
+                                    </div>}
                                 </div>
                             )
                         })}

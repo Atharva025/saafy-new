@@ -1,5 +1,5 @@
 import { useTheme } from '@/context/ThemeContext'
-import { LogOut, User } from 'lucide-react'
+import { LogOut, User, BarChart3, FolderHeart, Settings } from 'lucide-react'
 
 export default function UserProfileDropdown({
   currentUser,
@@ -43,34 +43,34 @@ export default function UserProfileDropdown({
 
   const buttonStyle = isMobile
     ? {
-        width: '34px',
-        height: '34px',
-        borderRadius: '50%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 0,
-        overflow: 'hidden',
-        border: currentUser
-          ? `1px solid ${colors.accent}40`
-          : `1px solid transparent`,
-        background: currentUser
-          ? `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`
-          : 'transparent',
-        cursor: 'pointer',
-        boxShadow: 'none',
-        transition: 'all 0.2s ease',
-      }
+      width: '34px',
+      height: '34px',
+      borderRadius: '50%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 0,
+      overflow: 'hidden',
+      border: currentUser
+        ? `1px solid ${colors.accent}40`
+        : `1px solid transparent`,
+      background: currentUser
+        ? (currentUser.avatarColor || `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`)
+        : 'transparent',
+      cursor: 'pointer',
+      boxShadow: 'none',
+      transition: 'all 0.2s ease',
+    }
     : {
-        ...getButtonStyle(),
-        width: '36px',
-        height: '36px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 0,
-        overflow: 'hidden',
-      }
+      ...getButtonStyle(),
+      width: '36px',
+      height: '36px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 0,
+      overflow: 'hidden',
+    }
 
   return (
     <div ref={dropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
@@ -93,7 +93,7 @@ export default function UserProfileDropdown({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
+            background: currentUser.avatarColor || `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
             color: '#fff',
             fontWeight: 700,
             fontSize: isMobile ? '0.72rem' : '0.85rem',
@@ -113,7 +113,8 @@ export default function UserProfileDropdown({
           <div style={{
             position: 'absolute',
             top: 'calc(100% + 8px)',
-            right: 0,
+            right: isMobile ? 'auto' : 0,
+            left: isMobile ? 0 : 'auto',
             width: isMobile ? '200px' : '240px',
             background: isDark
               ? 'linear-gradient(135deg, rgba(26, 22, 20, 0.90) 0%, rgba(37, 34, 32, 0.90) 100%)'
@@ -128,7 +129,7 @@ export default function UserProfileDropdown({
             overflow: 'hidden',
             zIndex: isMobile ? 300 : 100,
             animation: 'profileDropdownSlide 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both',
-            transformOrigin: 'top right',
+            transformOrigin: isMobile ? 'top left' : 'top right',
           }}>
             <div style={{
               padding: isMobile ? '12px 14px' : '14px',
@@ -138,21 +139,163 @@ export default function UserProfileDropdown({
                 fontFamily: fonts.primary,
                 fontSize: isMobile ? '0.82rem' : '0.85rem',
                 fontWeight: 700,
-                color: colors.ink,
+                color: colors.accent,
               }}>
-                {currentUser.username}
+                {currentUser.displayName || currentUser.username}
               </div>
+              {currentUser.displayName && (
+                <div style={{
+                  fontFamily: fonts.mono,
+                  fontSize: '0.72rem',
+                  color: colors.inkLight,
+                  marginTop: '1px'
+                }}>
+                  @{currentUser.username}
+                </div>
+              )}
               <div style={{
                 fontFamily: fonts.primary,
                 fontSize: isMobile ? '0.68rem' : '0.72rem',
-                color: colors.inkLight,
+                color: colors.inkMuted,
                 wordBreak: 'break-all',
-                marginTop: '2px',
+                marginTop: '3px',
               }}>
                 {currentUser.email}
               </div>
+              {currentUser.bio && (
+                <div style={{
+                  fontFamily: fonts.primary,
+                  fontSize: '0.75rem',
+                  color: colors.inkLight,
+                  fontStyle: 'italic',
+                  borderTop: `1px solid ${colors.rule}`,
+                  paddingTop: '6px',
+                  marginTop: '6px',
+                  lineHeight: '1.3'
+                }}>
+                  {currentUser.bio}
+                </div>
+              )}
             </div>
-            <div style={{ padding: '6px' }}>
+            <div style={{ padding: '6px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              {/* Listening Stats Link */}
+              <button
+                onClick={() => {
+                  window.location.hash = '/stats'
+                  setShowUserDropdown(false)
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: isMobile ? '9px 10px' : '10px 12px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: colors.ink,
+                  fontFamily: fonts.primary,
+                  fontSize: isMobile ? '0.78rem' : '0.8rem',
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = colors.accentSubtle
+                  e.currentTarget.style.color = colors.accent
+                  e.currentTarget.style.transform = 'scale(1.02) translateX(2px)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent'
+                  e.currentTarget.style.color = colors.ink
+                  e.currentTarget.style.transform = 'scale(1) translateX(0)'
+                }}
+              >
+                <BarChart3 size={isMobile ? 13 : 14} />
+                Listening Stats
+              </button>
+
+              {/* Local Library Link */}
+              <button
+                onClick={() => {
+                  window.location.hash = '/local-music'
+                  setShowUserDropdown(false)
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: isMobile ? '9px 10px' : '10px 12px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: colors.ink,
+                  fontFamily: fonts.primary,
+                  fontSize: isMobile ? '0.78rem' : '0.8rem',
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = colors.accentSubtle
+                  e.currentTarget.style.color = colors.accent
+                  e.currentTarget.style.transform = 'scale(1.02) translateX(2px)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent'
+                  e.currentTarget.style.color = colors.ink
+                  e.currentTarget.style.transform = 'scale(1) translateX(0)'
+                }}
+              >
+                <FolderHeart size={isMobile ? 13 : 14} />
+                Local Library
+              </button>
+
+              {/* Settings Link */}
+              <button
+                onClick={() => {
+                  window.location.hash = '/settings'
+                  setShowUserDropdown(false)
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: isMobile ? '9px 10px' : '10px 12px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: colors.ink,
+                  fontFamily: fonts.primary,
+                  fontSize: isMobile ? '0.78rem' : '0.8rem',
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = colors.accentSubtle
+                  e.currentTarget.style.color = colors.accent
+                  e.currentTarget.style.transform = 'scale(1.02) translateX(2px)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent'
+                  e.currentTarget.style.color = colors.ink
+                  e.currentTarget.style.transform = 'scale(1) translateX(0)'
+                }}
+              >
+                <Settings size={isMobile ? 13 : 14} />
+                Settings
+              </button>
+
+              {/* Divider */}
+              <div style={{ height: '1px', background: colors.rule, margin: '4px 0' }} />
+
+              {/* Sign Out Button */}
               <button
                 onClick={handleSignOut}
                 style={{

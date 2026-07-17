@@ -1,9 +1,11 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
 import { X, Loader2, Link2, Info } from 'lucide-react'
 
 export default function SpotifyImportModal({ isOpen, onClose, currentUser, importSpotifyPlaylist, onSuccess }) {
+    const { isMobile } = useResponsive()
   const { isDark, colors, fonts } = useTheme()
   const [url, setUrl] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -134,7 +136,7 @@ export default function SpotifyImportModal({ isOpen, onClose, currentUser, impor
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '480px',
+          maxWidth: isMobile ? '96vw' : '480px',
           background: isDark ? 'rgba(26, 22, 20, 0.88)' : 'rgba(255, 254, 252, 0.92)',
           backdropFilter: 'blur(10px)',
           border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
@@ -143,7 +145,7 @@ export default function SpotifyImportModal({ isOpen, onClose, currentUser, impor
             ? '0 24px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.05)'
             : '0 24px 80px rgba(26, 22, 20, 0.15)',
           overflow: 'hidden',
-          padding: '32px',
+          padding: isMobile ? '20px 16px' : '32px',
         }}
       >
         {/* Glow ambient background accent (Spotify Green) */}
@@ -344,3 +346,4 @@ export default function SpotifyImportModal({ isOpen, onClose, currentUser, impor
     </div>
   )
 }
+

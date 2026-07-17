@@ -1,3 +1,4 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
@@ -5,6 +6,7 @@ import { compressImage } from '@/utils/image'
 import { X, ImagePlus, Loader2 } from 'lucide-react'
 
 export default function CreatePlaylistModal({ isOpen, onClose, currentUser, createPlaylist, onSuccess }) {
+    const { isMobile } = useResponsive()
   const { isDark, colors, fonts } = useTheme()
   const [name, setName] = useState('')
   const [image, setImage] = useState(null)
@@ -161,7 +163,7 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
             ? '0 24px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.05)'
             : '0 24px 80px rgba(26, 22, 20, 0.15)',
           overflow: 'hidden',
-          padding: '32px',
+          padding: isMobile ? '20px 16px' : '32px',
         }}
       >
         {/* Glow ambient background accent */}
@@ -437,3 +439,4 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
     </div>
   )
 }
+

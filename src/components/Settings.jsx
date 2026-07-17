@@ -4,10 +4,109 @@ import { usePlayer } from '@/context/PlayerContext'
 import { isElectron, electronStore, selectMusicFolder, getSystemInfo } from '@/lib/electron'
 import { clearAppStorage } from '@/lib/security'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
+import { useResponsive } from '@/hooks/useResponsive'
+import { updateUserProfile } from '@/lib/api'
 
 export default function Settings() {
     const { colors, fonts, isDark, toggleTheme } = useTheme()
-    const { premiumSettings, togglePremiumSetting } = usePlayer()
+    const { 
+        premiumSettings, 
+        togglePremiumSetting, 
+        crossfadeTime, 
+        setCrossfadeTime,
+        sleepTimerTimeLeft,
+        sleepTimerType,
+        setSleepTimer,
+        syncSettingsToCloud
+    } = usePlayer()
+    const { isMobile, isTiny } = useResponsive()
+
+    const [currentUser, setCurrentUser] = useState(() => {
+        return encryptedGetItem('saafy_user', null)
+    })
+    const [displayName, setDisplayName] = useState(currentUser?.displayName || '')
+    const [bio, setBio] = useState(currentUser?.bio || '')
+    const [avatarColor, setAvatarColor] = useState(currentUser?.avatarColor || 'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)')
+    
+    const [isUpdatingProfile, setIsUpdatingProfile] = useState(false)
+    const [profileMessage, setProfileMessage] = useState('')
+    
+    const [isSyncingCloud, setIsSyncingCloud] = useState(false)
+    const [syncMessage, setSyncMessage] = useState('')
+
+    const presetGradients = [
+        { name: 'Sunset Glow', value: 'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)' },
+        { name: 'Mystic Purple', value: 'linear-gradient(135deg, #8A2387 0%, #E94057 50%, #F27121 100%)' },
+        { name: 'Ocean Breeze', value: 'linear-gradient(135deg, #06beb6 0%, #48b1bf 100%)' },
+        { name: 'Forest Mint', value: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)' },
+        { name: 'Cosmic Lavender', value: 'linear-gradient(135deg, #7F00FF 0%, #FF007F 100%)' },
+    ]
+
+    const handleUpdateProfile = async (e) => {
+        e.preventDefault()
+        if (!currentUser) return
+
+        setIsUpdatingProfile(true)
+        setProfileMessage('')
+
+        try {
+            const userId = currentUser.id || currentUser._id
+            const res = await updateUserProfile(userId, { displayName, bio, avatarColor })
+            if (res.success && res.user) {
+                encryptedSetItem('saafy_user', res.user)
+                setCurrentUser(res.user)
+                setProfileMessage('Profile updated successfully!')
+                setTimeout(() => setProfileMessage(''), 3000)
+                await syncSettingsToCloud(res.user)
+            } else {
+                setProfileMessage(res.error || 'Failed to update profile')
+            }
+        } catch (err) {
+            setProfileMessage('An error occurred')
+        } finally {
+            setIsUpdatingProfile(false)
+        }
+    }
+
+    const handleForceSyncSettings = async () => {
+        if (!currentUser) return
+        setIsSyncingCloud(true)
+        setSyncMessage('')
+        try {
+            await syncSettingsToCloud()
+            setSyncMessage('Settings successfully backed up to Cloud!')
+            setTimeout(() => setSyncMessage(''), 3000)
+        } catch (err) {
+            setSyncMessage('Failed to sync settings')
+        } finally {
+            setIsSyncingCloud(false)
+        }
+    }
+
+    const [analytics, setAnalytics] = useState(null)
+    const [loadingAnalytics, setLoadingAnalytics] = useState(false)
+
+    useEffect(() => {
+        const user = encryptedGetItem('saafy_user', null)
+        if (user) {
+            const fetchAnalytics = async () => {
+                setLoadingAnalytics(true)
+                try {
+                    const userId = user.id || user._id
+                    const { getListeningAnalytics } = await import('@/lib/api')
+                    const res = await getListeningAnalytics(userId)
+                    if (res.success && res.stats) {
+                        setAnalytics(res.stats)
+                    }
+                } catch (err) {
+                    console.error("Failed to load analytics summary:", err)
+                } finally {
+                    setLoadingAnalytics(false)
+                }
+            }
+            fetchAnalytics()
+        }
+    }, [])
 
     // State
     const [settings, setSettings] = useState({
@@ -108,7 +207,7 @@ export default function Settings() {
         }
     }
 
-    /* ── Shared style helpers (Simplified to layout-only props) ──────────────── */
+    /* â”€â”€ Shared style helpers (Simplified to layout-only props) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     const cardStyle = {
         background: colors.paperDark,
         padding: '20px',
@@ -118,12 +217,13 @@ export default function Settings() {
 
     const inputStyle = {
         width: '100%',
-        padding: '10px 12px',
+        padding: isMobile ? '12px 14px' : '10px 12px',
         backgroundColor: colors.paperDarker,
         color: colors.ink,
         border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.65)'}`,
         borderRadius: '10px',
-        fontSize: '14px',
+        // 16px minimum on mobile prevents iOS auto-zoom on input focus
+        fontSize: isMobile ? '16px' : '14px',
         fontFamily: fonts.primary,
         cursor: 'pointer',
         outline: 'none',
@@ -131,29 +231,31 @@ export default function Settings() {
     }
 
     const btnRaisedStyle = {
-        padding: '10px 24px',
+        padding: isMobile ? '12px 20px' : '10px 24px',
         background: `linear-gradient(145deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
         color: '#fff',
         border: '1px solid rgba(255,255,255,0.22)',
         borderRadius: '10px',
         cursor: 'pointer',
-        fontSize: '14px',
+        fontSize: isMobile ? '16px' : '14px',
         fontWeight: 600,
         fontFamily: fonts.primary,
         textShadow: '0 1px 2px rgba(0,0,0,0.25)',
+        width: isMobile ? '100%' : 'auto',
     }
 
     const btnSecondaryStyle = {
-        padding: '12px 20px',
+        padding: isMobile ? '12px 16px' : '12px 20px',
         background: colors.paperDarker,
         color: colors.ink,
         border: `1px solid ${isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.70)'}`,
         borderRadius: '10px',
         cursor: 'pointer',
-        fontSize: '14px',
+        fontSize: isMobile ? '16px' : '14px',
         fontWeight: 500,
         fontFamily: fonts.primary,
         textAlign: 'left',
+        width: isMobile ? '100%' : 'auto',
     }
 
     const btnDangerStyle = {
@@ -167,20 +269,22 @@ export default function Settings() {
             minHeight: '100vh',
             backgroundColor: colors.paper,
             color: colors.ink,
-            padding: '40px 20px',
-            fontFamily: fonts.primary
+            padding: isMobile ? 'clamp(80px,18vw,96px) 16px 40px' : 'clamp(88px,12vw,100px) clamp(20px,4vw,40px) 60px',
+            fontFamily: fonts.primary,
+            boxSizing: 'border-box',
         }}>
             <div style={{ maxWidth: '900px', margin: '0 auto' }}>
                 {/* Header */}
-                <div style={{ marginBottom: '40px' }}>
+                <div style={{ marginBottom: isMobile ? '24px' : '40px' }}>
                     <h1 style={{
-                        fontSize: '48px',
+                        fontSize: isTiny ? '1.8rem' : isMobile ? '2.2rem' : 'clamp(2rem,5vw,3rem)',
                         fontWeight: '700',
                         fontFamily: fonts.display,
-                        marginBottom: '12px',
+                        marginBottom: '8px',
                         textShadow: `0 2px 4px var(--ske-shadow), 0 -1px 0 var(--ske-highlight)`,
+                        lineHeight: 1.1,
                     }}>Settings</h1>
-                    <p style={{ color: colors.inkMuted, fontSize: '16px' }}>
+                    <p style={{ color: colors.inkMuted, fontSize: isMobile ? '0.9rem' : '1rem' }}>
                         Customize your Saafy experience
                     </p>
                 </div>
@@ -194,10 +298,10 @@ export default function Settings() {
                             marginBottom: '30px',
                         }}
                     >
-                        <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '12px' }}>
+                        <h3 style={{ fontSize: isMobile ? '1rem' : '1.1rem', fontWeight: '600', marginBottom: '12px' }}>
                             System Information
                         </h3>
-                        <div style={{ fontSize: '14px', color: colors.inkMuted }}>
+                        <div style={{ fontSize: isMobile ? '0.85rem' : '0.9rem', color: colors.inkMuted }}>
                             <p>Version: {systemInfo.version}</p>
                             <p>Platform: {systemInfo.platform}</p>
                             <p>Mode: {systemInfo.isElectron ? 'Desktop App' : 'Web App'}</p>
@@ -206,8 +310,8 @@ export default function Settings() {
                 )}
 
                 {/* Appearance */}
-                <section style={{ marginBottom: '30px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: '600', marginBottom: '20px', fontFamily: fonts.display }}>
+                <section style={{ marginBottom: isMobile ? '20px' : '30px' }}>
+                    <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: '16px', fontFamily: fonts.display }}>
                         Appearance
                     </h2>
                     <div className="ske-card ske-textured" style={{ ...cardStyle }}>
@@ -217,10 +321,10 @@ export default function Settings() {
                             alignItems: 'center'
                         }}>
                             <div>
-                                <div style={{ fontSize: '16px', fontWeight: '500', marginBottom: '4px' }}>
+                                <div style={{ fontSize: isMobile ? '0.9rem' : '1rem', fontWeight: '600', marginBottom: '4px' }}>
                                     Dark Mode
                                 </div>
-                                <div style={{ fontSize: '14px', color: colors.inkMuted }}>
+                                <div style={{ fontSize: isMobile ? '0.78rem' : '0.875rem', color: colors.inkMuted }}>
                                     Use dark theme for better nighttime viewing
                                 </div>
                             </div>
@@ -243,7 +347,7 @@ export default function Settings() {
 
                 {/* Audio Quality */}
                 <section style={{ marginBottom: '30px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: '600', marginBottom: '20px', fontFamily: fonts.display }}>
+                    <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display }}>
                         Audio
                     </h2>
                     <div className="ske-card ske-textured" style={{ ...cardStyle }}>
@@ -297,7 +401,7 @@ export default function Settings() {
                 {/* Desktop Settings (Electron only) */}
                 {isElectron() && (
                     <section style={{ marginBottom: '30px' }}>
-                        <h2 style={{ fontSize: '24px', fontWeight: '600', marginBottom: '20px', fontFamily: fonts.display }}>
+                        <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display }}>
                             Desktop App
                         </h2>
                         <div 
@@ -372,7 +476,7 @@ export default function Settings() {
 
                 {/* Premium Personalization */}
                 <section style={{ marginBottom: '30px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: '600', marginBottom: '20px', fontFamily: fonts.display }}>
+                    <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display }}>
                         Premium Personalization
                     </h2>
                     <div 
@@ -439,12 +543,423 @@ export default function Settings() {
                                 <span style={{ fontSize: '15px' }}>{label}</span>
                             </label>
                         ))}
+
+                        {/* Audio Crossfading Range Slider */}
+                        <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            padding: '16px',
+                            borderRadius: '12px',
+                            background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                            border: `1px solid ${colors.rule}`,
+                            marginTop: '8px'
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600 }}>Audio Crossfading</span>
+                                <span style={{ fontFamily: fonts.mono, fontSize: '0.85rem', color: colors.accent, fontWeight: 700 }}>
+                                    {crossfadeTime > 0 ? `${crossfadeTime}s` : 'Disabled'}
+                                </span>
+                            </div>
+                            <input
+                                type="range"
+                                min="0"
+                                max="12"
+                                step="1"
+                                value={crossfadeTime}
+                                onChange={(e) => setCrossfadeTime(parseInt(e.target.value, 10))}
+                                style={{
+                                    width: '100%',
+                                    cursor: 'pointer',
+                                    accentColor: colors.accent
+                                }}
+                            />
+                            <span style={{ fontSize: '0.75rem', color: colors.inkLight }}>
+                                Overlaps the ending and incoming tracks for a continuous mix effect.
+                            </span>
+                        </div>
                     </div>
                 </section>
 
+                {/* Listening Analytics Wrapped Dashboard */}
+                {analytics && (
+                    <section style={{ marginBottom: '30px' }}>
+                        <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="2">
+                                <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                                <path d="M22 12A10 10 0 0 0 12 2v10z" />
+                            </svg>
+                            Your Listening Stats (Wrapped)
+                        </h2>
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+                            
+                            {/* Listening Time Card */}
+                            <div className="ske-card ske-textured" style={cardStyle}>
+                                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 16px 0', borderBottom: `1px solid ${colors.rule}`, paddingBottom: '8px' }}>
+                                    Activity Summary
+                                </h3>
+                                <div style={{ display: 'flex', gap: '24px', alignItems: 'center', padding: '10px 0' }}>
+                                    <div style={{
+                                        width: '64px',
+                                        height: '64px',
+                                        borderRadius: '50%',
+                                        background: colors.paperDarker,
+                                        border: `2px solid ${colors.accent}`,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        boxShadow: `0 4px 12px ${colors.accent}20`
+                                    }}>
+                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="2">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div style={{ fontSize: '2rem', fontWeight: 800, color: colors.ink }}>{analytics.totalMinutes}</div>
+                                        <div style={{ fontSize: '0.8rem', color: colors.inkLight }}>Listening Minutes</div>
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '24px', alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${colors.rule}`, marginTop: '8px' }}>
+                                    <div style={{
+                                        width: '64px',
+                                        height: '64px',
+                                        borderRadius: '50%',
+                                        background: colors.paperDarker,
+                                        border: `2px solid ${isDark ? '#fff' : '#000'}`,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center'
+                                    }}>
+                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                            <path d="M9 18V5l12-2v13" />
+                                            <circle cx="6" cy="18" r="3" />
+                                            <circle cx="18" cy="16" r="3" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div style={{ fontSize: '2rem', fontWeight: 800, color: colors.ink }}>{analytics.totalPlays}</div>
+                                        <div style={{ fontSize: '0.8rem', color: colors.inkLight }}>Total Songs Played</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Top Artists Card */}
+                            <div className="ske-card ske-textured" style={cardStyle}>
+                                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 16px 0', borderBottom: `1px solid ${colors.rule}`, paddingBottom: '8px' }}>
+                                    Top Artists
+                                </h3>
+                                {analytics.topArtists.length === 0 ? (
+                                    <p style={{ fontSize: '0.9rem', color: colors.inkLight }}>No artist plays logged yet.</p>
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                        {analytics.topArtists.map((artist, idx) => (
+                                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                    <span style={{ fontFamily: fonts.mono, fontSize: '0.8rem', color: colors.accent, fontWeight: 700 }}>#{idx + 1}</span>
+                                                    <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{artist.artistName}</span>
+                                                </div>
+                                                <span style={{ fontSize: '0.75rem', color: colors.inkLight }}>{artist.playCount} plays</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Top Songs Card */}
+                            <div className="ske-card ske-textured" style={cardStyle}>
+                                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 16px 0', borderBottom: `1px solid ${colors.rule}`, paddingBottom: '8px' }}>
+                                    Top Songs
+                                </h3>
+                                {analytics.topSongs.length === 0 ? (
+                                    <p style={{ fontSize: '0.9rem', color: colors.inkLight }}>No song plays logged yet.</p>
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                        {analytics.topSongs.map((song, idx) => (
+                                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0, flex: 1 }}>
+                                                    <span style={{ fontFamily: fonts.mono, fontSize: '0.8rem', color: colors.accent, fontWeight: 700 }}>#{idx + 1}</span>
+                                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                                        <div style={{ fontSize: '0.85rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{song.songName}</div>
+                                                        <div style={{ fontSize: '0.72rem', color: colors.inkLight, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{song.artistName}</div>
+                                                    </div>
+                                                </div>
+                                                <span style={{ fontSize: '0.75rem', color: colors.inkLight, flexShrink: 0, marginLeft: '12px' }}>{song.playCount} plays</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                        </div>
+                    </section>
+                )}
+
+                {/* Sleep Timer */}
+                <section style={{ marginBottom: isMobile ? '20px' : '30px' }}>
+                    <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: '16px', fontFamily: fonts.display }}>
+                        Sleep Timer
+                    </h2>
+                    <div className="ske-card ske-textured" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <p style={{ color: colors.inkLight, fontSize: '0.88rem', margin: 0 }}>
+                            Automatically pause playback after a set duration. Perfect for falling asleep to music.
+                        </p>
+                        
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                            {[5, 15, 30, 45, 60].map(m => {
+                                const isActive = sleepTimerType === 'time' && Math.round(sleepTimerTimeLeft / 60) === m
+                                return (
+                                    <button
+                                        key={m}
+                                        onClick={() => setSleepTimer(m)}
+                                        style={{
+                                            padding: '8px 16px',
+                                            borderRadius: '20px',
+                                            background: isActive ? colors.accent : colors.paperDarker,
+                                            color: isActive ? '#fff' : colors.ink,
+                                            border: `1px solid ${isActive ? colors.accent : colors.rule}`,
+                                            fontWeight: 600,
+                                            fontSize: '0.85rem',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s ease'
+                                        }}
+                                    >
+                                        {m} Min
+                                    </button>
+                                )
+                            })}
+                            
+                            <button
+                                onClick={() => setSleepTimer('ended')}
+                                style={{
+                                    padding: '8px 16px',
+                                    borderRadius: '20px',
+                                    background: sleepTimerType === 'track-end' ? colors.accent : colors.paperDarker,
+                                    color: sleepTimerType === 'track-end' ? '#fff' : colors.ink,
+                                    border: `1px solid ${sleepTimerType === 'track-end' ? colors.accent : colors.rule}`,
+                                    fontWeight: 600,
+                                    fontSize: '0.85rem',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease'
+                                }}
+                            >
+                                End of Track
+                            </button>
+
+                            {sleepTimerType && (
+                                <button
+                                    onClick={() => setSleepTimer(null)}
+                                    style={{
+                                        padding: '8px 16px',
+                                        borderRadius: '20px',
+                                        background: 'rgba(239, 68, 68, 0.1)',
+                                        color: '#FF6B6B',
+                                        border: '1px solid rgba(239, 68, 68, 0.2)',
+                                        fontWeight: 600,
+                                        fontSize: '0.85rem',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    Cancel Timer
+                                </button>
+                            )}
+                        </div>
+
+                        {sleepTimerType === 'time' && sleepTimerTimeLeft !== null && (
+                            <div style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 700,
+                                color: colors.accent,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: colors.paperDarker,
+                                padding: '10px 16px',
+                                borderRadius: '8px',
+                                width: 'fit-content'
+                            }}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <polyline points="12 6 12 12 16 14" />
+                                </svg>
+                                Pausing in {Math.floor(sleepTimerTimeLeft / 60)}:{(sleepTimerTimeLeft % 60).toString().padStart(2, '0')}
+                            </div>
+                        )}
+                        
+                        {sleepTimerType === 'track-end' && (
+                            <div style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 700,
+                                color: colors.accent,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: colors.paperDarker,
+                                padding: '10px 16px',
+                                borderRadius: '8px',
+                                width: 'fit-content'
+                            }}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path d="M12 2A10 10 0 0 0 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2m0 18a8 8 0 0 1-8-8a8 8 0 0 1 8-8a8 8 0 0 1 8 8a8 8 0 0 1-8 8" />
+                                    <polygon points="10 8 16 12 10 16 10 8" />
+                                </svg>
+                                Pausing at the end of the current track
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                {/* Profile & Cloud Synchronization */}
+                {currentUser && (
+                    <section style={{ marginBottom: isMobile ? '20px' : '30px' }}>
+                        <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: '16px', fontFamily: fonts.display }}>
+                            Profile &amp; Cloud Backup
+                        </h2>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                            <form onSubmit={handleUpdateProfile} className="ske-card ske-textured" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, borderBottom: `1px solid ${colors.rule}`, paddingBottom: '8px' }}>
+                                    Edit Profile
+                                </h3>
+                                
+                                <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '20px', alignItems: isMobile ? 'flex-start' : 'center' }}>
+                                    <div style={{
+                                        width: '80px',
+                                        height: '80px',
+                                        borderRadius: '50%',
+                                        background: avatarColor,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#fff',
+                                        fontWeight: 800,
+                                        fontSize: '1.8rem',
+                                        fontFamily: fonts.mono,
+                                        boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+                                        flexShrink: 0,
+                                        textTransform: 'uppercase'
+                                    }}>
+                                        {(displayName || currentUser.username).substring(0, 2)}
+                                    </div>
+                                    
+                                    <div style={{ flex: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: colors.inkLight, marginBottom: '6px' }}>
+                                                Display Name
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={displayName}
+                                                onChange={(e) => setDisplayName(e.target.value)}
+                                                placeholder="e.g. John Doe"
+                                                style={inputStyle}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: colors.inkLight, marginBottom: '6px' }}>
+                                                Bio / Tagline
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={bio}
+                                                onChange={(e) => setBio(e.target.value)}
+                                                placeholder="e.g. Audiophile, music lover"
+                                                style={inputStyle}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: colors.inkLight, marginBottom: '8px' }}>
+                                        Choose Avatar Theme Gradient
+                                    </label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                                        {presetGradients.map((g, idx) => {
+                                            const isSelected = avatarColor === g.value
+                                            return (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    onClick={() => setAvatarColor(g.value)}
+                                                    style={{
+                                                        width: '36px',
+                                                        height: '36px',
+                                                        borderRadius: '50%',
+                                                        background: g.value,
+                                                        border: isSelected ? `3px solid ${colors.accent}` : `2px solid transparent`,
+                                                        boxShadow: isSelected ? `0 0 12px ${colors.accent}` : 'none',
+                                                        cursor: 'pointer',
+                                                        transform: isSelected ? 'scale(1.1)' : 'scale(1)',
+                                                        transition: 'all 0.2s ease'
+                                                    }}
+                                                    title={g.name}
+                                                />
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                                
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
+                                    <button
+                                        type="submit"
+                                        disabled={isUpdatingProfile}
+                                        style={{
+                                            ...btnRaisedStyle,
+                                            padding: '8px 20px',
+                                            fontSize: '13px',
+                                            width: 'auto'
+                                        }}
+                                    >
+                                        {isUpdatingProfile ? 'Saving...' : 'Save Profile'}
+                                    </button>
+                                    
+                                    {profileMessage && (
+                                        <span style={{ fontSize: '0.85rem', color: profileMessage.includes('successfully') ? '#1DB954' : '#FF6B6B', fontWeight: 600 }}>
+                                            {profileMessage}
+                                        </span>
+                                    )}
+                                </div>
+                            </form>
+                            
+                            <div className="ske-card ske-textured" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, borderBottom: `1px solid ${colors.rule}`, paddingBottom: '8px' }}>
+                                    Cloud Backup Status
+                                </h3>
+                                <p style={{ color: colors.inkLight, fontSize: '0.88rem', margin: 0 }}>
+                                    Your audio equalizer presets, DSP gains, reverb effects, crossfade configurations, and visualizer choices are automatically backed up to Saafy cloud.
+                                </p>
+                                
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={handleForceSyncSettings}
+                                        disabled={isSyncingCloud}
+                                        style={{
+                                            ...btnSecondaryStyle,
+                                            padding: '8px 16px',
+                                            fontSize: '13px',
+                                            width: 'auto'
+                                        }}
+                                    >
+                                        {isSyncingCloud ? 'Syncing...' : 'Force Cloud Backup Now'}
+                                    </button>
+                                    
+                                    <span style={{ fontSize: '0.85rem', color: syncMessage.includes('successfully') ? '#1DB954' : colors.inkLight }}>
+                                        {syncMessage || 'Cloud Sync Active (Auto backup on changes)'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 {/* Data Management */}
                 <section style={{ marginBottom: '30px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: '600', marginBottom: '20px', fontFamily: fonts.display }}>
+                    <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display }}>
                         Data &amp; Privacy
                     </h2>
                     <div 

@@ -2,25 +2,28 @@ import { useState, useEffect } from 'react'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
 import { adjustColorForTheme } from '@/lib/utils'
+import { useResponsive } from '@/hooks/useResponsive'
 import Tooltip from './Tooltip'
-import { 
-    Shuffle, 
-    Repeat, 
-    Repeat1, 
-    SkipBack, 
-    SkipForward, 
-    Play, 
-    Pause, 
-    Volume2, 
-    Volume1, 
-    VolumeX, 
+import {
+    Shuffle,
+    Repeat,
+    Repeat1,
+    SkipBack,
+    SkipForward,
+    Play,
+    Pause,
+    Volume2,
+    Volume1,
+    VolumeX,
     Music,
     ListMusic,
-    Maximize2
+    Maximize2,
+    Heart
 } from 'lucide-react'
 
 export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
     const { colors, fonts, isDark } = useTheme()
+    const { isMobile } = useResponsive()
     const {
         currentSong,
         isPlaying,
@@ -39,7 +42,9 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
         dominantColor,
         setIsImmersiveOpen,
         error,
-        clearError
+        clearError,
+        likedSongIds,
+        toggleLikeSong
     } = usePlayer()
 
     const [isHovered, setIsHovered] = useState(false)
@@ -49,21 +54,6 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
     const [hoverTime, setHoverTime] = useState(0)
     const [hoverXPercent, setHoverXPercent] = useState(0)
     const [artHovered, setArtHovered] = useState(false)
-
-    const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 640 : false)
-    const [isTinyScreen, setIsTinyScreen] = useState(typeof window !== 'undefined' ? window.innerWidth < 380 : false)
-
-    useEffect(() => {
-        const handleResize = () => {
-            const width = window.innerWidth
-            setIsMobile(width < 640)
-            setIsTinyScreen(width < 380)
-        }
-        handleResize()
-        window.addEventListener('resize', handleResize)
-        return () => window.removeEventListener('resize', handleResize)
-    }, [])
-
 
     const accentColor = dominantColor
         ? (adjustColorForTheme(dominantColor, isDark)?.rgb || colors.accent)
@@ -215,7 +205,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                     </button>
                 </div>
             )}
-            <div 
+            <div
                 className="ske-textured ske-float"
                 style={{
                     background: isDark
@@ -243,7 +233,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                     left: 0,
                     right: 0,
                     height: '48%',
-                    background: isDark 
+                    background: isDark
                         ? 'linear-gradient(to bottom, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0) 100%)'
                         : 'linear-gradient(to bottom, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0) 100%)',
                     pointerEvents: 'none',
@@ -251,565 +241,102 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                 }} />
 
                 {isMobile ? (
-                    /* MOBILE LAYOUT */
-                    <div style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        padding: '12px 14px',
-                        gap: '12px',
-                    }}>
-                        {/* Row 1: Track Info + Volume */}
-                        <div style={{
+                    /* COMPACT PREMIUM MOBILE PLAYER BAR */
+                    <div 
+                        onClick={() => setIsImmersiveOpen(true)}
+                        style={{
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            padding: '6px 12px 8px 12px',
+                            height: '56px',
+                            boxSizing: 'border-box',
+                            position: 'relative',
+                            cursor: 'pointer',
                             width: '100%',
-                            gap: '10px',
-                        }}>
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '10px',
-                                minWidth: 0,
-                                flex: 1,
-                            }}>
-                                {/* Album Art */}
-                                <div 
-                                    onClick={() => setIsImmersiveOpen(true)}
-                                    onMouseEnter={() => setArtHovered(true)}
-                                    onMouseLeave={() => setArtHovered(false)}
-                                    className="ske-art"
-                                    style={{
-                                        width: '40px',
-                                        height: '40px',
-                                        borderRadius: '8px',
-                                        overflow: 'hidden',
-                                        flexShrink: 0,
-                                        background: colors.paperDark,
-                                        position: 'relative',
-                                        transition: 'transform 0.4s ease',
-                                        transform: artHovered ? 'scale(1.05)' : 'scale(1)',
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {currentSong && imageUrl ? (
-                                        <>
-                                            <img 
-                                                src={imageUrl} 
-                                                alt="" 
-                                                style={{ 
-                                                    width: '100%', 
-                                                    height: '100%', 
-                                                    objectFit: 'cover',
-                                                    transform: artHovered ? 'scale(1.12)' : 'scale(1)',
-                                                    transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                                                }} 
-                                            />
-                                            <div style={{
-                                                position: 'absolute',
-                                                inset: 0,
-                                                background: 'rgba(0,0,0,0.35)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                opacity: artHovered ? 1 : 0,
-                                                transition: 'opacity 0.2s ease',
-                                                color: '#fff',
-                                            }}>
-                                                <Maximize2 size={12} />
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <div style={{
-                                            width: '100%',
-                                            height: '100%',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                        }}>
-                                            <Music size={18} color={colors.inkLight} />
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Song Info */}
-                                <div style={{ minWidth: 0, flex: 1 }}>
-                                    {currentSong ? (
-                                        <>
-                                            {currentSong.name && currentSong.name.length > 20 ? (
-                                                <Tooltip text={currentSong.name}>
-                                                    <div 
-                                                        className="ske-text-raised"
-                                                        style={{
-                                                            fontFamily: fonts.primary,
-                                                            fontWeight: 600,
-                                                            fontSize: '0.8rem',
-                                                            color: colors.ink,
-                                                            whiteSpace: 'nowrap',
-                                                            overflow: 'hidden',
-                                                            textOverflow: 'ellipsis',
-                                                            lineHeight: 1.3,
-                                                        }}
-                                                    >
-                                                        {currentSong.name}
-                                                    </div>
-                                                </Tooltip>
-                                            ) : (
-                                                <div 
-                                                    className="ske-text-raised"
-                                                    style={{
-                                                        fontFamily: fonts.primary,
-                                                        fontWeight: 600,
-                                                        fontSize: '0.8rem',
-                                                        color: colors.ink,
-                                                        whiteSpace: 'nowrap',
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        lineHeight: 1.3,
-                                                    }}
-                                                >
-                                                    {currentSong.name}
-                                                </div>
-                                            )}
-                                            <div style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '6px',
-                                                marginTop: '1px',
-                                                minWidth: 0,
-                                            }}>
-                                                {currentSong.primaryArtists && currentSong.primaryArtists.length > 28 ? (
-                                                    <Tooltip text={currentSong.primaryArtists}>
-                                                        <div style={{
-                                                            fontFamily: fonts.mono,
-                                                            fontSize: '0.65rem',
-                                                            color: colors.inkMuted,
-                                                            whiteSpace: 'nowrap',
-                                                            overflow: 'hidden',
-                                                            textOverflow: 'ellipsis',
-                                                            flex: 1,
-                                                        }}>
-                                                            {currentSong.primaryArtists}
-                                                        </div>
-                                                    </Tooltip>
-                                                ) : (
-                                                    <div style={{
-                                                        fontFamily: fonts.mono,
-                                                        fontSize: '0.65rem',
-                                                        color: colors.inkMuted,
-                                                        whiteSpace: 'nowrap',
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        flex: 1,
-                                                    }}>
-                                                        {currentSong.primaryArtists}
-                                                    </div>
-                                                )}
-                                                {isPlaying && (
-                                                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '1.5px', height: '8px', flexShrink: 0, paddingBottom: '1px' }}>
-                                                        <span className="sr-only">Now playing</span>
-                                                        {[0.6, 1, 0.4].map((h, i) => (
-                                                            <div
-                                                                key={i}
-                                                                style={{
-                                                                    width: '2px',
-                                                                    height: `${h * 100}%`,
-                                                                    background: accentColor,
-                                                                    borderRadius: '1px',
-                                                                    animation: `barBounce 0.6s ease-in-out ${i * 0.15}s infinite alternate`,
-                                                                    transformOrigin: 'bottom',
-                                                                }}
-                                                            />
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <div style={{
-                                            fontFamily: fonts.primary,
-                                            fontSize: '0.75rem',
-                                            color: colors.inkLight,
-                                        }}>
-                                            No track selected
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Queue Button */}
-                            {currentSong && setShowQueue && (
-                                <button
-                                    onClick={() => setShowQueue(!showQueue)}
-                                    className={`icon-btn ${showQueue ? 'active' : ''}`}
-                                    style={{
-                                        width: '42px',
-                                        height: '42px',
-                                        borderRadius: '10px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        marginRight: '4px',
-                                    }}
-                                    title="Toggle Queue"
-                                >
-                                    <ListMusic size={18} />
-                                </button>
-                            )}
-
-                            {/* Volume Button + Popup */}
-                            <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-                                {volumeExpanded && (
-                                    <div
-                                        className="ske-textured ske-float"
-                                        style={{
-                                            position: 'absolute',
-                                            bottom: '100%',
-                                            right: 0,
-                                            marginBottom: '8px',
-                                            padding: '14px 10px',
-                                            borderRadius: '14px',
-                                            border: `1px solid var(--color-border)`,
-                                            background: 'var(--color-overlay-deep)',
-                                            backdropFilter: 'blur(20px)',
-                                            WebkitBackdropFilter: 'blur(20px)',
-                                            zIndex: 1000,
-                                        }}
-                                    >
-                                        <div
-                                            onClick={handleVolumeClick}
-                                            role="slider"
-                                            aria-label="Volume"
-                                            aria-valuenow={Math.round(volume * 100)}
-                                            aria-valuemin={0}
-                                            aria-valuemax={100}
-                                            tabIndex={0}
-                                            onKeyDown={handleVolumeKeyDown}
-                                            style={{
-                                                position: 'relative',
-                                                width: '24px',
-                                                height: '90px',
-                                                cursor: 'pointer',
-                                                display: 'flex',
-                                                justifyContent: 'center',
-                                                outline: 'none',
-                                            }}
-                                        >
-                                            {/* Track background */}
-                                            <div 
-                                                className="ske-recessed"
-                                                style={{
-                                                    position: 'absolute',
-                                                    width: '6px',
-                                                    height: '100%',
-                                                    borderRadius: '3px',
-                                                }} 
-                                            />
-                                            {/* Track fill */}
-                                            <div 
-                                                className="ske-progress-fill"
-                                                style={{
-                                                    position: 'absolute',
-                                                    bottom: 0,
-                                                    width: '6px',
-                                                    height: `${volume * 100}%`,
-                                                    background: accentColor,
-                                                    borderRadius: '3px',
-                                                }} 
-                                            />
-                                            {/* Thumb */}
-                                            <div 
-                                                className="ske-raised-xs"
-                                                style={{
-                                                    position: 'absolute',
-                                                    bottom: `${volume * 100}%`,
-                                                    transform: 'translateY(50%)',
-                                                    width: '14px',
-                                                    height: '14px',
-                                                    borderRadius: '50%',
-                                                    background: 'var(--color-paper-dark)',
-                                                    border: '1px solid var(--color-border)',
-                                                }} 
-                                            />
-                                        </div>
+                            gap: '12px',
+                        }}
+                    >
+                        {/* Left Info: Art + Metadata */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                            <div className="ske-art" style={{ width: '38px', height: '38px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: colors.paperDark }}>
+                                {currentSong && imageUrl ? (
+                                    <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                ) : (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <Music size={16} color={colors.inkLight} />
                                     </div>
                                 )}
-
-                                <button
-                                    onClick={() => setVolumeExpanded(!volumeExpanded)}
-                                    className={`icon-btn ${volumeExpanded ? 'active' : ''}`}
-                                    aria-label="Toggle volume controls"
-                                    style={{
-                                        width: '42px',
-                                        height: '42px',
-                                        borderRadius: '10px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                    }}
-                                >
-                                    {volume === 0 ? (
-                                        <VolumeX size={18} />
-                                    ) : volume < 0.5 ? (
-                                        <Volume1 size={18} />
-                                    ) : (
-                                        <Volume2 size={18} />
-                                    )}
-                                </button>
+                            </div>
+                            
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{
+                                    fontFamily: fonts.primary,
+                                    fontWeight: 600,
+                                    fontSize: '0.8rem',
+                                    color: colors.ink,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}>
+                                    {currentSong ? currentSong.name : 'No track selected'}
+                                </div>
+                                <div style={{
+                                    fontFamily: fonts.mono,
+                                    fontSize: '0.65rem',
+                                    color: colors.inkMuted,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    marginTop: '1px',
+                                }}>
+                                    {currentSong ? currentSong.primaryArtists : '—'}
+                                </div>
                             </div>
                         </div>
 
-                        {/* Row 2: Progress Bar */}
-                        {currentSong && (
-                            <div style={{ width: '100%' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <span style={{
-                                        fontFamily: fonts.mono,
-                                        fontSize: '0.6rem',
-                                        color: colors.inkMuted,
-                                        width: '30px',
-                                        textAlign: 'right',
-                                    }}>
-                                        {formatTime(progress)}
-                                    </span>
-                                    <div
-                                        onClick={handleProgressClick}
-                                        onMouseEnter={() => setProgressHovered(true)}
-                                        onMouseLeave={() => setProgressHovered(false)}
-                                        onMouseMove={handleProgressMouseMove}
-                                        role="slider"
-                                        aria-label="Playback progress"
-                                        aria-valuenow={Math.round(progress)}
-                                        aria-valuemin={0}
-                                        aria-valuemax={Math.round(duration) || 100}
-                                        tabIndex={0}
-                                        onKeyDown={handleProgressKeyDown}
-                                        style={{
-                                            flex: 1,
-                                            height: '24px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            cursor: 'pointer',
-                                            position: 'relative',
-                                            outline: 'none',
-                                        }}
-                                    >
-                                        <div
-                                            className="ske-recessed"
-                                            style={{
-                                                width: '100%',
-                                                height: progressHovered ? '6px' : '4px',
-                                                borderRadius: '3px',
-                                                position: 'relative',
-                                                transition: 'height 200ms cubic-bezier(0.16, 1, 0.3, 1)',
-                                            }}
-                                        >
-                                            {/* Tooltip Time Badge */}
-                                            {progressHovered && duration > 0 && (
-                                                <div
-                                                    className="ske-textured ske-float"
-                                                    style={{
-                                                        position: 'absolute',
-                                                        bottom: '100%',
-                                                        left: `${hoverXPercent}%`,
-                                                        transform: 'translate(-50%, -10px)',
-                                                        background: 'var(--color-overlay-deep)',
-                                                        border: `1px solid var(--color-accent-border)`,
-                                                        backdropFilter: 'blur(10px)',
-                                                        WebkitBackdropFilter: 'blur(10px)',
-                                                        padding: '4px 8px',
-                                                        borderRadius: '6px',
-                                                        fontFamily: fonts.mono,
-                                                        fontSize: '0.6rem',
-                                                        fontWeight: 600,
-                                                        color: colors.ink,
-                                                        whiteSpace: 'nowrap',
-                                                        pointerEvents: 'none',
-                                                        zIndex: 1000,
-                                                    }}
-                                                >
-                                                    {formatTime(hoverTime)}
-                                                </div>
-                                            )}
-
-                                            {/* Progress Fill */}
-                                            <div 
-                                                className="ske-progress-fill"
-                                                style={{
-                                                    height: '100%',
-                                                    width: `${progressPercent}%`,
-                                                    background: `linear-gradient(90deg, ${colors.accent} 0%, ${accentColor} 100%)`,
-                                                    borderRadius: '3px',
-                                                    transition: 'width 0.1s linear',
-                                                }} 
-                                            />
-
-                                            {/* Progress Thumb Handle */}
-                                            <div 
-                                                className="ske-raised-xs"
-                                                style={{
-                                                    position: 'absolute',
-                                                    top: '50%',
-                                                    left: `${progressPercent}%`,
-                                                    transform: progressHovered ? 'translate(-50%, -50%) scale(1.35)' : 'translate(-50%, -50%) scale(1)',
-                                                    width: '10px',
-                                                    height: '10px',
-                                                    borderRadius: '50%',
-                                                    background: 'var(--color-paper-dark)',
-                                                    border: `1.5px solid ${accentColor}`,
-                                                    boxShadow: progressHovered ? `0 2px 8px ${accentColor}50, var(--shadow-ske-xs)` : 'var(--shadow-ske-xs)',
-                                                    transition: 'transform 250ms var(--ease-spring), box-shadow 0.2s ease, border-color 0.2s ease',
-                                                }} 
-                                            />
-                                        </div>
-                                    </div>
-                                    <span style={{
-                                        fontFamily: fonts.mono,
-                                        fontSize: '0.6rem',
-                                        color: colors.inkLight,
-                                        width: '30px',
-                                    }}>
-                                        {formatTime(duration)}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Row 3: Control Buttons */}
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '16px',
-                            width: '100%',
-                            marginTop: '2px',
-                        }}>
-                            {/* Shuffle */}
+                        {/* Right Controls */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                            {/* Play / Pause button */}
                             <button
-                                onClick={toggleShuffle}
-                                className={`icon-btn ske-spring-btn ${shuffleMode ? 'active' : ''}`}
-                                style={{
-                                    width: '42px',
-                                    height: '42px',
-                                    borderRadius: '10px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    position: 'relative',
-                                }}
-                                title={shuffleMode ? "Shuffle: On" : "Shuffle: Off"}
-                            >
-                                <Shuffle size={18} />
-                                {shuffleMode && (
-                                    <div style={{
-                                        position: 'absolute',
-                                        bottom: '4px',
-                                        width: '4px',
-                                        height: '4px',
-                                        borderRadius: '50%',
-                                        background: accentColor,
-                                        boxShadow: `0 0 6px 1px ${accentColor}`,
-                                        animation: 'pulseGlow 1.5s infinite alternate',
-                                    }} />
-                                )}
-                            </button>
-
-                            {/* Previous */}
-                            <button
-                                onClick={handlePrevious}
-                                disabled={!currentSong}
-                                className="icon-btn ske-spring-btn"
-                                style={{
-                                    width: '42px',
-                                    height: '42px',
-                                    borderRadius: '10px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                }}
-                                title="Previous"
-                            >
-                                <SkipBack size={18} fill="currentColor" />
-                            </button>
-
-                            {/* Play/Pause */}
-                             <button
                                 onClick={togglePlay}
                                 disabled={!currentSong}
-                                className="ske-raised ske-spring-btn"
+                                className="ske-raised-xs ske-spring-btn"
                                 style={{
-                                    width: '50px',
-                                    height: '50px',
+                                    width: '36px',
+                                    height: '36px',
                                     borderRadius: '50%',
                                     background: isPlaying ? accentColor : 'var(--color-paper-dark)',
-                                    color: isPlaying ? 'var(--color-paper)' : 'var(--color-ink)',
+                                    color: isPlaying ? '#fff' : colors.ink,
                                     border: '1px solid var(--color-border)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     cursor: currentSong ? 'pointer' : 'default',
                                 }}
-                                title={isPlaying ? "Pause" : "Play"}
                             >
-                                {isPlaying ? (
-                                    <Pause size={22} fill="currentColor" color="currentColor" />
-                                ) : (
-                                    <Play size={22} fill="currentColor" color="currentColor" style={{ marginLeft: '2px' }} />
-                                )}
+                                {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '1.5px' }} />}
                             </button>
 
-                            {/* Next */}
+                            {/* Next button */}
                             <button
                                 onClick={handleNext}
                                 disabled={!currentSong}
-                                className="icon-btn ske-spring-btn"
+                                className="ske-spring-btn"
                                 style={{
-                                    width: '42px',
-                                    height: '42px',
-                                    borderRadius: '10px',
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '50%',
+                                    background: 'transparent',
+                                    color: colors.ink,
+                                    border: 'none',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
+                                    cursor: currentSong ? 'pointer' : 'default',
                                 }}
-                                title="Next"
                             >
-                                <SkipForward size={18} fill="currentColor" />
-                            </button>
-
-                            {/* Repeat */}
-                            <button
-                                onClick={toggleRepeat}
-                                className={`icon-btn ske-spring-btn ${repeatMode !== 'none' ? 'active' : ''}`}
-                                style={{
-                                    width: '42px',
-                                    height: '42px',
-                                    borderRadius: '10px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    position: 'relative',
-                                }}
-                                title={`Repeat: ${repeatMode}`}
-                            >
-                                {repeatMode === 'one' ? (
-                                    <Repeat1 size={18} />
-                                ) : (
-                                    <Repeat size={18} />
-                                )}
-                                {repeatMode !== 'none' && (
-                                    <div style={{
-                                        position: 'absolute',
-                                        bottom: '4px',
-                                        width: '4px',
-                                        height: '4px',
-                                        borderRadius: '50%',
-                                        background: accentColor,
-                                        boxShadow: `0 0 6px 1px ${accentColor}`,
-                                        animation: 'pulseGlow 1.5s infinite alternate',
-                                    }} />
-                                )}
+                                <SkipForward size={16} fill="currentColor" />
                             </button>
                         </div>
                     </div>
@@ -824,8 +351,8 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                             padding: 'clamp(10px, 2.5vw, 12px) clamp(12px, 3vw, 18px)',
                             flexWrap: 'nowrap',
                         }}>
-                             {/* Album Art */}
-                            <div 
+                            {/* Album Art */}
+                            <div
                                 onClick={() => setIsImmersiveOpen(true)}
                                 onMouseEnter={() => setArtHovered(true)}
                                 onMouseLeave={() => setArtHovered(false)}
@@ -845,16 +372,16 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                             >
                                 {currentSong && imageUrl ? (
                                     <>
-                                        <img 
-                                            src={imageUrl} 
-                                            alt="" 
-                                            style={{ 
-                                                width: '100%', 
-                                                height: '100%', 
+                                        <img
+                                            src={imageUrl}
+                                            alt=""
+                                            style={{
+                                                width: '100%',
+                                                height: '100%',
                                                 objectFit: 'cover',
                                                 transform: artHovered ? 'scale(1.12)' : 'scale(1)',
                                                 transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                                            }} 
+                                            }}
                                         />
                                         <div style={{
                                             position: 'absolute',
@@ -894,7 +421,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                     <>
                                         {currentSong.name && currentSong.name.length > 20 ? (
                                             <Tooltip text={currentSong.name}>
-                                                <div 
+                                                <div
                                                     className="ske-text-raised"
                                                     style={{
                                                         fontFamily: fonts.primary,
@@ -911,7 +438,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                 </div>
                                             </Tooltip>
                                         ) : (
-                                            <div 
+                                            <div
                                                 className="ske-text-raised"
                                                 style={{
                                                     fontFamily: fonts.primary,
@@ -992,6 +519,31 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                 )}
                             </div>
 
+                            {/* Heart/Like Button */}
+                            {currentSong && (
+                                <button
+                                    onClick={() => toggleLikeSong(currentSong)}
+                                    style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        padding: '4px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: likedSongIds.has(String(currentSong.id)) ? '#FF4F6C' : colors.inkMuted,
+                                        transition: 'all 0.2s',
+                                        marginLeft: '8px',
+                                    }}
+                                    title={likedSongIds.has(String(currentSong.id)) ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+                                >
+                                    <Heart
+                                        size={18}
+                                        fill={likedSongIds.has(String(currentSong.id)) ? '#FF4F6C' : 'none'}
+                                    />
+                                </button>
+                            )}
+
                             <div style={{ flex: 1 }} />
 
                             {/* Controls */}
@@ -1052,7 +604,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                 </button>
 
                                 {/* Play/Pause */}
-                                 <button
+                                <button
                                     onClick={togglePlay}
                                     disabled={!currentSong}
                                     className="ske-raised ske-spring-btn"
@@ -1186,7 +738,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                         transition: 'height 0.2s ease',
                                     }}>
                                         {/* Track background */}
-                                        <div 
+                                        <div
                                             className="ske-recessed"
                                             style={{
                                                 position: 'absolute',
@@ -1195,10 +747,10 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                 width: '100%',
                                                 height: '100%',
                                                 borderRadius: '3px',
-                                            }} 
+                                            }}
                                         />
                                         {/* Track fill */}
-                                        <div 
+                                        <div
                                             className="ske-progress-fill"
                                             style={{
                                                 position: 'absolute',
@@ -1208,10 +760,10 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                 height: '100%',
                                                 background: `linear-gradient(90deg, ${colors.accent} 0%, ${accentColor} 100%)`,
                                                 borderRadius: '3px',
-                                            }} 
+                                            }}
                                         />
                                         {/* Thumb */}
-                                        <div 
+                                        <div
                                             className="ske-raised-xs"
                                             style={{
                                                 position: 'absolute',
@@ -1224,7 +776,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                 background: 'var(--color-paper-dark)',
                                                 border: '1px solid var(--color-border)',
                                                 transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                                            }} 
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -1328,7 +880,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                             )}
 
                                             {/* Progress Fill */}
-                                            <div 
+                                            <div
                                                 className="ske-progress-fill"
                                                 style={{
                                                     height: '100%',
@@ -1336,11 +888,11 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                     background: `linear-gradient(90deg, ${colors.accent} 0%, ${accentColor} 100%)`,
                                                     borderRadius: '3px',
                                                     transition: 'width 0.1s linear',
-                                                }} 
+                                                }}
                                             />
 
                                             {/* Progress Thumb Handle */}
-                                            <div 
+                                            <div
                                                 className="ske-raised-xs"
                                                 style={{
                                                     position: 'absolute',
@@ -1354,7 +906,7 @@ export default function BasicPlayer({ showQueue, setShowQueue, isHidden }) {
                                                     border: `1.5px solid ${accentColor}`,
                                                     boxShadow: progressHovered ? `0 2px 8px ${accentColor}50, var(--shadow-ske-xs)` : 'var(--shadow-ske-xs)',
                                                     transition: 'transform 250ms var(--ease-spring), box-shadow 0.2s ease, border-color 0.2s ease',
-                                                }} 
+                                                }}
                                             />
                                         </div>
                                     </div>

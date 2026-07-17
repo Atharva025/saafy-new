@@ -1,3 +1,4 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
@@ -7,6 +8,7 @@ import { writeMusicMetadata } from '@/lib/electron'
 import { X, Sparkles, Image, Check, Music, Loader2 } from 'lucide-react'
 
 export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSuccess }) {
+    const { isMobile } = useResponsive()
     const { colors, fonts, isDark } = useTheme()
     const toast = useToast()
 
@@ -159,7 +161,7 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 style={{
                     width: '100%',
-                    maxWidth: '560px',
+                    maxWidth: isMobile ? '96vw' : '560px',
                     background: colors.paper,
                     borderRadius: '24px',
                     border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)'}`,
@@ -176,7 +178,7 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '20px 24px 16px',
+                    padding: isMobile ? '16px' : '20px 24px 16px',
                     borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`
                 }}>
                     <div>
@@ -215,7 +217,7 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
 
                 {/* Body */}
                 <div style={{
-                    padding: '24px',
+                    padding: isMobile ? '16px' : '24px',
                     overflowY: 'auto',
                     flex: 1,
                     display: 'flex',
@@ -497,3 +499,4 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
         </div>
     )
 }
+

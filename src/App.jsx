@@ -21,6 +21,8 @@ import SkeletonLoader from '@/components/SkeletonLoader'
 import Settings from '@/components/Settings'
 import LocalMusicPlayer from '@/components/LocalMusicPlayer'
 import ImmersivePlayer from '@/components/ImmersivePlayer'
+import Stats from '@/components/Stats'
+import { useResponsive } from '@/hooks/useResponsive'
 import { getAllDiscoveryContent, getForYouMix, getAllThemedContent, refreshDiscovery, getFreshSongsForCategory, getMoreSongsForCategory } from '@/lib/discovery'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { validateSong } from '@/lib/security'
@@ -39,7 +41,7 @@ const formatDuration = (secs) => {
 const getPlaylistSongImage = (song) => {
   if (!song) return '/placeholder.png'
   const isImageString = (val) => typeof val === 'string' && val.startsWith('http')
-  
+
   if (isImageString(song.imageUrl)) {
     return song.imageUrl
   }
@@ -77,19 +79,68 @@ const getPlaylistSongImage = (song) => {
 
 function HomePage() {
   const { isDark, colors, fonts, toggleTheme } = useTheme()
-  const { 
+  const {
     playSong, addToQueue, queue, recommendations, recommendationsLoading, currentSong, dominantColor,
     playlists, playlistsLoading, loadPlaylists, createPlaylist, updatePlaylist, deletePlaylist, removeSongFromPlaylist, clearQueue,
-    isPlaying, listeningHistory, loadListeningHistory, importSpotifyPlaylist
+    isPlaying, listeningHistory, loadListeningHistory, importSpotifyPlaylist, seekTo,
+    likedSongIds, loadLikedSongs, toggleLikeSong, likedSongs, loadCloudSettingsAndHistory, resetPlayerStateOnLogout
   } = usePlayer()
   const toast = useToast()
-  
+
   const [currentUser, setCurrentUser] = useState(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showUserDropdown, setShowUserDropdown] = useState(false)
   const userDropdownRef = useRef(null)
   const mobileMenuRef = useRef(null)
   const mobileHistorySheetRef = useRef(null)
+  const [collabUsername, setCollabUsername] = useState('')
+  const [addingCollab, setAddingCollab] = useState(false)
+  const [sessionToRestore, setSessionToRestore] = useState(null)
+
+  const handleAddCollaborator = async (e) => {
+    e.preventDefault()
+    if (!collabUsername.trim() || !currentUser || !selectedPlaylist) return
+
+    setAddingCollab(true)
+    try {
+      const ownerId = currentUser.id || currentUser._id
+      const { addCollaborator } = await import('@/lib/api')
+      const result = await addCollaborator(selectedPlaylist._id, ownerId, collabUsername.trim())
+      if (result.success && result.playlist) {
+        toast.success("Collaborator added successfully!")
+        setSelectedPlaylist(result.playlist)
+        loadPlaylists(ownerId)
+        setCollabUsername('')
+      } else {
+        toast.error(result.error || "Failed to add collaborator")
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error("Error adding collaborator")
+    } finally {
+      setAddingCollab(false)
+    }
+  }
+
+  const handleRemoveCollaborator = async (collaboratorId) => {
+    if (!currentUser || !selectedPlaylist) return
+
+    try {
+      const ownerId = currentUser.id || currentUser._id
+      const { removeCollaborator } = await import('@/lib/api')
+      const result = await removeCollaborator(selectedPlaylist._id, ownerId, collaboratorId)
+      if (result.success && result.playlist) {
+        toast.success("Collaborator removed")
+        setSelectedPlaylist(result.playlist)
+        loadPlaylists(ownerId)
+      } else {
+        toast.error(result.error || "Failed to remove collaborator")
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error("Error removing collaborator")
+    }
+  }
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [playlistToDelete, setPlaylistToDelete] = useState(null)
 
@@ -125,8 +176,8 @@ function HomePage() {
         title: song.name,
         primaryArtists: song.primaryArtists,
         // Normalize image format so other components like player and queue can read it
-        image: Array.isArray(song.image) 
-          ? song.image 
+        image: Array.isArray(song.image)
+          ? song.image
           : [{ link: song.image }, { link: song.image }, { link: song.image }],
         duration: song.duration,
         album: typeof song.album === 'object' && song.album !== null
@@ -157,7 +208,7 @@ function HomePage() {
     const success = await removeSongFromPlaylist(userId, playlistId, songId)
     if (success) {
       toast.success("Song removed from playlist")
-      
+
       const updatedPlaylist = {
         ...selectedPlaylist,
         songs: selectedPlaylist.songs.filter(s => s.id !== songId)
@@ -172,7 +223,7 @@ function HomePage() {
   const handleUpdatePlaylistImage = async (e) => {
     const file = e.target.files[0]
     if (!file || !currentUser || !selectedPlaylist) return
-    
+
     try {
       const compressed = await compressImage(file)
       const userId = currentUser.id || currentUser._id
@@ -249,22 +300,14 @@ function HomePage() {
     setCurrentUser(user)
     loadPlaylists(user.id || user._id)
     const userId = user.id || user._id
-    loadListeningHistory(userId)
+    loadCloudSettingsAndHistory(userId)
+    loadLikedSongs(userId)
     loadDiscoveryContent(user)
   }
 
 
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 640 : false)
-  const [isTiny, setIsTiny] = useState(typeof window !== 'undefined' ? window.innerWidth < 390 : false)
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 640)
-      setIsTiny(window.innerWidth < 390)
-    }
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
+  // ── Responsive breakpoints (reactive to resize + orientation change) ──
+  const { isMobile, isTiny, isTablet } = useResponsive()
 
 
 
@@ -279,6 +322,23 @@ function HomePage() {
   const [showHistory, setShowHistory] = useState(false)
   const [activeCategory, setActiveCategory] = useState('section-for-you')
   const [categoryContent, setCategoryContent] = useState({ songs: [], loading: false, loadingMore: false, title: '', query: '', page: 0, hasMore: true })
+
+  const displaySongs = useMemo(() => {
+    if (activeCategory === 'section-liked-songs') {
+      return categoryContent.songs.filter(s => likedSongIds.has(String(s.id)))
+    }
+    return categoryContent.songs
+  }, [activeCategory, categoryContent.songs, likedSongIds])
+
+  useEffect(() => {
+    if (selectedPlaylist && selectedPlaylist.isLikedSongs) {
+      setPlaylistSongs(likedSongs)
+      setSelectedPlaylist(prev => ({
+        ...prev,
+        songs: likedSongs
+      }))
+    }
+  }, [likedSongs, selectedPlaylist?.isLikedSongs])
   const [showQueue, setShowQueue] = useState(false)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -297,17 +357,39 @@ function HomePage() {
       setCurrentUser(savedUser)
       loadPlaylists(savedUser.id || savedUser._id)
       activeUser = savedUser
+
+      // Check cross-device active session status
+      const checkActiveSession = async () => {
+        if (sessionStorage.getItem('saafy_session_restore_checked')) {
+          return
+        }
+        sessionStorage.setItem('saafy_session_restore_checked', 'true')
+        try {
+          const userId = savedUser.id || savedUser._id
+          const { getActiveSession } = await import('@/lib/api')
+          const res = await getActiveSession(userId)
+          if (res.success && res.active && res.session) {
+            const currentLocalSong = encryptedGetItem('saafy_current_song', null)
+            if (!currentLocalSong || currentLocalSong.id !== res.session.currentSong?.id) {
+              setSessionToRestore(res.session)
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to check active session:", err)
+        }
+      }
+      checkActiveSession()
     }
-    
+
     loadDiscoveryContent(activeUser)
-    
+
     const timer = setInterval(() => setCurrentTime(new Date()), 60000)
-    
+
     const handleScroll = () => {
       setScrolled(window.scrollY > 15)
     }
     window.addEventListener('scroll', handleScroll, { passive: true })
-    
+
     return () => {
       clearInterval(timer)
       window.removeEventListener('scroll', handleScroll)
@@ -402,7 +484,10 @@ function HomePage() {
     setShowUserDropdown(false)
     setShowMobileMenu(false)
     loadListeningHistory('guest')
+    loadLikedSongs(null)
+    sessionStorage.removeItem('saafy_session_restore_checked')
     loadDiscoveryContent(null)
+    resetPlayerStateOnLogout()
     toast.info('Signed out successfully')
   }
 
@@ -507,6 +592,49 @@ function HomePage() {
 
   const handlePlaySong = playSong
 
+  const loadLikedSongsCategory = async () => {
+    if (!currentUser) return
+    setCategoryContent(prev => ({ ...prev, loading: true, hasMore: false }))
+    try {
+      const userId = currentUser.id || currentUser._id
+      const { getFavorites } = await import('@/lib/api')
+      const res = await getFavorites(userId)
+      if (res.success) {
+        const songs = res.favorites.map(fav => fav.song)
+        setCategoryContent({
+          songs: songs,
+          loading: false,
+          loadingMore: false,
+          title: 'Liked Songs',
+          query: '',
+          page: 0,
+          hasMore: false
+        })
+      } else {
+        setCategoryContent({
+          songs: [],
+          loading: false,
+          loadingMore: false,
+          title: 'Liked Songs',
+          query: '',
+          page: 0,
+          hasMore: false
+        })
+      }
+    } catch (err) {
+      console.error("Failed to load liked songs:", err)
+      setCategoryContent({
+        songs: [],
+        loading: false,
+        loadingMore: false,
+        title: 'Liked Songs',
+        query: '',
+        page: 0,
+        hasMore: false
+      })
+    }
+  }
+
   const loadCategorySongs = async (id, forceRefresh = false) => {
     if (id === 'section-for-you' || id === 'section-playlists') {
       setActiveCategory(id)
@@ -514,8 +642,15 @@ function HomePage() {
       return
     }
 
+    if (id === 'section-liked-songs') {
+      setActiveCategory(id)
+      setSelectedPlaylist(null)
+      loadLikedSongsCategory()
+      return
+    }
+
     const cleanKey = id.replace('section-', '')
-    
+
     // Check if we already have loaded content and are not force-refreshing
     if (!forceRefresh && activeCategory === id && categoryContent.songs.length > 0) {
       return
@@ -743,14 +878,14 @@ function HomePage() {
     })
   }, [playlistSongs, playlistSearchQuery])
 
-  const songImageUrl = currentSong?.image?.[2]?.link || 
-                       currentSong?.image?.[2]?.url ||
-                       currentSong?.image?.[1]?.link || 
-                       currentSong?.image?.[1]?.url ||
-                       currentSong?.image?.[0]?.link || 
-                       currentSong?.image?.[0]?.url ||
-                       currentSong?.imageUrl || 
-                       '';
+  const songImageUrl = currentSong?.image?.[2]?.link ||
+    currentSong?.image?.[2]?.url ||
+    currentSong?.image?.[1]?.link ||
+    currentSong?.image?.[1]?.url ||
+    currentSong?.image?.[0]?.link ||
+    currentSong?.image?.[0]?.url ||
+    currentSong?.imageUrl ||
+    '';
 
   return (
     <div style={{
@@ -775,7 +910,7 @@ function HomePage() {
         Skip to content
       </a>
       {/* Dynamic ambient playing background (static iOS-style blurred cover art matching song color) */}
-      <div 
+      <div
         className="ambient-playing-bg"
         style={{
           backgroundImage: (currentSong && songImageUrl) ? `url("${songImageUrl}")` : 'none',
@@ -785,19 +920,19 @@ function HomePage() {
       {/* Background Ambient Glow Orbs - dynamic matching Spotify/Apple Music, hidden when song is active to avoid movement */}
       {!(currentSong && songImageUrl) && (
         <>
-          <div 
-            className="glow-orb glow-orb-1" 
-            style={{ 
+          <div
+            className="glow-orb glow-orb-1"
+            style={{
               opacity: isDark ? 0.35 : 0.45,
               background: dominantColor ? dominantColor.rgba(isDark ? 0.16 : 0.10) : 'var(--color-accent-subtle)',
-            }} 
+            }}
           />
-          <div 
-            className="glow-orb glow-orb-2" 
-            style={{ 
+          <div
+            className="glow-orb glow-orb-2"
+            style={{
               opacity: isDark ? 0.25 : 0.35,
               background: dominantColor ? dominantColor.rgba(isDark ? 0.12 : 0.08) : 'rgba(224, 115, 86, 0.08)',
-            }} 
+            }}
           />
         </>
       )}
@@ -819,10 +954,10 @@ function HomePage() {
         boxShadow: searchExpanded
           ? 'none'
           : (scrolled
-              ? (isDark 
-                  ? '0 10px 30px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.05)' 
-                  : '0 10px 30px rgba(26, 22, 20, 0.03), inset 0 1px 0 rgba(255,255,255,0.6)')
-              : 'none'),
+            ? (isDark
+              ? '0 10px 30px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.05)'
+              : '0 10px 30px rgba(26, 22, 20, 0.03), inset 0 1px 0 rgba(255,255,255,0.6)')
+            : 'none'),
         transition: 'background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease',
       }}>
         {/* ─── DESKTOP HEADER ROW ─────────────────────────────────────── */}
@@ -850,86 +985,86 @@ function HomePage() {
               pointerEvents: searchExpanded ? 'none' : 'auto',
               transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
             }}>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  cursor: 'pointer',
-                  transition: 'transform 0.2s ease',
-                }}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+                transition: 'transform 0.2s ease',
+              }}
                 onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'none'}
-                >
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#FF6B4A' : '#A84030'} 100%)`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    boxShadow: `0 4px 12px ${colors.accent}25, inset 0 1px 0 rgba(255,255,255,0.25)`,
-                  }}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#fff">
-                      <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-                    </svg>
-                  </div>
-                  <span className="logo-text">SAAFY</span>
+              >
+                <div style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#FF6B4A' : '#A84030'} 100%)`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: `0 4px 12px ${colors.accent}25, inset 0 1px 0 rgba(255,255,255,0.25)`,
+                }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="#fff">
+                    <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+                  </svg>
                 </div>
+                <span className="logo-text">SAAFY</span>
+              </div>
 
-                <div className="header-divider" style={{
-                  width: '1px',
-                  height: '16px',
-                  background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
-                }} />
+              <div className="header-divider" style={{
+                width: '1px',
+                height: '16px',
+                background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
+              }} />
 
-                <div className="header-greeting" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                  <div style={{
-                    fontFamily: fonts.primary,
-                    fontSize: 'clamp(0.72rem, 1.8vw, 0.8rem)',
-                    fontWeight: 600,
-                    color: colors.ink,
-                    lineHeight: 1.2,
-                    letterSpacing: '-0.01em',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}>
-                    {getGreeting()}
-                    <span 
-                      className="pulse-dot"
-                      style={{
-                        width: '6px',
-                        height: '6px',
-                        borderRadius: '50%',
-                        background: '#10b981',
-                        display: 'inline-block',
-                      }}
-                    />
-                  </div>
-                  <div style={{
-                    fontFamily: fonts.mono,
-                    fontSize: '0.6rem',
-                    color: colors.inkLight,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    marginTop: '1px',
-                    opacity: 0.8,
-                  }}>
-                    {formatDate()}
-                  </div>
+              <div className="header-greeting" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <div style={{
+                  fontFamily: fonts.primary,
+                  fontSize: 'clamp(0.72rem, 1.8vw, 0.8rem)',
+                  fontWeight: 600,
+                  color: colors.ink,
+                  lineHeight: 1.2,
+                  letterSpacing: '-0.01em',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}>
+                  {getGreeting()}
+                  <span
+                    className="pulse-dot"
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      background: '#10b981',
+                      display: 'inline-block',
+                    }}
+                  />
+                </div>
+                <div style={{
+                  fontFamily: fonts.mono,
+                  fontSize: '0.6rem',
+                  color: colors.inkLight,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  marginTop: '1px',
+                  opacity: 0.8,
+                }}>
+                  {formatDate()}
                 </div>
               </div>
+            </div>
 
             {/* Center - Search (Desktop only) */}
             <div className="header-search" style={{ flex: 1, display: 'flex', justifyContent: 'center', minWidth: 0, position: 'relative' }}>
-              <BasicSearch 
-                onSelectSong={handlePlaySong} 
-                setSearchResults={setSearchResults} 
-                setIsSearching={setIsSearching} 
-                featuredSongs={forYou.songs} 
-                listeningHistory={listeningHistory} 
+              <BasicSearch
+                onSelectSong={handlePlaySong}
+                setSearchResults={setSearchResults}
+                setIsSearching={setIsSearching}
+                featuredSongs={forYou.songs}
+                listeningHistory={listeningHistory}
                 onExpandChange={setSearchExpanded}
               />
             </div>
@@ -947,7 +1082,7 @@ function HomePage() {
               transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
             }}>
               {/* Frosted Control Capsule Dock */}
-              <div 
+              <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1189,12 +1324,12 @@ function HomePage() {
                 minWidth: 0,
                 transition: 'all 0.3s ease',
               }}>
-                <BasicSearch 
-                  onSelectSong={handlePlaySong} 
-                  setSearchResults={setSearchResults} 
-                  setIsSearching={setIsSearching} 
-                  featuredSongs={forYou.songs} 
-                  listeningHistory={listeningHistory} 
+                <BasicSearch
+                  onSelectSong={handlePlaySong}
+                  setSearchResults={setSearchResults}
+                  setIsSearching={setIsSearching}
+                  featuredSongs={forYou.songs}
+                  listeningHistory={listeningHistory}
                   onExpandChange={setSearchExpanded}
                 />
               </div>
@@ -1370,7 +1505,7 @@ function HomePage() {
                       </div>
                     </div>
                   </div>
-                   <button
+                  <button
                     onClick={handleSignOut}
                     style={{
                       width: '100%',
@@ -1745,7 +1880,7 @@ function HomePage() {
         margin: '0 auto',
         paddingLeft: 'clamp(16px, 4vw, 40px)',
         paddingRight: 'clamp(16px, 4vw, 40px)',
-        paddingTop: isMobile ? '78px' : (!isSearching ? '135px' : '90px'),
+        paddingTop: isSearching ? '90px' : (isMobile ? '92px' : isTablet ? '130px' : '160px'),
         paddingBottom: 'clamp(120px, 25vw, 160px)',
         display: searchExpanded ? 'none' : 'block',
       }} id="main-content">
@@ -1808,13 +1943,106 @@ function HomePage() {
               marginBottom: '32px',
             }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '16px' }}>
+                <h2 style={{
+                  fontFamily: fonts.display,
+                  fontSize: '2rem',
+                  fontWeight: 700,
+                  color: colors.ink,
+                }}>
+                  Results
+                </h2>
+                <span style={{
+                  fontFamily: fonts.mono,
+                  fontSize: '0.75rem',
+                  color: colors.inkLight,
+                  textTransform: 'uppercase',
+                }}>
+                  {searchResults.length} tracks
+                </span>
+              </div>
+              <button
+                onClick={handleClearSearch}
+                style={{
+                  fontFamily: fonts.mono,
+                  fontSize: '0.8rem',
+                  color: colors.accent,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  textTransform: 'uppercase',
+                }}
+              >
+                ← Back
+              </button>
+            </div>
+            {searchResults.length === 0 ? (
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '64px 24px',
+                textAlign: 'center',
+                background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
+                border: `1px dashed ${colors.rule}`,
+                borderRadius: '16px',
+                margin: '20px 0',
+              }}>
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={colors.inkMuted} strokeWidth="1.5" style={{ marginBottom: '16px', opacity: 0.7 }}>
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <h3 style={{ fontFamily: fonts.primary, fontWeight: 700, fontSize: '1.1rem', color: colors.ink, marginBottom: '8px' }}>
+                  No results found
+                </h3>
+                <p style={{ fontFamily: fonts.primary, fontSize: '0.88rem', color: colors.inkLight, maxWidth: '320px', margin: '0 auto' }}>
+                  We couldn't find any tracks matching your search. Try adjusting your keywords or spelling.
+                </p>
+              </div>
+            ) : (
+              <SongList songs={searchResults} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
+            )}
+          </section>
+        ) : activeCategory === 'section-playlists' ? (
+          <section style={{ position: 'relative', animation: 'slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
+            {/* Soft ambient background glow */}
+            <div style={{
+              position: 'absolute',
+              top: '120px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: '85%',
+              height: '420px',
+              background: dominantColor
+                ? `radial-gradient(circle, ${dominantColor.rgba(isDark ? 0.08 : 0.05)} 0%, transparent 70%)`
+                : `radial-gradient(circle, ${colors.accent}0a 0%, transparent 70%)`,
+              pointerEvents: 'none',
+              zIndex: 0,
+            }} />
+
+            {selectedPlaylist === null ? (
+              // Playlists List View
+              <div>
+                <div style={{
+                  display: 'flex',
+                  flexDirection: isMobile ? 'column' : 'row',
+                  alignItems: isMobile ? 'flex-start' : 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '32px',
+                  gap: isMobile ? '16px' : '24px',
+                  position: 'relative',
+                  zIndex: 1,
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
                     <h2 style={{
                       fontFamily: fonts.display,
-                      fontSize: '2rem',
-                      fontWeight: 700,
+                      fontSize: isMobile ? '1.5rem' : '2rem',
+                      fontWeight: 800,
                       color: colors.ink,
+                      letterSpacing: '-0.03em',
+                      margin: 0,
                     }}>
-                      Results
+                      My Playlists
                     </h2>
                     <span style={{
                       fontFamily: fonts.mono,
@@ -1822,1052 +2050,944 @@ function HomePage() {
                       color: colors.inkLight,
                       textTransform: 'uppercase',
                     }}>
-                      {searchResults.length} tracks
+                      {playlists.length} playlists
                     </span>
                   </div>
-                  <button
-                    onClick={handleClearSearch}
-                    style={{
-                      fontFamily: fonts.mono,
-                      fontSize: '0.8rem',
-                      color: colors.accent,
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    ← Back
-                  </button>
-                </div>
-                {searchResults.length === 0 ? (
+
                   <div style={{
                     display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '64px 24px',
-                    textAlign: 'center',
-                    background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
-                    border: `1px dashed ${colors.rule}`,
-                    borderRadius: '16px',
-                    margin: '20px 0',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    width: isMobile ? '100%' : 'auto',
                   }}>
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={colors.inkMuted} strokeWidth="1.5" style={{ marginBottom: '16px', opacity: 0.7 }}>
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                    <h3 style={{ fontFamily: fonts.primary, fontWeight: 700, fontSize: '1.1rem', color: colors.ink, marginBottom: '8px' }}>
-                      No results found
-                    </h3>
-                    <p style={{ fontFamily: fonts.primary, fontSize: '0.88rem', color: colors.inkLight, maxWidth: '320px', margin: '0 auto' }}>
-                      We couldn't find any tracks matching your search. Try adjusting your keywords or spelling.
-                    </p>
-                  </div>
-                ) : (
-                  <SongList songs={searchResults} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                )}
-              </section>
-            ) : activeCategory === 'section-playlists' ? (
-              <section style={{ position: 'relative', animation: 'slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
-                {/* Soft ambient background glow */}
-                <div style={{
-                  position: 'absolute',
-                  top: '120px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: '85%',
-                  height: '420px',
-                  background: dominantColor 
-                    ? `radial-gradient(circle, ${dominantColor.rgba(isDark ? 0.08 : 0.05)} 0%, transparent 70%)` 
-                    : `radial-gradient(circle, ${colors.accent}0a 0%, transparent 70%)`,
-                  pointerEvents: 'none',
-                  zIndex: 0,
-                }} />
-
-                {selectedPlaylist === null ? (
-                  // Playlists List View
-                  <div>
-                    <div style={{
-                      display: 'flex',
-                      flexDirection: isMobile ? 'column' : 'row',
-                      alignItems: isMobile ? 'flex-start' : 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '32px',
-                      gap: isMobile ? '16px' : '24px',
-                      position: 'relative',
-                      zIndex: 1,
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
-                        <h2 style={{
-                          fontFamily: fonts.display,
-                          fontSize: isMobile ? '1.5rem' : '2rem',
-                          fontWeight: 800,
-                          color: colors.ink,
-                          letterSpacing: '-0.03em',
-                          margin: 0,
-                        }}>
-                          My Playlists
-                        </h2>
-                        <span style={{
-                          fontFamily: fonts.mono,
-                          fontSize: '0.75rem',
-                          color: colors.inkLight,
-                          textTransform: 'uppercase',
-                        }}>
-                          {playlists.length} playlists
-                        </span>
-                      </div>
-                      
-                      <div style={{ 
-                        display: 'flex', 
-                        gap: '12px', 
-                        flexWrap: 'wrap',
-                        width: isMobile ? '100%' : 'auto',
-                      }}>
-                        <button
-                          onClick={() => {
-                            setIsImportingSpotify(false)
-                            setIsCreatingPlaylist(!isCreatingPlaylist)
-                          }}
-                          style={{
-                            flex: isMobile ? 1 : 'none',
-                            padding: '10px 18px',
-                            borderRadius: '10px',
-                            border: 'none',
-                            background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#e07356' : '#c45c3e'} 100%)`,
-                            color: '#fff',
-                            fontFamily: fonts.primary,
-                            fontSize: '0.85rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            boxShadow: `0 4px 14px ${colors.accent}20`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: isMobile ? 'center' : 'flex-start',
-                            gap: '8px',
-                            transition: 'all 0.2s',
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.filter = 'brightness(1.05)'}
-                          onMouseLeave={(e) => e.currentTarget.style.filter = 'none'}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <line x1="12" y1="5" x2="12" y2="19" />
-                            <line x1="5" y1="12" x2="19" y2="12" />
-                          </svg>
-                          Create Playlist
-                        </button>
-
-                        {currentUser && (
-                          <button
-                            onClick={() => {
-                              setIsCreatingPlaylist(false)
-                              setIsImportingSpotify(!isImportingSpotify)
-                            }}
-                            style={{
-                              flex: isMobile ? 1 : 'none',
-                              padding: '10px 18px',
-                              borderRadius: '10px',
-                              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.15)'}`,
-                              background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)',
-                              color: colors.ink,
-                              fontFamily: fonts.primary,
-                              fontSize: '0.85rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: isMobile ? 'center' : 'flex-start',
-                              gap: '8px',
-                              transition: 'all 0.2s',
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}
-                            onMouseLeave={(e) => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)'}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#1DB954', flexShrink: 0 }}>
-                              <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.295-.563.387-.857.207-2.377-1.454-5.37-1.783-8.893-1.026-.33.076-.662-.133-.738-.463-.077-.33.133-.662.463-.738 3.856-.88 7.15-.5 9.818 1.137.295.18.387.563.207.857zm1.224-2.723c-.226.367-.707.487-1.074.26-2.72-1.672-6.87-2.157-10.075-1.183-.413.125-.85-.107-.975-.52-.125-.413.107-.85.52-.975 3.66-1.11 8.23-.57 11.345 1.342.367.227.487.708.26 1.076zm.105-2.81c-3.26-1.937-8.643-2.12-11.758-1.173-.5.15-1.02-.133-1.173-.633-.15-.5.133-1.02.633-1.173 3.616-1.1 9.54-.892 13.29 1.336.45.268.6.845.33 1.296-.268.45-.846.6-1.296.33z"/>
-                            </svg>
-                            Import Spotify
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Playlist Grid */}
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: isMobile ? 'repeat(auto-fill, minmax(135px, 1fr))' : 'repeat(auto-fill, minmax(200px, 1fr))',
-                      gap: isMobile ? '16px' : '24px',
-                      position: 'relative',
-                      zIndex: 1,
-                    }}>
-                      {playlists.length === 0 ? (
-                        <div style={{
-                          gridColumn: '1 / -1',
-                          textAlign: 'center',
-                          padding: '64px 24px',
-                          background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
-                          border: `1px dashed ${colors.rule}`,
-                          borderRadius: '16px',
-                          fontFamily: fonts.primary,
-                          color: colors.inkLight,
-                          fontSize: '0.9rem',
-                        }}>
-                          You don't have any playlists yet. Click "Create Playlist" to make your first one!
-                        </div>
-                      ) : (
-                        playlists.map((playlist) => {
-                          const hasSongs = playlist.songs && playlist.songs.length > 0
-                          const coverImage = playlist.image || (hasSongs ? getPlaylistSongImage(playlist.songs[0]) : '')
-                          return (
-                            <button
-                              key={playlist._id}
-                              onClick={() => handlePlaylistClick(playlist)}
-                              style={{
-                                background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(255, 255, 255, 0.8)',
-                                border: `1px solid ${colors.rule}`,
-                                borderRadius: '18px',
-                                padding: '16px',
-                                cursor: 'pointer',
-                                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                                boxShadow: 'var(--shadow-ske-xs)',
-                                width: '100%',
-                                textAlign: 'left',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.transform = 'translateY(-4px)'
-                                e.currentTarget.style.boxShadow = 'var(--shadow-ske-sm)'
-                                e.currentTarget.style.borderColor = colors.accent + '60'
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.transform = 'translateY(0)'
-                                e.currentTarget.style.boxShadow = 'var(--shadow-ske-xs)'
-                                e.currentTarget.style.borderColor = colors.rule
-                              }}
-                            >
-                              {/* Playlist Cover art image */}
-                              <div style={{
-                                width: '100%',
-                                aspectRatio: '1',
-                                borderRadius: '12px',
-                                overflow: 'hidden',
-                                background: `linear-gradient(135deg, ${colors.accent}20 0%, ${isDark ? '#e0735630' : '#c45c3e30'} 100%)`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginBottom: '14px',
-                                boxShadow: 'var(--shadow-ske-inset-sm)',
-                              }}>
-                                {coverImage ? (
-                                  <img src={coverImage} alt={playlist.name || ''} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                ) : (
-                                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="1.5" style={{ opacity: 0.6 }}>
-                                    <path d="M9 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8" />
-                                    <path d="M13 18H21" />
-                                    <path d="M17 14V22" />
-                                    <path d="M6 6H14" />
-                                    <path d="M6 10H10" />
-                                  </svg>
-                                )}
-                              </div>
-                              
-                              <div style={{
-                                fontFamily: fonts.primary,
-                                fontWeight: 700,
-                                fontSize: '1rem',
-                                color: colors.ink,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                marginBottom: '4px',
-                              }}>{playlist.name}</div>
-                              
-                              <div style={{
-                                fontFamily: fonts.mono,
-                                fontSize: '0.72rem',
-                                color: colors.inkLight,
-                              }}>{playlist.songs?.length || 0} tracks</div>
-                            </button>
-                          )
-                        })
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  // Playlist Detail View
-                  <div>
-                    {/* Back Button */}
                     <button
-                      onClick={() => setSelectedPlaylist(null)}
+                      onClick={() => {
+                        setIsImportingSpotify(false)
+                        setIsCreatingPlaylist(!isCreatingPlaylist)
+                      }}
                       style={{
-                        fontFamily: fonts.mono,
-                        fontSize: '0.8rem',
-                        color: colors.accent,
-                        background: 'none',
+                        flex: isMobile ? 1 : 'none',
+                        padding: '10px 18px',
+                        borderRadius: '10px',
                         border: 'none',
+                        background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#e07356' : '#c45c3e'} 100%)`,
+                        color: '#fff',
+                        fontFamily: fonts.primary,
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
                         cursor: 'pointer',
-                        textTransform: 'uppercase',
-                        marginBottom: '24px',
+                        boxShadow: `0 4px 14px ${colors.accent}20`,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
-                        padding: 0,
-                        position: 'relative',
-                        zIndex: 1,
+                        justifyContent: isMobile ? 'center' : 'flex-start',
+                        gap: '8px',
+                        transition: 'all 0.2s',
                       }}
+                      onMouseEnter={(e) => e.currentTarget.style.filter = 'brightness(1.05)'}
+                      onMouseLeave={(e) => e.currentTarget.style.filter = 'none'}
                     >
-                      ← Back to Playlists
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                      Create Playlist
                     </button>
 
-                    {/* Playlist Detail Header */}
-                    <div style={{
-                      display: 'flex',
-                      flexDirection: isMobile ? 'column' : 'row',
-                      alignItems: isMobile ? 'center' : 'flex-end',
-                      gap: '24px',
-                      marginBottom: '40px',
-                      position: 'relative',
-                      zIndex: 1,
-                    }}>
-                      {/* Large Cover Art */}
-                      <button 
-                        type="button"
-                        onClick={() => document.getElementById('update-playlist-image-input')?.click()}
+                    {currentUser && (
+                      <button
+                        onClick={() => {
+                          setIsCreatingPlaylist(false)
+                          setIsImportingSpotify(!isImportingSpotify)
+                        }}
                         style={{
-                          width: '160px',
-                          height: '160px',
-                          borderRadius: '16px',
-                          overflow: 'hidden',
-                          background: `linear-gradient(135deg, ${colors.accent}20 0%, ${isDark ? '#e0735630' : '#c45c3e30'} 100%)`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          boxShadow: 'var(--shadow-ske-sm)',
-                          flexShrink: 0,
-                          cursor: 'pointer',
-                          position: 'relative',
-                          border: 'none',
-                          padding: 0,
-                        }}
-                        onMouseEnter={(e) => {
-                          const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
-                          if (overlay) overlay.style.opacity = '1';
-                        }}
-                        onMouseLeave={(e) => {
-                          const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
-                          if (overlay) overlay.style.opacity = '0';
-                        }}
-                        onFocus={(e) => {
-                          const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
-                          if (overlay) overlay.style.opacity = '1';
-                        }}
-                        onBlur={(e) => {
-                          const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
-                          if (overlay) overlay.style.opacity = '0';
-                        }}
-                        title="Click to update playlist cover"
-                        aria-label="Upload playlist cover image"
-                      >
-                        {selectedPlaylist.image || (selectedPlaylist.songs && selectedPlaylist.songs.length > 0) ? (
-                          <img src={selectedPlaylist.image || getPlaylistSongImage(selectedPlaylist.songs[0])} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="1.5">
-                            <path d="M9 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8" />
-                            <path d="M13 18H21" />
-                            <path d="M17 14V22" />
-                            <path d="M6 6H14" />
-                            <path d="M6 10H10" />
-                          </svg>
-                        )}
-                        {/* Edit Overlay */}
-                        <div 
-                          className="cover-edit-overlay"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            background: 'rgba(0, 0, 0, 0.45)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: 0,
-                            transition: 'opacity 0.2s ease',
-                            pointerEvents: 'none',
-                          }}
-                        >
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
-                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                            <circle cx="12" cy="13" r="4" />
-                          </svg>
-                        </div>
-                      </button>
-                      <input 
-                        type="file" 
-                        id="update-playlist-image-input" 
-                        accept="image/*" 
-                        onChange={handleUpdatePlaylistImage} 
-                        style={{ display: 'none' }} 
-                      />
-
-                      {/* Metadata & Actions */}
-                      <div style={{ flex: 1, textAlign: isMobile ? 'center' : 'left' }}>
-                        <span style={{
-                          fontFamily: fonts.mono,
-                          fontSize: '0.68rem',
-                          color: colors.accent,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.1em',
-                          fontWeight: 700,
-                        }}>
-                          Playlist
-                        </span>
-                        
-                        {isEditingName ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 10px 0' }}>
-                            <input
-                              type="text"
-                              value={editingNameValue}
-                              onChange={(e) => setEditingNameValue(e.target.value)}
-                              onBlur={handleSavePlaylistName}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleSavePlaylistName()
-                                if (e.key === 'Escape') {
-                                  setIsEditingName(false)
-                                  setEditingNameValue(selectedPlaylist.name)
-                                }
-                              }}
-                              style={{
-                                fontFamily: fonts.display,
-                                fontSize: '2rem',
-                                fontWeight: 800,
-                                color: colors.ink,
-                                background: 'transparent',
-                                border: 'none',
-                                borderBottom: `2px solid ${colors.accent}`,
-                                outline: 'none',
-                                padding: '0',
-                                width: '100%',
-                                maxWidth: '300px',
-                              }}
-                              autoFocus
-                            />
-                            <button 
-                              onClick={handleSavePlaylistName} 
-                              style={{ 
-                                background: 'transparent', 
-                                border: 'none', 
-                                cursor: 'pointer', 
-                                color: colors.accent,
-                                display: 'flex',
-                                alignItems: 'center',
-                                padding: '4px',
-                              }}
-                            >
-                              <Check size={20} />
-                            </button>
-                          </div>
-                        ) : (
-                          <h1 
-                            onClick={() => {
-                              setIsEditingName(true)
-                              setEditingNameValue(selectedPlaylist.name)
-                            }}
-                            style={{
-                              fontFamily: fonts.display,
-                              fontSize: '2.5rem',
-                              fontWeight: 800,
-                              color: colors.ink,
-                              letterSpacing: '-0.03em',
-                              margin: '4px 0 10px 0',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '12px',
-                            }}
-                            title="Click to edit playlist name"
-                            onMouseEnter={(e) => {
-                              const icon = e.currentTarget.querySelector('.pencil-icon')
-                              if (icon) icon.style.opacity = '1'
-                            }}
-                            onMouseLeave={(e) => {
-                              const icon = e.currentTarget.querySelector('.pencil-icon')
-                              if (icon) icon.style.opacity = '0'
-                            }}
-                          >
-                            {selectedPlaylist.name}
-                            <Pencil 
-                              className="pencil-icon" 
-                              size={18} 
-                              style={{ 
-                                opacity: 0, 
-                                transition: 'opacity 0.2s ease', 
-                                color: colors.accent 
-                              }} 
-                            />
-                          </h1>
-                        )}
-
-                        <div style={{
+                          flex: isMobile ? 1 : 'none',
+                          padding: '10px 18px',
+                          borderRadius: '10px',
+                          border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.15)'}`,
+                          background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)',
+                          color: colors.ink,
                           fontFamily: fonts.primary,
                           fontSize: '0.85rem',
-                          color: colors.inkLight,
-                          marginBottom: '20px',
-                        }}>
-                          Created by <strong style={{ color: colors.ink }}>{currentUser.username}</strong> • {selectedPlaylist.songs?.length || 0} tracks
-                        </div>
-
-                        {/* Actions */}
-                        <div style={{
+                          fontWeight: 700,
+                          cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: isMobile ? 'center' : 'flex-start',
-                          gap: '10px',
-                          flexWrap: 'wrap',
-                        }}>
-                          <button
-                            onClick={handlePlayPlaylist}
-                            disabled={playlistSongs.length === 0 || playlistSongsLoading}
-                            style={{
-                              padding: '12px 24px',
-                              borderRadius: '12px',
-                              border: 'none',
-                              background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#e07356' : '#c45c3e'} 100%)`,
-                              color: '#fff',
-                              fontFamily: fonts.primary,
-                              fontSize: '0.9rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              boxShadow: `0 4px 16px ${colors.accent}30`,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              transition: 'all 0.2s',
-                              opacity: (playlistSongs.length === 0 || playlistSongsLoading) ? 0.6 : 1,
-                            }}
-                            onMouseEnter={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.filter = 'brightness(1.05)' }}
-                            onMouseLeave={(e) => { e.currentTarget.style.filter = 'none' }}
-                          >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                              <path d="M8 5v14l11-7z" />
-                            </svg>
-                            Play Playlist
-                          </button>
+                          gap: '8px',
+                          transition: 'all 0.2s',
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}
+                        onMouseLeave={(e) => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)'}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#1DB954', flexShrink: 0 }}>
+                          <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.295-.563.387-.857.207-2.377-1.454-5.37-1.783-8.893-1.026-.33.076-.662-.133-.738-.463-.077-.33.133-.662.463-.738 3.856-.88 7.15-.5 9.818 1.137.295.18.387.563.207.857zm1.224-2.723c-.226.367-.707.487-1.074.26-2.72-1.672-6.87-2.157-10.075-1.183-.413.125-.85-.107-.975-.52-.125-.413.107-.85.52-.975 3.66-1.11 8.23-.57 11.345 1.342.367.227.487.708.26 1.076zm.105-2.81c-3.26-1.937-8.643-2.12-11.758-1.173-.5.15-1.02-.133-1.173-.633-.15-.5.133-1.02.633-1.173 3.616-1.1 9.54-.892 13.29 1.336.45.268.6.845.33 1.296-.268.45-.846.6-1.296.33z" />
+                        </svg>
+                        Import Spotify
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                          <button
-                            onClick={handleShufflePlayPlaylist}
-                            disabled={playlistSongs.length === 0 || playlistSongsLoading}
-                            style={{
-                              padding: '12px 24px',
-                              borderRadius: '12px',
-                              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.15)'}`,
-                              background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.9)',
-                              color: colors.ink,
-                              fontFamily: fonts.primary,
-                              fontSize: '0.9rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              transition: 'all 0.2s',
-                              opacity: (playlistSongs.length === 0 || playlistSongsLoading) ? 0.6 : 1,
-                            }}
-                            onMouseEnter={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }}
-                            onMouseLeave={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)' }}
-                          >
-                            <Shuffle size={14} />
-                            Shuffle Play
-                          </button>
+                {/* Playlist Grid */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: isMobile ? 'repeat(auto-fill, minmax(135px, 1fr))' : 'repeat(auto-fill, minmax(200px, 1fr))',
+                  gap: isMobile ? '16px' : '24px',
+                  position: 'relative',
+                  zIndex: 1,
+                }}>
+                  {playlists.length === 0 ? (
+                    <div style={{
+                      gridColumn: '1 / -1',
+                      textAlign: 'center',
+                      padding: '64px 24px',
+                      background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
+                      border: `1px dashed ${colors.rule}`,
+                      borderRadius: '16px',
+                      fontFamily: fonts.primary,
+                      color: colors.inkLight,
+                      fontSize: '0.9rem',
+                    }}>
+                      You don't have any playlists yet. Click "Create Playlist" to make your first one!
+                    </div>
+                  ) : (
+                    playlists.map((playlist) => {
+                      const hasSongs = playlist.songs && playlist.songs.length > 0
+                      const coverImage = playlist.image || (hasSongs ? getPlaylistSongImage(playlist.songs[0]) : '')
+                      return (
+                        <button
+                          key={playlist._id}
+                          onClick={() => handlePlaylistClick(playlist)}
+                          style={{
+                            background: playlist.isLikedSongs
+                              ? (isDark ? 'linear-gradient(135deg, rgba(127,0,255,0.08) 0%, rgba(255,0,127,0.08) 100%)' : 'linear-gradient(135deg, rgba(127,0,255,0.03) 0%, rgba(255,0,127,0.03) 100%)')
+                              : (isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(255, 255, 255, 0.8)'),
+                            border: `1px solid ${colors.rule}`,
+                            borderRadius: '18px',
+                            padding: '16px',
+                            cursor: 'pointer',
+                            transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                            boxShadow: 'var(--shadow-ske-xs)',
+                            width: '100%',
+                            textAlign: 'left',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-4px)'
+                            e.currentTarget.style.boxShadow = 'var(--shadow-ske-sm)'
+                            e.currentTarget.style.borderColor = playlist.isLikedSongs ? '#FF007F60' : colors.accent + '60'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)'
+                            e.currentTarget.style.boxShadow = 'var(--shadow-ske-xs)'
+                            e.currentTarget.style.borderColor = colors.rule
+                          }}
+                        >
+                          {/* Playlist Cover art image */}
+                          <div style={{
+                            width: '100%',
+                            aspectRatio: '1',
+                            borderRadius: '12px',
+                            overflow: 'hidden',
+                            background: playlist.isLikedSongs
+                              ? 'linear-gradient(135deg, #7F00FF 0%, #FF007F 100%)'
+                              : `linear-gradient(135deg, ${colors.accent}20 0%, ${isDark ? '#e0735630' : '#c45c3e30'} 100%)`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginBottom: '14px',
+                            boxShadow: 'var(--shadow-ske-inset-sm)',
+                          }}>
+                            {playlist.isLikedSongs ? (
+                              <Heart size={40} fill="#fff" color="#fff" style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.25))' }} />
+                            ) : coverImage ? (
+                              <img src={coverImage} alt={playlist.name || ''} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="1.5" style={{ opacity: 0.6 }}>
+                                <path d="M9 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8" />
+                                <path d="M13 18H21" />
+                                <path d="M17 14V22" />
+                                <path d="M6 6H14" />
+                                <path d="M6 10H10" />
+                              </svg>
+                            )}
+                          </div>
 
-                          <button
-                            onClick={() => handleDeletePlaylist(selectedPlaylist._id)}
-                            style={{
-                              padding: '12px',
-                              borderRadius: '12px',
-                              border: `1px solid ${isDark ? 'rgba(239, 68, 68, 0.2)' : 'rgba(239, 68, 68, 0.15)'}`,
-                              background: isDark ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.02)',
-                              color: '#EF4444',
-                              fontFamily: fonts.primary,
-                              fontSize: '0.85rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              transition: 'all 0.2s',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#EF4444'
-                              e.currentTarget.style.color = '#fff'
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = isDark ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.02)'
-                              e.currentTarget.style.color = '#EF4444'
-                            }}
-                            title="Delete Playlist"
-                          >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <polyline points="3 6 5 6 21 6" />
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                              <line x1="10" y1="11" x2="10" y2="17" />
-                              <line x1="14" y1="11" x2="14" y2="17" />
-                            </svg>
-                          </button>
-                        </div>
+                          <div style={{
+                            fontFamily: fonts.primary,
+                            fontWeight: 700,
+                            fontSize: '1rem',
+                            color: colors.ink,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            marginBottom: '4px',
+                          }}>{playlist.name}</div>
+
+                          <div style={{
+                            fontFamily: fonts.mono,
+                            fontSize: '0.72rem',
+                            color: colors.inkLight,
+                          }}>{playlist.songs?.length || 0} tracks</div>
+                        </button>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+            ) : (
+              // Playlist Detail View
+              <div style={{ position: 'relative' }}>
+                {selectedPlaylist.isLikedSongs && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '-64px',
+                    left: '-64px',
+                    right: '-64px',
+                    height: '350px',
+                    background: 'radial-gradient(circle at 20% 30%, rgba(127, 0, 255, 0.15) 0%, rgba(255, 0, 127, 0.08) 50%, transparent 100%)',
+                    filter: 'blur(60px)',
+                    pointerEvents: 'none',
+                    zIndex: 0
+                  }} />
+                )}
+                {/* Back Button */}
+                <button
+                  onClick={() => setSelectedPlaylist(null)}
+                  style={{
+                    fontFamily: fonts.mono,
+                    fontSize: '0.8rem',
+                    color: colors.accent,
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                    marginBottom: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: 0,
+                    position: 'relative',
+                    zIndex: 1,
+                  }}
+                >
+                  ← Back to Playlists
+                </button>
+
+                {/* Playlist Detail Header */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: isMobile ? 'column' : 'row',
+                  alignItems: isMobile ? 'center' : 'flex-end',
+                  gap: '24px',
+                  marginBottom: '40px',
+                  position: 'relative',
+                  zIndex: 1,
+                }}>
+                  {/* Large Cover Art */}
+                  <button
+                    type="button"
+                    onClick={selectedPlaylist.isLikedSongs ? null : () => document.getElementById('update-playlist-image-input')?.click()}
+                    style={{
+                      width: '160px',
+                      height: '160px',
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: selectedPlaylist.isLikedSongs 
+                        ? 'linear-gradient(135deg, #7F00FF 0%, #FF007F 100%)'
+                        : `linear-gradient(135deg, ${colors.accent}20 0%, ${isDark ? '#e0735630' : '#c45c3e30'} 100%)`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: 'var(--shadow-ske-sm)',
+                      flexShrink: 0,
+                      cursor: selectedPlaylist.isLikedSongs ? 'default' : 'pointer',
+                      position: 'relative',
+                      border: 'none',
+                      padding: 0,
+                    }}
+                    onMouseEnter={(e) => {
+                      if (selectedPlaylist.isLikedSongs) return;
+                      const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
+                      if (overlay) overlay.style.opacity = '1';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (selectedPlaylist.isLikedSongs) return;
+                      const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
+                      if (overlay) overlay.style.opacity = '0';
+                    }}
+                    onFocus={(e) => {
+                      if (selectedPlaylist.isLikedSongs) return;
+                      const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
+                      if (overlay) overlay.style.opacity = '1';
+                    }}
+                    onBlur={(e) => {
+                      if (selectedPlaylist.isLikedSongs) return;
+                      const overlay = e.currentTarget.querySelector('.cover-edit-overlay');
+                      if (overlay) overlay.style.opacity = '0';
+                    }}
+                    title={selectedPlaylist.isLikedSongs ? undefined : "Click to update playlist cover"}
+                    aria-label={selectedPlaylist.isLikedSongs ? "Liked Songs cover image" : "Upload playlist cover image"}
+                  >
+                    {selectedPlaylist.isLikedSongs ? (
+                      <div style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: 'inset 0 0 20px rgba(255,255,255,0.2)'
+                      }}>
+                        <Heart size={64} fill="#fff" color="#fff" style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.3))' }} />
                       </div>
+                    ) : selectedPlaylist.image || (selectedPlaylist.songs && selectedPlaylist.songs.length > 0) ? (
+                      <img src={selectedPlaylist.image || getPlaylistSongImage(selectedPlaylist.songs[0])} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="1.5">
+                        <path d="M9 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8" />
+                        <path d="M13 18H21" />
+                        <path d="M17 14V22" />
+                        <path d="M6 6H14" />
+                        <path d="M6 10H10" />
+                      </svg>
+                    )}
+                    {/* Edit Overlay */}
+                    {!selectedPlaylist.isLikedSongs && (
+                      <div
+                        className="cover-edit-overlay"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background: 'rgba(0, 0, 0, 0.45)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: 0,
+                          transition: 'opacity 0.2s ease',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                          <circle cx="12" cy="13" r="4" />
+                        </svg>
+                      </div>
+                    )}
+                  </button>
+                  <input
+                    type="file"
+                    id="update-playlist-image-input"
+                    accept="image/*"
+                    onChange={handleUpdatePlaylistImage}
+                    style={{ display: 'none' }}
+                  />
+
+                  {/* Metadata & Actions */}
+                  <div style={{ flex: 1, textAlign: isMobile ? 'center' : 'left' }}>
+                    <span style={{
+                      fontFamily: fonts.mono,
+                      fontSize: '0.68rem',
+                      color: colors.accent,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.1em',
+                      fontWeight: 700,
+                    }}>
+                      Playlist
+                    </span>
+
+                    {isEditingName ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 10px 0' }}>
+                        <input
+                          type="text"
+                          value={editingNameValue}
+                          onChange={(e) => setEditingNameValue(e.target.value)}
+                          onBlur={handleSavePlaylistName}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSavePlaylistName()
+                            if (e.key === 'Escape') {
+                              setIsEditingName(false)
+                              setEditingNameValue(selectedPlaylist.name)
+                            }
+                          }}
+                          style={{
+                            fontFamily: fonts.display,
+                            fontSize: '2rem',
+                            fontWeight: 800,
+                            color: colors.ink,
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: `2px solid ${colors.accent}`,
+                            outline: 'none',
+                            padding: '0',
+                            width: '100%',
+                            maxWidth: '300px',
+                          }}
+                          autoFocus
+                        />
+                        <button
+                          onClick={handleSavePlaylistName}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: colors.accent,
+                            display: 'flex',
+                            alignItems: 'center',
+                            padding: '4px',
+                          }}
+                        >
+                          <Check size={20} />
+                        </button>
+                      </div>
+                    ) : (
+                      <h1
+                        onClick={() => {
+                          if (selectedPlaylist.isLikedSongs) return
+                          setIsEditingName(true)
+                          setEditingNameValue(selectedPlaylist.name)
+                        }}
+                        style={{
+                          fontFamily: fonts.display,
+                          fontSize: '2.5rem',
+                          fontWeight: 800,
+                          color: colors.ink,
+                          letterSpacing: '-0.03em',
+                          margin: '4px 0 10px 0',
+                          cursor: selectedPlaylist.isLikedSongs ? 'default' : 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                        }}
+                        title={selectedPlaylist.isLikedSongs ? undefined : "Click to edit playlist name"}
+                        onMouseEnter={(e) => {
+                          if (selectedPlaylist.isLikedSongs) return
+                          const icon = e.currentTarget.querySelector('.pencil-icon')
+                          if (icon) icon.style.opacity = '1'
+                        }}
+                        onMouseLeave={(e) => {
+                          if (selectedPlaylist.isLikedSongs) return
+                          const icon = e.currentTarget.querySelector('.pencil-icon')
+                          if (icon) icon.style.opacity = '0'
+                        }}
+                      >
+                        {selectedPlaylist.name}
+                        {!selectedPlaylist.isLikedSongs && (
+                          <Pencil
+                            className="pencil-icon"
+                            size={18}
+                            style={{
+                              opacity: 0,
+                              transition: 'opacity 0.2s ease',
+                              color: colors.accent
+                            }}
+                          />
+                        )}
+                      </h1>
+                    )}
+
+                    <div style={{
+                      fontFamily: fonts.primary,
+                      fontSize: '0.85rem',
+                      color: colors.inkLight,
+                      marginBottom: '20px',
+                    }}>
+                      Created by <strong style={{ color: colors.ink }}>{currentUser.username}</strong> • {selectedPlaylist.songs?.length || 0} tracks
                     </div>
 
-                    {/* Playlist Songs List */}
-                    <div style={{ position: 'relative', zIndex: 1 }}>
-                      {playlistSongsLoading ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          {[1, 2, 3].map((n) => (
-                            <div 
-                              key={n} 
-                              style={{
-                                height: '70px',
-                                background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
-                                borderRadius: '12px',
-                                animation: 'pulse 1.5s infinite ease-in-out'
-                              }} 
-                            />
-                          ))}
-                        </div>
-                      ) : playlistSongs.length === 0 ? (
-                        <div style={{
-                          textAlign: 'center',
-                          padding: '64px 24px',
-                          background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
-                          border: `1px dashed ${colors.rule}`,
-                          borderRadius: '16px',
+                    {/* Actions */}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: isMobile ? 'center' : 'flex-start',
+                      gap: '10px',
+                      flexWrap: 'wrap',
+                    }}>
+                      <button
+                        onClick={handlePlayPlaylist}
+                        disabled={playlistSongs.length === 0 || playlistSongsLoading}
+                        style={{
+                          padding: '12px 24px',
+                          borderRadius: '12px',
+                          border: 'none',
+                          background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#e07356' : '#c45c3e'} 100%)`,
+                          color: '#fff',
                           fontFamily: fonts.primary,
-                          color: colors.inkLight,
                           fontSize: '0.9rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          boxShadow: `0 4px 16px ${colors.accent}30`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          transition: 'all 0.2s',
+                          opacity: (playlistSongs.length === 0 || playlistSongsLoading) ? 0.6 : 1,
+                        }}
+                        onMouseEnter={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.filter = 'brightness(1.05)' }}
+                        onMouseLeave={(e) => { e.currentTarget.style.filter = 'none' }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                        Play Playlist
+                      </button>
+
+                      <button
+                        onClick={handleShufflePlayPlaylist}
+                        disabled={playlistSongs.length === 0 || playlistSongsLoading}
+                        style={{
+                          padding: '12px 24px',
+                          borderRadius: '12px',
+                          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.15)'}`,
+                          background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.9)',
+                          color: colors.ink,
+                          fontFamily: fonts.primary,
+                          fontSize: '0.9rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          transition: 'all 0.2s',
+                          opacity: (playlistSongs.length === 0 || playlistSongsLoading) ? 0.6 : 1,
+                        }}
+                        onMouseEnter={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }}
+                        onMouseLeave={(e) => { if (playlistSongs.length > 0) e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)' }}
+                      >
+                        <Shuffle size={14} />
+                        Shuffle Play
+                      </button>
+
+                      {!selectedPlaylist.isLikedSongs && (
+                        <button
+                          onClick={() => handleDeletePlaylist(selectedPlaylist._id)}
+                          style={{
+                            padding: '12px',
+                            borderRadius: '12px',
+                            border: `1px solid ${isDark ? 'rgba(239, 68, 68, 0.2)' : 'rgba(239, 68, 68, 0.15)'}`,
+                            background: isDark ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.02)',
+                            color: '#EF4444',
+                            fontFamily: fonts.primary,
+                            fontSize: '0.85rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            transition: 'all 0.2s',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = '#EF4444'
+                            e.currentTarget.style.color = '#fff'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = isDark ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.02)'
+                            e.currentTarget.style.color = '#EF4444'
+                          }}
+                          title="Delete Playlist"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <line x1="10" y1="11" x2="10" y2="17" />
+                            <line x1="14" y1="11" x2="14" y2="17" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Playlist Collaborators Panel */}
+                {currentUser && selectedPlaylist && !selectedPlaylist.isLikedSongs && (selectedPlaylist.userId === currentUser.id || selectedPlaylist.userId === currentUser._id || (typeof selectedPlaylist.userId === 'object' && selectedPlaylist.userId?._id === currentUser.id) || (typeof selectedPlaylist.userId === 'object' && selectedPlaylist.userId?._id === currentUser._id)) && (
+                  <div style={{
+                    margin: '24px 0',
+                    padding: '16px',
+                    background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                    borderRadius: '16px',
+                    border: `1px solid ${colors.rule}`
+                  }}>
+                    <h3 style={{
+                      fontFamily: fonts.primary,
+                      fontSize: '0.9rem',
+                      fontWeight: 700,
+                      color: colors.ink,
+                      marginBottom: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                      Playlist Collaborators
+                    </h3>
+
+                    {/* Collaborator List */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '6px 12px',
+                        borderRadius: '20px',
+                        background: colors.paper,
+                        border: `1px solid ${colors.rule}`,
+                        fontSize: '0.8rem',
+                        color: colors.ink
+                      }}>
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.accent }}></span>
+                        {currentUser.username} (Owner)
+                      </div>
+
+                      {selectedPlaylist.collaborators && selectedPlaylist.collaborators.map(collab => (
+                        <div key={collab._id || collab.id} style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '6px 12px',
+                          borderRadius: '20px',
+                          background: colors.paper,
+                          border: `1px solid ${colors.rule}`,
+                          fontSize: '0.8rem',
+                          color: colors.ink
                         }}>
-                          No tracks in this playlist yet. Browse songs and click the "+" icon to add them here!
+                          <span>{collab.username}</span>
+                          <button
+                            onClick={() => handleRemoveCollaborator(collab._id || collab.id)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#EF4444',
+                              cursor: 'pointer',
+                              padding: '2px',
+                              fontSize: '0.9rem',
+                              lineHeight: 1
+                            }}
+                            title="Remove Collaborator"
+                          >
+                            ×
+                          </button>
                         </div>
+                      ))}
+                    </div>
+
+                    {/* Add Collaborator Form */}
+                    <form onSubmit={handleAddCollaborator} style={{ display: 'flex', gap: '8px', maxWidth: '360px' }}>
+                      <input
+                        type="text"
+                        placeholder="Enter username or email..."
+                        value={collabUsername}
+                        onChange={(e) => setCollabUsername(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: '8px 12px',
+                          borderRadius: '8px',
+                          border: `1px solid ${colors.rule}`,
+                          background: isDark ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.8)',
+                          color: colors.ink,
+                          fontSize: '0.8rem',
+                          fontFamily: fonts.primary,
+                          outline: 'none'
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        disabled={addingCollab || !collabUsername.trim()}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: colors.accent,
+                          color: '#fff',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          opacity: (!collabUsername.trim() || addingCollab) ? 0.6 : 1
+                        }}
+                      >
+                        {addingCollab ? "Adding..." : "Invite"}
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* Playlist Collaborators Panel for Guest Collaborators */}
+                {currentUser && selectedPlaylist && !selectedPlaylist.isLikedSongs && (selectedPlaylist.userId !== currentUser.id && selectedPlaylist.userId !== currentUser._id && (typeof selectedPlaylist.userId === 'object' && selectedPlaylist.userId?._id !== currentUser.id) && (typeof selectedPlaylist.userId === 'object' && selectedPlaylist.userId?._id !== currentUser._id)) && (
+                  <div style={{
+                    margin: '24px 0',
+                    padding: '16px',
+                    background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                    borderRadius: '16px',
+                    border: `1px solid ${colors.rule}`
+                  }}>
+                    <h3 style={{
+                      fontFamily: fonts.primary,
+                      fontSize: '0.9rem',
+                      fontWeight: 700,
+                      color: colors.ink,
+                      marginBottom: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                      Playlist Collaborators
+                    </h3>
+
+                    {/* Collaborator List (Read Only) */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '6px 12px',
+                        borderRadius: '20px',
+                        background: colors.paper,
+                        border: `1px solid ${colors.rule}`,
+                        fontSize: '0.8rem',
+                        color: colors.ink
+                      }}>
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.accent }}></span>
+                        {typeof selectedPlaylist.userId === 'object' ? selectedPlaylist.userId.username : 'Owner'} (Owner)
+                      </div>
+
+                      {selectedPlaylist.collaborators && selectedPlaylist.collaborators.map(collab => (
+                        <div key={collab._id || collab.id} style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '6px 12px',
+                          borderRadius: '20px',
+                          background: colors.paper,
+                          border: `1px solid ${colors.rule}`,
+                          fontSize: '0.8rem',
+                          color: colors.ink
+                        }}>
+                          <span>{collab.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Playlist Songs List */}
+                <div style={{ position: 'relative', zIndex: 1 }}>
+                  {playlistSongsLoading ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {[1, 2, 3].map((n) => (
+                        <div
+                          key={n}
+                          style={{
+                            height: '70px',
+                            background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
+                            borderRadius: '12px',
+                            animation: 'pulse 1.5s infinite ease-in-out'
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : playlistSongs.length === 0 ? (
+                    <div style={{
+                      textAlign: 'center',
+                      padding: '64px 24px',
+                      background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
+                      border: `1px dashed ${colors.rule}`,
+                      borderRadius: '16px',
+                      fontFamily: fonts.primary,
+                      color: colors.inkLight,
+                      fontSize: '0.9rem',
+                    }}>
+                      {selectedPlaylist.isLikedSongs ? (
+                        <>
+                          <Heart size={48} style={{ color: '#FF4F6C', opacity: 0.6, marginBottom: '16px' }} />
+                          <div style={{ fontWeight: 600, fontSize: '1rem', color: colors.ink, marginBottom: '4px' }}>Zero Liked Songs</div>
+                          <div>You haven't liked any songs yet. Click the heart icon on any song to save it to your library!</div>
+                        </>
                       ) : (
-                        <div>
-                          {/* Search & Header Row */}
+                        "No tracks in this playlist yet. Browse songs and click the \"+\" icon to add them here!"
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      {/* Search & Header Row */}
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: '16px',
+                        gap: '16px',
+                        flexWrap: 'wrap'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <h3 style={{
+                            fontFamily: fonts.display,
+                            fontSize: '1.25rem',
+                            fontWeight: 700,
+                            color: colors.ink,
+                            margin: 0,
+                          }}>
+                            Tracks
+                          </h3>
+
+                          {/* View Mode Switcher */}
+                          <div style={{
+                            display: 'flex',
+                            background: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
+                            borderRadius: '8px',
+                            padding: '2px',
+                            border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'}`,
+                            gap: '2px',
+                          }}>
+                            <button
+                              onClick={() => setPlaylistViewMode('list')}
+                              style={{
+                                padding: '6px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                background: playlistViewMode === 'list'
+                                  ? (isDark ? 'rgba(224, 115, 86, 0.18)' : 'rgba(196, 92, 62, 0.12)')
+                                  : 'transparent',
+                                color: playlistViewMode === 'list' ? colors.accent : colors.inkMuted,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'all 0.2s',
+                              }}
+                              title="List View"
+                            >
+                              <List size={15} strokeWidth={2.2} />
+                            </button>
+                            <button
+                              onClick={() => setPlaylistViewMode('card')}
+                              style={{
+                                padding: '6px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                background: playlistViewMode === 'card'
+                                  ? (isDark ? 'rgba(224, 115, 86, 0.18)' : 'rgba(196, 92, 62, 0.12)')
+                                  : 'transparent',
+                                color: playlistViewMode === 'card' ? colors.accent : colors.inkMuted,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'all 0.2s',
+                              }}
+                              title="Card View"
+                            >
+                              <Grid size={15} strokeWidth={2.2} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Search Input Container */}
+                        <div style={{
+                          position: 'relative',
+                          width: isMobile ? '100%' : '260px',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}>
+                          <span style={{
+                            position: 'absolute',
+                            left: '12px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            color: colors.inkLight,
+                            pointerEvents: 'none',
+                          }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ opacity: 0.7 }}>
+                              <circle cx="11" cy="11" r="8" />
+                              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="Search within playlist..."
+                            value={playlistSearchQuery}
+                            onChange={(e) => setPlaylistSearchQuery(e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '8px 36px 8px 34px',
+                              borderRadius: '10px',
+                              fontSize: '0.85rem',
+                              fontFamily: fonts.primary,
+                              color: colors.ink,
+                              background: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
+                              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
+                              outline: 'none',
+                              transition: 'all 0.2s ease',
+                            }}
+                            onFocus={(e) => {
+                              e.currentTarget.style.borderColor = colors.accent;
+                              e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.9)';
+                              e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.accent}15`;
+                            }}
+                            onBlur={(e) => {
+                              e.currentTarget.style.borderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+                              e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)';
+                              e.currentTarget.style.boxShadow = 'none';
+                            }}
+                          />
+                          {playlistSearchQuery && (
+                            <button
+                              onClick={() => setPlaylistSearchQuery('')}
+                              style={{
+                                position: 'absolute',
+                                right: '10px',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: '4px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                color: colors.inkLight,
+                              }}
+                              onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
+                              onMouseLeave={(e) => e.currentTarget.style.color = colors.inkLight}
+                            >
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {playlistViewMode === 'list' ? (
+                        <>
+                          {/* Table Headers */}
                           <div style={{
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'space-between',
-                            marginBottom: '16px',
-                            gap: '16px',
-                            flexWrap: 'wrap'
+                            padding: '8px 16px',
+                            borderBottom: `1px solid ${colors.rule}`,
+                            color: colors.inkLight,
+                            fontFamily: fonts.mono,
+                            fontSize: '0.72rem',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            marginBottom: '12px',
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                              <h3 style={{
-                                fontFamily: fonts.display,
-                                fontSize: '1.25rem',
-                                fontWeight: 700,
-                                color: colors.ink,
-                                margin: 0,
-                              }}>
-                                Tracks
-                              </h3>
-                              
-                              {/* View Mode Switcher */}
-                              <div style={{
-                                display: 'flex',
-                                background: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                                borderRadius: '8px',
-                                padding: '2px',
-                                border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'}`,
-                                gap: '2px',
-                              }}>
-                                <button
-                                  onClick={() => setPlaylistViewMode('list')}
-                                  style={{
-                                    padding: '6px',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: playlistViewMode === 'list' 
-                                      ? (isDark ? 'rgba(224, 115, 86, 0.18)' : 'rgba(196, 92, 62, 0.12)') 
-                                      : 'transparent',
-                                    color: playlistViewMode === 'list' ? colors.accent : colors.inkMuted,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    transition: 'all 0.2s',
-                                  }}
-                                  title="List View"
-                                >
-                                  <List size={15} strokeWidth={2.2} />
-                                </button>
-                                <button
-                                  onClick={() => setPlaylistViewMode('card')}
-                                  style={{
-                                    padding: '6px',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: playlistViewMode === 'card' 
-                                      ? (isDark ? 'rgba(224, 115, 86, 0.18)' : 'rgba(196, 92, 62, 0.12)') 
-                                      : 'transparent',
-                                    color: playlistViewMode === 'card' ? colors.accent : colors.inkMuted,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    transition: 'all 0.2s',
-                                  }}
-                                  title="Card View"
-                                >
-                                  <Grid size={15} strokeWidth={2.2} />
-                                </button>
-                              </div>
+                            <div style={{ width: '32px', textAlign: 'center', flexShrink: 0 }}>#</div>
+                            <div style={{ flex: 2, minWidth: 0, paddingLeft: '16px' }}>Title</div>
+                            <div style={{ flex: 1.5, minWidth: 0, display: isMobile ? 'none' : 'block', paddingLeft: '16px' }} className="playlist-track-album-col">Album</div>
+                            <div style={{ width: '80px', textAlign: 'right', paddingRight: '24px', flexShrink: 0, display: isMobile ? 'none' : 'block' }} className="playlist-track-duration-col">
+                              <Clock size={13} style={{ display: 'inline-block', verticalAlign: 'middle' }} />
                             </div>
-                            
-                            {/* Search Input Container */}
-                            <div style={{
-                              position: 'relative',
-                              width: isMobile ? '100%' : '260px',
-                              display: 'flex',
-                              alignItems: 'center',
-                            }}>
-                              <span style={{
-                                position: 'absolute',
-                                left: '12px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                color: colors.inkLight,
-                                pointerEvents: 'none',
-                              }}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ opacity: 0.7 }}>
-                                  <circle cx="11" cy="11" r="8" />
-                                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                                </svg>
-                              </span>
-                              <input
-                                type="text"
-                                placeholder="Search within playlist..."
-                                value={playlistSearchQuery}
-                                onChange={(e) => setPlaylistSearchQuery(e.target.value)}
-                                style={{
-                                  width: '100%',
-                                  padding: '8px 36px 8px 34px',
-                                  borderRadius: '10px',
-                                  fontSize: '0.85rem',
-                                  fontFamily: fonts.primary,
-                                  color: colors.ink,
-                                  background: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                                  border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
-                                  outline: 'none',
-                                  transition: 'all 0.2s ease',
-                                }}
-                                onFocus={(e) => {
-                                  e.currentTarget.style.borderColor = colors.accent;
-                                  e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.9)';
-                                  e.currentTarget.style.boxShadow = `0 0 0 3px ${colors.accent}15`;
-                                }}
-                                onBlur={(e) => {
-                                  e.currentTarget.style.borderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
-                                  e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)';
-                                  e.currentTarget.style.boxShadow = 'none';
-                                }}
-                              />
-                              {playlistSearchQuery && (
-                                <button
-                                  onClick={() => setPlaylistSearchQuery('')}
-                                  style={{
-                                    position: 'absolute',
-                                    right: '10px',
-                                    background: 'none',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    padding: '4px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    color: colors.inkLight,
-                                  }}
-                                  onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
-                                  onMouseLeave={(e) => e.currentTarget.style.color = colors.inkLight}
-                                >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                    <line x1="18" y1="6" x2="6" y2="18" />
-                                    <line x1="6" y1="6" x2="18" y2="18" />
-                                  </svg>
-                                </button>
-                              )}
-                            </div>
+                            <div style={{ width: isMobile ? '70px' : '120px', textAlign: 'right', flexShrink: 0, marginLeft: 'auto' }} className="playlist-track-actions-col">Actions</div>
                           </div>
 
-                          {playlistViewMode === 'list' ? (
-                            <>
-                              {/* Table Headers */}
-                              <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                padding: '8px 16px',
-                                borderBottom: `1px solid ${colors.rule}`,
-                                color: colors.inkLight,
-                                fontFamily: fonts.mono,
-                                fontSize: '0.72rem',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em',
-                                marginBottom: '12px',
-                              }}>
-                                <div style={{ width: '32px', textAlign: 'center', flexShrink: 0 }}>#</div>
-                                <div style={{ flex: 2, minWidth: 0, paddingLeft: '16px' }}>Title</div>
-                                <div style={{ flex: 1.5, minWidth: 0, display: isMobile ? 'none' : 'block', paddingLeft: '16px' }} className="playlist-track-album-col">Album</div>
-                                <div style={{ width: '80px', textAlign: 'right', paddingRight: '24px', flexShrink: 0, display: isMobile ? 'none' : 'block' }} className="playlist-track-duration-col">
-                                  <Clock size={13} style={{ display: 'inline-block', verticalAlign: 'middle' }} />
-                                </div>
-                                <div style={{ width: isMobile ? '70px' : '120px', textAlign: 'right', flexShrink: 0, marginLeft: 'auto' }} className="playlist-track-actions-col">Actions</div>
-                              </div>
-
-                              {/* Song Rows */}
-                              {filteredPlaylistSongs.length === 0 ? (
-                                <div style={{
-                                  textAlign: 'center',
-                                  padding: '48px 24px',
-                                  background: isDark ? 'rgba(255, 255, 255, 0.01)' : 'rgba(0, 0, 0, 0.005)',
-                                  border: `1px dashed ${colors.rule}`,
-                                  borderRadius: '12px',
-                                  fontFamily: fonts.primary,
-                                  color: colors.inkLight,
-                                  fontSize: '0.88rem',
-                                  marginTop: '8px',
-                                }}>
-                                  No matching tracks found for "{playlistSearchQuery}"
-                                </div>
-                              ) : (
-                                filteredPlaylistSongs.map((song, index) => {
-                                  const isCurrentSong = currentSong?.id === song.id
-                                  const imageUrl = getPlaylistSongImage(song)
-
-                                  return (
-                                    <div
-                                    key={song.id}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      padding: '10px 16px',
-                                      borderRadius: '12px',
-                                      background: isCurrentSong 
-                                        ? (isDark ? 'rgba(224, 115, 86, 0.08)' : 'rgba(196, 92, 62, 0.05)') 
-                                        : 'transparent',
-                                      border: `1px solid ${isCurrentSong ? colors.accent + '25' : 'transparent'}`,
-                                      marginBottom: '6px',
-                                      cursor: 'pointer',
-                                      transition: 'all 0.2s ease',
-                                    }}
-                                    onClick={() => handlePlaySong(song, playlistSongs)}
-                                    onMouseEnter={(e) => {
-                                      e.currentTarget.style.background = isCurrentSong 
-                                        ? (isDark ? 'rgba(224, 115, 86, 0.12)' : 'rgba(196, 92, 62, 0.08)') 
-                                        : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)')
-                                      if (!isCurrentSong) e.currentTarget.style.borderColor = colors.border
-                                    }}
-                                    onMouseLeave={(e) => {
-                                      e.currentTarget.style.background = isCurrentSong 
-                                        ? (isDark ? 'rgba(224, 115, 86, 0.08)' : 'rgba(196, 92, 62, 0.05)') 
-                                        : 'transparent'
-                                      e.currentTarget.style.borderColor = isCurrentSong ? colors.accent + '25' : 'transparent'
-                                    }}
-                                  >
-                                    {/* Index / Pulse Animation */}
-                                    <div style={{
-                                      width: '32px',
-                                      color: isCurrentSong ? colors.accent : colors.inkLight,
-                                      fontFamily: fonts.mono,
-                                      fontSize: '0.85rem',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      flexShrink: 0,
-                                    }}>
-                                      {isCurrentSong && isPlaying ? (
-                                        <div style={{ display: 'flex', gap: '2.5px', alignItems: 'flex-end', height: '14px' }}>
-                                          {[0.6, 1, 0.45].map((h, i) => (
-                                            <div
-                                              key={i}
-                                              style={{
-                                                width: '2px',
-                                                height: `${h * 100}%`,
-                                                background: colors.accent,
-                                                borderRadius: '1px',
-                                                animation: `pulse 0.6s ease-in-out ${i * 0.15}s infinite alternate`,
-                                                transformOrigin: 'bottom',
-                                              }}
-                                            />
-                                          ))}
-                                        </div>
-                                      ) : (
-                                        <span>{String(index + 1).padStart(2, '0')}</span>
-                                      )}
-                                    </div>
-
-                                    {/* Title (Art + Name + Artist) */}
-                                    <div style={{
-                                      flex: 2,
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '16px',
-                                      minWidth: 0,
-                                      paddingLeft: '16px',
-                                    }}>
-                                      <img
-                                        src={imageUrl || '/placeholder.png'}
-                                        alt=""
-                                        style={{
-                                          width: '40px',
-                                          height: '40px',
-                                          borderRadius: '8px',
-                                          objectFit: 'cover',
-                                          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
-                                          flexShrink: 0,
-                                        }}
-                                      />
-                                      <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{
-                                          fontFamily: fonts.primary,
-                                          fontWeight: 600,
-                                          fontSize: '0.9rem',
-                                          color: isCurrentSong ? colors.accent : colors.ink,
-                                          whiteSpace: 'nowrap',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                        }}>
-                                          {song.name || song.title}
-                                        </div>
-                                        <div style={{
-                                          fontFamily: fonts.primary,
-                                          fontSize: '0.75rem',
-                                          color: colors.inkLight,
-                                          whiteSpace: 'nowrap',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                          marginTop: '2px',
-                                        }}>
-                                          {song.primaryArtists || 'Unknown Artist'}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* Album Column */}
-                                    <div style={{
-                                      flex: 1.5,
-                                      minWidth: 0,
-                                      display: isMobile ? 'none' : 'block',
-                                      paddingLeft: '16px',
-                                      fontFamily: fonts.primary,
-                                      fontSize: '0.85rem',
-                                      color: colors.inkMuted,
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                    }} className="playlist-track-album-col">
-                                      {song.album?.name || song.album || 'Single'}
-                                    </div>
-
-                                    {/* Duration Column */}
-                                    <div style={{
-                                      width: '80px',
-                                      textAlign: 'right',
-                                      paddingRight: '24px',
-                                      flexShrink: 0,
-                                      display: isMobile ? 'none' : 'block',
-                                      fontFamily: fonts.mono,
-                                      fontSize: '0.82rem',
-                                      color: colors.inkMuted,
-                                    }} className="playlist-track-duration-col">
-                                      {formatDuration(song.duration)}
-                                    </div>
-
-                                    {/* Actions Column */}
-                                    <div 
-                                      style={{
-                                        width: isMobile ? '70px' : '120px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'flex-end',
-                                        gap: '10px',
-                                        flexShrink: 0,
-                                        marginLeft: 'auto',
-                                      }}
-                                      onClick={e => e.stopPropagation()}
-                                      className="playlist-track-actions-col"
-                                    >
-                                      {!isMobile && (
-                                        <button
-                                          onClick={() => handlePlaySong(song, playlistSongs)}
-                                          style={{
-                                            background: 'transparent',
-                                            border: 'none',
-                                            color: colors.inkMuted,
-                                            cursor: 'pointer',
-                                            padding: '4px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                          }}
-                                          onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
-                                          onMouseLeave={(e) => e.currentTarget.style.color = colors.inkMuted}
-                                          title="Play"
-                                          className="playlist-track-play-btn"
-                                        >
-                                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M8 5v14l11-7z" />
-                                          </svg>
-                                        </button>
-                                      )}
-
-                                      <button
-                                        onClick={() => {
-                                          addToQueue(song)
-                                          toast.success("Added to Queue")
-                                        }}
-                                        style={{
-                                          background: 'transparent',
-                                          border: 'none',
-                                          color: colors.inkMuted,
-                                          cursor: 'pointer',
-                                          padding: '4px',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                        }}
-                                        onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
-                                        onMouseLeave={(e) => e.currentTarget.style.color = colors.inkMuted}
-                                        title="Add to Queue"
-                                      >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                          <line x1="12" y1="5" x2="12" y2="19" />
-                                          <line x1="5" y1="12" x2="19" y2="12" />
-                                        </svg>
-                                      </button>
-
-                                      <button
-                                        onClick={() => handleRemoveSong(song.id)}
-                                        style={{
-                                          background: 'transparent',
-                                          border: 'none',
-                                          color: 'rgba(239, 68, 68, 0.65)',
-                                          cursor: 'pointer',
-                                          padding: '4px',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                        }}
-                                        onMouseEnter={(e) => e.currentTarget.style.color = '#EF4444'}
-                                        onMouseLeave={(e) => e.currentTarget.style.color = 'rgba(239, 68, 68, 0.65)'}
-                                        title="Remove from Playlist"
-                                      >
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                          <polyline points="3 6 5 6 21 6" />
-                                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                          <line x1="10" y1="11" x2="10" y2="17" />
-                                          <line x1="14" y1="11" x2="14" y2="17" />
-                                        </svg>
-                                      </button>
-                                    </div>
-                                  </div>
-                                )
-                              })
-                            )}
-                          </>
-                        ) : (
-                          /* Card View Grid */
-                          filteredPlaylistSongs.length === 0 ? (
+                          {/* Song Rows */}
+                          {filteredPlaylistSongs.length === 0 ? (
                             <div style={{
                               textAlign: 'center',
                               padding: '48px 24px',
@@ -2882,46 +3002,295 @@ function HomePage() {
                               No matching tracks found for "{playlistSearchQuery}"
                             </div>
                           ) : (
-                            <div style={{
-                              display: 'grid',
-                              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-                              gap: '20px',
-                              marginTop: '8px',
-                            }}>
-                              {filteredPlaylistSongs.map((song, index) => {
-                                const isCurrentSong = currentSong?.id === song.id
-                                const imageUrl = getPlaylistSongImage(song)
-                                return (
-                                  <PlaylistSongCard
-                                    key={song.id}
-                                    song={song}
-                                    index={index}
-                                    imageUrl={imageUrl}
-                                    isCurrentSong={isCurrentSong}
-                                    isPlaying={isPlaying}
-                                    colors={colors}
-                                    fonts={fonts}
-                                    isDark={isDark}
-                                    handlePlaySong={handlePlaySong}
-                                    playlistSongs={playlistSongs}
-                                    addToQueue={addToQueue}
-                                    handleRemoveSong={handleRemoveSong}
-                                    toast={toast}
-                                  />
-                                )
-                              })}
-                            </div>
-                          )
-                        )}
-                        </div>
+                            filteredPlaylistSongs.map((song, index) => {
+                              const isCurrentSong = currentSong?.id === song.id
+                              const imageUrl = getPlaylistSongImage(song)
+
+                              return (
+                                <div
+                                  key={song.id}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    padding: '10px 16px',
+                                    borderRadius: '12px',
+                                    background: isCurrentSong
+                                      ? (isDark ? 'rgba(224, 115, 86, 0.08)' : 'rgba(196, 92, 62, 0.05)')
+                                      : 'transparent',
+                                    border: `1px solid ${isCurrentSong ? colors.accent + '25' : 'transparent'}`,
+                                    marginBottom: '6px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease',
+                                  }}
+                                  onClick={() => handlePlaySong(song, playlistSongs)}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = isCurrentSong
+                                      ? (isDark ? 'rgba(224, 115, 86, 0.12)' : 'rgba(196, 92, 62, 0.08)')
+                                      : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)')
+                                    if (!isCurrentSong) e.currentTarget.style.borderColor = colors.border
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = isCurrentSong
+                                      ? (isDark ? 'rgba(224, 115, 86, 0.08)' : 'rgba(196, 92, 62, 0.05)')
+                                      : 'transparent'
+                                    e.currentTarget.style.borderColor = isCurrentSong ? colors.accent + '25' : 'transparent'
+                                  }}
+                                >
+                                  {/* Index / Pulse Animation */}
+                                  <div style={{
+                                    width: '32px',
+                                    color: isCurrentSong ? colors.accent : colors.inkLight,
+                                    fontFamily: fonts.mono,
+                                    fontSize: '0.85rem',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                  }}>
+                                    {isCurrentSong && isPlaying ? (
+                                      <div style={{ display: 'flex', gap: '2.5px', alignItems: 'flex-end', height: '14px' }}>
+                                        {[0.6, 1, 0.45].map((h, i) => (
+                                          <div
+                                            key={i}
+                                            style={{
+                                              width: '2px',
+                                              height: `${h * 100}%`,
+                                              background: colors.accent,
+                                              borderRadius: '1px',
+                                              animation: `pulse 0.6s ease-in-out ${i * 0.15}s infinite alternate`,
+                                              transformOrigin: 'bottom',
+                                            }}
+                                          />
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span>{String(index + 1).padStart(2, '0')}</span>
+                                    )}
+                                  </div>
+
+                                  {/* Title (Art + Name + Artist) */}
+                                  <div style={{
+                                    flex: 2,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '16px',
+                                    minWidth: 0,
+                                    paddingLeft: '16px',
+                                  }}>
+                                    <img
+                                      src={imageUrl || '/placeholder.png'}
+                                      alt=""
+                                      style={{
+                                        width: '40px',
+                                        height: '40px',
+                                        borderRadius: '8px',
+                                        objectFit: 'cover',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
+                                        flexShrink: 0,
+                                      }}
+                                    />
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                      <div style={{
+                                        fontFamily: fonts.primary,
+                                        fontWeight: 600,
+                                        fontSize: '0.9rem',
+                                        color: isCurrentSong ? colors.accent : colors.ink,
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                      }}>
+                                        {song.name || song.title}
+                                      </div>
+                                      <div style={{
+                                        fontFamily: fonts.primary,
+                                        fontSize: '0.75rem',
+                                        color: colors.inkLight,
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        marginTop: '2px',
+                                      }}>
+                                        {song.primaryArtists || 'Unknown Artist'}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Album Column */}
+                                  <div style={{
+                                    flex: 1.5,
+                                    minWidth: 0,
+                                    display: isMobile ? 'none' : 'block',
+                                    paddingLeft: '16px',
+                                    fontFamily: fonts.primary,
+                                    fontSize: '0.85rem',
+                                    color: colors.inkMuted,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }} className="playlist-track-album-col">
+                                    {song.album?.name || song.album || 'Single'}
+                                  </div>
+
+                                  {/* Duration Column */}
+                                  <div style={{
+                                    width: '80px',
+                                    textAlign: 'right',
+                                    paddingRight: '24px',
+                                    flexShrink: 0,
+                                    display: isMobile ? 'none' : 'block',
+                                    fontFamily: fonts.mono,
+                                    fontSize: '0.82rem',
+                                    color: colors.inkMuted,
+                                  }} className="playlist-track-duration-col">
+                                    {formatDuration(song.duration)}
+                                  </div>
+
+                                  {/* Actions Column */}
+                                  <div
+                                    style={{
+                                      width: isMobile ? '70px' : '120px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'flex-end',
+                                      gap: '10px',
+                                      flexShrink: 0,
+                                      marginLeft: 'auto',
+                                    }}
+                                    onClick={e => e.stopPropagation()}
+                                    className="playlist-track-actions-col"
+                                  >
+                                    {!isMobile && (
+                                      <button
+                                        onClick={() => handlePlaySong(song, playlistSongs)}
+                                        style={{
+                                          background: 'transparent',
+                                          border: 'none',
+                                          color: colors.inkMuted,
+                                          cursor: 'pointer',
+                                          padding: '4px',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
+                                        onMouseLeave={(e) => e.currentTarget.style.color = colors.inkMuted}
+                                        title="Play"
+                                        className="playlist-track-play-btn"
+                                      >
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                          <path d="M8 5v14l11-7z" />
+                                        </svg>
+                                      </button>
+                                    )}
+
+                                    <button
+                                      onClick={() => {
+                                        addToQueue(song)
+                                        toast.success("Added to Queue")
+                                      }}
+                                      style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        color: colors.inkMuted,
+                                        cursor: 'pointer',
+                                        padding: '4px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
+                                      onMouseLeave={(e) => e.currentTarget.style.color = colors.inkMuted}
+                                      title="Add to Queue"
+                                    >
+                                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <line x1="12" y1="5" x2="12" y2="19" />
+                                        <line x1="5" y1="12" x2="19" y2="12" />
+                                      </svg>
+                                    </button>
+
+                                    <button
+                                      onClick={() => handleRemoveSong(song.id)}
+                                      style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        color: 'rgba(239, 68, 68, 0.65)',
+                                        cursor: 'pointer',
+                                        padding: '4px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.color = '#EF4444'}
+                                      onMouseLeave={(e) => e.currentTarget.style.color = 'rgba(239, 68, 68, 0.65)'}
+                                      title="Remove from Playlist"
+                                    >
+                                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <polyline points="3 6 5 6 21 6" />
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                        <line x1="10" y1="11" x2="10" y2="17" />
+                                        <line x1="14" y1="11" x2="14" y2="17" />
+                                      </svg>
+                                    </button>
+                                  </div>
+                                </div>
+                              )
+                            })
+                          )}
+                        </>
+                      ) : (
+                        /* Card View Grid */
+                        filteredPlaylistSongs.length === 0 ? (
+                          <div style={{
+                            textAlign: 'center',
+                            padding: '48px 24px',
+                            background: isDark ? 'rgba(255, 255, 255, 0.01)' : 'rgba(0, 0, 0, 0.005)',
+                            border: `1px dashed ${colors.rule}`,
+                            borderRadius: '12px',
+                            fontFamily: fonts.primary,
+                            color: colors.inkLight,
+                            fontSize: '0.88rem',
+                            marginTop: '8px',
+                          }}>
+                            No matching tracks found for "{playlistSearchQuery}"
+                          </div>
+                        ) : (
+                          <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                            gap: '20px',
+                            marginTop: '8px',
+                          }}>
+                            {filteredPlaylistSongs.map((song, index) => {
+                              const isCurrentSong = currentSong?.id === song.id
+                              const imageUrl = getPlaylistSongImage(song)
+                              return (
+                                <PlaylistSongCard
+                                  key={song.id}
+                                  song={song}
+                                  index={index}
+                                  imageUrl={imageUrl}
+                                  isCurrentSong={isCurrentSong}
+                                  isPlaying={isPlaying}
+                                  colors={colors}
+                                  fonts={fonts}
+                                  isDark={isDark}
+                                  handlePlaySong={handlePlaySong}
+                                  playlistSongs={playlistSongs}
+                                  addToQueue={addToQueue}
+                                  handleRemoveSong={handleRemoveSong}
+                                  toast={toast}
+                                />
+                              )
+                            })}
+                          </div>
+                        )
                       )}
                     </div>
-                  </div>
-                )}
-              </section>
-            ) : activeCategory !== 'section-for-you' ? (
-              <section style={{ position: 'relative', animation: 'slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
-                <style>{`
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        ) : activeCategory !== 'section-for-you' ? (
+          <section style={{ position: 'relative', animation: 'slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
+            <style>{`
                   @keyframes badgePulse {
                     0% { box-shadow: 0 0 0 0 ${colors.accent}40; }
                     70% { box-shadow: 0 0 0 8px ${colors.accent}00; }
@@ -2938,504 +3307,504 @@ function HomePage() {
                   }
                 `}</style>
 
-                {/* Soft ambient background glow matching page theme */}
-                <div style={{
-                  position: 'absolute',
-                  top: '120px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: '85%',
-                  height: '420px',
-                  background: dominantColor 
-                    ? `radial-gradient(circle, ${dominantColor.rgba(isDark ? 0.08 : 0.05)} 0%, transparent 70%)` 
-                    : `radial-gradient(circle, ${colors.accent}0a 0%, transparent 70%)`,
-                  pointerEvents: 'none',
-                  zIndex: 0,
-                  transition: 'background 0.8s ease',
-                }} />
+            {/* Soft ambient background glow matching page theme */}
+            <div style={{
+              position: 'absolute',
+              top: '120px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: '85%',
+              height: '420px',
+              background: dominantColor
+                ? `radial-gradient(circle, ${dominantColor.rgba(isDark ? 0.08 : 0.05)} 0%, transparent 70%)`
+                : `radial-gradient(circle, ${colors.accent}0a 0%, transparent 70%)`,
+              pointerEvents: 'none',
+              zIndex: 0,
+              transition: 'background 0.8s ease',
+            }} />
 
 
-                {/* Category Premium Header Banner with Enhanced Glassmorphism */}
-                <div style={{
-                  background: isDark ? 'rgba(15, 15, 15, 0.45)' : 'rgba(255, 255, 255, 0.45)',
-                  backdropFilter: 'blur(30px) saturate(180%)',
-                  WebkitBackdropFilter: 'blur(30px) saturate(180%)',
-                  borderRadius: '24px',
-                  padding: isMobile ? '24px 20px' : '32px 40px',
-                  border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
-                  borderLeft: `5px solid ${colors.accent}`,
-                  boxShadow: `0 16px 40px rgba(0, 0, 0, ${isDark ? 0.22 : 0.05}), inset 0 1px 0 var(--ske-highlight)`,
-                  marginBottom: '32px',
-                  display: 'flex',
-                  flexDirection: isMobile ? 'column' : 'row',
-                  alignItems: isMobile ? 'flex-start' : 'center',
-                  justifyContent: 'space-between',
-                  gap: '20px',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  zIndex: 1,
+            {/* Category Premium Header Banner with Enhanced Glassmorphism */}
+            <div style={{
+              background: isDark ? 'rgba(15, 15, 15, 0.45)' : 'rgba(255, 255, 255, 0.45)',
+              backdropFilter: 'blur(30px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(30px) saturate(180%)',
+              borderRadius: '24px',
+              padding: isMobile ? '24px 20px' : '32px 40px',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
+              borderLeft: `5px solid ${colors.accent}`,
+              boxShadow: `0 16px 40px rgba(0, 0, 0, ${isDark ? 0.22 : 0.05}), inset 0 1px 0 var(--ske-highlight)`,
+              marginBottom: '32px',
+              display: 'flex',
+              flexDirection: isMobile ? 'column' : 'row',
+              alignItems: isMobile ? 'flex-start' : 'center',
+              justifyContent: 'space-between',
+              gap: '20px',
+              position: 'relative',
+              overflow: 'hidden',
+              zIndex: 1,
+            }}>
+              {/* Subtle banner inner lighting glow */}
+              <div style={{
+                position: 'absolute',
+                top: '-50%',
+                right: '-20%',
+                width: '300px',
+                height: '300px',
+                background: `radial-gradient(circle, ${colors.accent}10 0%, transparent 70%)`,
+                pointerEvents: 'none',
+                zIndex: -1,
+              }} />
+
+              <div style={{ zIndex: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                  <span
+                    style={{
+                      fontFamily: fonts.mono,
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      color: colors.accent,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      background: isDark ? 'rgba(224,115,86,0.15)' : 'rgba(196,92,62,0.1)',
+                      padding: '5px 12px',
+                      borderRadius: '12px',
+                      border: `1px solid ${colors.accent}35`,
+                      boxShadow: `0 0 12px ${colors.accent}20`,
+                      animation: 'badgePulse 2s infinite',
+                    }}
+                  >
+                    Category Mix
+                  </span>
+                </div>
+                <h1 style={{
+                  fontFamily: fonts.display,
+                  fontSize: isMobile ? '1.8rem' : '2.5rem',
+                  fontWeight: 800,
+                  color: colors.ink,
+                  margin: 0,
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.1,
                 }}>
-                  {/* Subtle banner inner lighting glow */}
-                  <div style={{
-                    position: 'absolute',
-                    top: '-50%',
-                    right: '-20%',
-                    width: '300px',
-                    height: '300px',
-                    background: `radial-gradient(circle, ${colors.accent}10 0%, transparent 70%)`,
-                    pointerEvents: 'none',
-                    zIndex: -1,
-                  }} />
+                  {categoryContent.title || 'Loading category...'}
+                </h1>
+                {categoryContent.query && (
+                  <p style={{
+                    fontFamily: fonts.primary,
+                    fontSize: '0.875rem',
+                    color: colors.inkMuted,
+                    marginTop: '10px',
+                    marginBottom: 0,
+                  }}>
+                    Featuring curated content matching <span style={{ fontFamily: fonts.mono, color: colors.accent, fontWeight: 600 }}>"{categoryContent.query}"</span> · Refreshed dynamically
+                  </p>
+                )}
+              </div>
 
-                  <div style={{ zIndex: 2 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                      <span 
+              {/* Refresh Button inside banner */}
+              <button
+                onClick={() => handleCategoryClick(activeCategory, true)}
+                className="ske-raised refresh-btn"
+                disabled={categoryContent.loading}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '12px 24px',
+                  borderRadius: '14px',
+                  background: colors.paperDark,
+                  border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
+                  fontFamily: fonts.mono,
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: colors.ink,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  cursor: categoryContent.loading ? 'default' : 'pointer',
+                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                  zIndex: 2,
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  style={{
+                    transition: 'transform 0.4s ease',
+                    animation: categoryContent.loading ? 'spin 1s linear infinite' : 'none'
+                  }}
+                >
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                </svg>
+                <span>Refresh Mix</span>
+              </button>
+            </div>
+
+            <div style={{ position: 'relative', zIndex: 1 }}>
+              {categoryContent.loading ? (
+                /* Custom Skeleton Loader for Category Grid view */
+                <DiscoverSection
+                  songs={[]}
+                  loading={true}
+                  layout="grid"
+                />
+              ) : categoryContent.songs.length > 0 ? (
+                /* Premium Category Grid Layout & Load More */
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <DiscoverSection
+                    songs={displaySongs}
+                    loading={false}
+                    layout="grid"
+                    onPlaySong={handlePlaySong}
+                    onAddToQueue={addToQueue}
+                  />
+
+                  {categoryContent.hasMore && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px', position: 'relative', zIndex: 2 }}>
+                      <button
+                        onClick={handleLoadMoreSongs}
+                        disabled={categoryContent.loadingMore}
+                        className="ske-raised load-more-btn"
                         style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '14px 32px',
+                          borderRadius: '16px',
+                          background: colors.paperDark,
+                          border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,
                           fontFamily: fonts.mono,
-                          fontSize: '0.68rem',
+                          fontSize: '0.8rem',
                           fontWeight: 700,
-                          color: colors.accent,
-                          letterSpacing: '0.12em',
+                          color: colors.ink,
+                          letterSpacing: '0.06em',
                           textTransform: 'uppercase',
-                          background: isDark ? 'rgba(224,115,86,0.15)' : 'rgba(196,92,62,0.1)',
-                          padding: '5px 12px',
-                          borderRadius: '12px',
-                          border: `1px solid ${colors.accent}35`,
-                          boxShadow: `0 0 12px ${colors.accent}20`,
-                          animation: 'badgePulse 2s infinite',
+                          cursor: categoryContent.loadingMore ? 'default' : 'pointer',
+                          boxShadow: 'var(--shadow-ske-sm)',
+                          transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
                       >
-                        Category Mix
-                      </span>
+                        {categoryContent.loadingMore ? (
+                          <>
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              style={{ animation: 'spin 1s linear infinite' }}
+                            >
+                              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                            </svg>
+                            <span>Loading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              style={{ transition: 'transform 0.2s ease' }}
+                            >
+                              <polyline points="6 9 12 15 18 9" />
+                            </svg>
+                            <span>Load More Tracks</span>
+                          </>
+                        )}
+                      </button>
                     </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{
+                  textAlign: 'center',
+                  padding: '64px 0',
+                  fontFamily: fonts.mono,
+                  color: colors.inkLight,
+                }}>
+                  No songs found for this category
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          <div>
+            {/* For You */}
+            <section id="section-for-you" style={getStaggerStyle(0, isMobile ? '20px' : 'clamp(28px, 6vw, 56px)')}>
+
+              {/* Curated Greeting for Mobile */}
+              {isMobile && (
+                <div style={{
+                  marginBottom: '18px',
+                  paddingLeft: '4px',
+                  marginTop: '6px',
+                }}>
+                  <div style={{
+                    fontFamily: fonts.primary,
+                    fontSize: 'clamp(1.4rem, 6vw, 1.7rem)',
+                    fontWeight: 800,
+                    color: colors.ink,
+                    lineHeight: 1.2,
+                    letterSpacing: '-0.02em',
+                  }}>
+                    {getGreeting()} 👋
+                  </div>
+                  <div style={{
+                    fontFamily: fonts.mono,
+                    fontSize: '0.72rem',
+                    color: colors.inkLight,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    marginTop: '4px',
+                  }}>
+                    {formatDate()}
+                  </div>
+                </div>
+              )}
+
+              {/* ── Section header ── */}
+              <div style={{ marginBottom: isMobile ? '12px' : 'clamp(14px, 3.5vw, 24px)' }}>
+
+                {/* Row 1: pill + compact Play All (mobile) */}
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: isMobile ? '6px' : '8px',
+                }}>
+                  {/* Badge pill */}
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 10px',
+                    borderRadius: '20px',
+                    background: isDark ? 'rgba(224,115,86,0.14)' : 'rgba(196,92,62,0.08)',
+                    border: `1px solid ${isDark ? 'rgba(224,115,86,0.25)' : 'rgba(196,92,62,0.15)'}`,
+                  }}>
+                    <svg width="9" height="9" viewBox="0 0 24 24" fill={colors.accent}>
+                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                    </svg>
+                    <span style={{
+                      fontFamily: fonts.mono,
+                      fontSize: '0.6rem',
+                      fontWeight: 600,
+                      color: colors.accent,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                    }}>Curated for you</span>
+                  </div>
+
+                </div>
+
+                {/* Row 2: title */}
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}>
+                  <div>
                     <h1 style={{
                       fontFamily: fonts.display,
-                      fontSize: isMobile ? '1.8rem' : '2.5rem',
+                      fontSize: isMobile ? 'clamp(1.5rem, 7.5vw, 1.9rem)' : 'clamp(1.5rem, 5vw, 2.2rem)',
                       fontWeight: 800,
                       color: colors.ink,
                       margin: 0,
                       letterSpacing: '-0.02em',
                       lineHeight: 1.1,
                     }}>
-                      {categoryContent.title || 'Loading category...'}
+                      {currentSong && recommendations.length > 0 ? 'Recommended for You' : 'For You'}
                     </h1>
-                    {categoryContent.query && (
-                      <p style={{
-                        fontFamily: fonts.primary,
-                        fontSize: '0.875rem',
-                        color: colors.inkMuted,
-                        marginTop: '10px',
-                        marginBottom: 0,
-                      }}>
-                        Featuring curated content matching <span style={{ fontFamily: fonts.mono, color: colors.accent, fontWeight: 600 }}>"{categoryContent.query}"</span> · Refreshed dynamically
-                      </p>
-                    )}
-                  </div>
-                  
-                  {/* Refresh Button inside banner */}
-                  <button
-                    onClick={() => handleCategoryClick(activeCategory, true)}
-                    className="ske-raised refresh-btn"
-                    disabled={categoryContent.loading}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '12px 24px',
-                      borderRadius: '14px',
-                      background: colors.paperDark,
-                      border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
-                      fontFamily: fonts.mono,
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      color: colors.ink,
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                      cursor: categoryContent.loading ? 'default' : 'pointer',
-                      transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                      zIndex: 2,
-                    }}
-                  >
-                    <svg 
-                      width="14" 
-                      height="14" 
-                      viewBox="0 0 24 24" 
-                      fill="none" 
-                      stroke="currentColor" 
-                      strokeWidth="2.5"
-                      style={{ 
-                        transition: 'transform 0.4s ease',
-                        animation: categoryContent.loading ? 'spin 1s linear infinite' : 'none' 
-                      }}
-                    >
-                      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                    </svg>
-                    <span>Refresh Mix</span>
-                  </button>
-                </div>
-
-                <div style={{ position: 'relative', zIndex: 1 }}>
-                  {categoryContent.loading ? (
-                    /* Custom Skeleton Loader for Category Grid view */
-                    <DiscoverSection 
-                      songs={[]} 
-                      loading={true} 
-                      layout="grid" 
-                    />
-                  ) : categoryContent.songs.length > 0 ? (
-                    /* Premium Category Grid Layout & Load More */
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <DiscoverSection 
-                        songs={categoryContent.songs} 
-                        loading={false} 
-                        layout="grid" 
-                        onPlaySong={handlePlaySong} 
-                        onAddToQueue={addToQueue} 
-                      />
-                      
-                      {categoryContent.hasMore && (
-                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px', position: 'relative', zIndex: 2 }}>
-                          <button
-                            onClick={handleLoadMoreSongs}
-                            disabled={categoryContent.loadingMore}
-                            className="ske-raised load-more-btn"
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              padding: '14px 32px',
-                              borderRadius: '16px',
-                              background: colors.paperDark,
-                              border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,
-                              fontFamily: fonts.mono,
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              color: colors.ink,
-                              letterSpacing: '0.06em',
-                              textTransform: 'uppercase',
-                              cursor: categoryContent.loadingMore ? 'default' : 'pointer',
-                              boxShadow: 'var(--shadow-ske-sm)',
-                              transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                            }}
-                          >
-                            {categoryContent.loadingMore ? (
-                              <>
-                                <svg 
-                                  width="14" 
-                                  height="14" 
-                                  viewBox="0 0 24 24" 
-                                  fill="none" 
-                                  stroke="currentColor" 
-                                  strokeWidth="2.5"
-                                  style={{ animation: 'spin 1s linear infinite' }}
-                                >
-                                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                                </svg>
-                                <span>Loading...</span>
-                              </>
-                            ) : (
-                              <>
-                                <svg 
-                                  width="14" 
-                                  height="14" 
-                                  viewBox="0 0 24 24" 
-                                  fill="none" 
-                                  stroke="currentColor" 
-                                  strokeWidth="2.5"
-                                  style={{ transition: 'transform 0.2s ease' }}
-                                >
-                                  <polyline points="6 9 12 15 18 9" />
-                                </svg>
-                                <span>Load More Tracks</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
                     <div style={{
-                      textAlign: 'center',
-                      padding: '64px 0',
                       fontFamily: fonts.mono,
+                      fontSize: 'clamp(0.62rem, 1.8vw, 0.75rem)',
                       color: colors.inkLight,
+                      marginTop: '5px',
                     }}>
-                      No songs found for this category
-                    </div>
-                  )}
-                </div>
-              </section>
-            ) : (
-              <div>
-                {/* For You */}
-                <section id="section-for-you" style={getStaggerStyle(0, isMobile ? '20px' : 'clamp(28px, 6vw, 56px)')}>
-
-                  {/* Curated Greeting for Mobile */}
-                  {isMobile && (
-                    <div style={{
-                      marginBottom: '18px',
-                      paddingLeft: '4px',
-                      marginTop: '6px',
-                    }}>
-                      <div style={{
-                        fontFamily: fonts.primary,
-                        fontSize: 'clamp(1.4rem, 6vw, 1.7rem)',
-                        fontWeight: 800,
-                        color: colors.ink,
-                        lineHeight: 1.2,
-                        letterSpacing: '-0.02em',
-                      }}>
-                        {getGreeting()} 👋
-                      </div>
-                      <div style={{
-                        fontFamily: fonts.mono,
-                        fontSize: '0.72rem',
-                        color: colors.inkLight,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        marginTop: '4px',
-                      }}>
-                        {formatDate()}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ── Section header ── */}
-                  <div style={{ marginBottom: isMobile ? '12px' : 'clamp(14px, 3.5vw, 24px)' }}>
-
-                    {/* Row 1: pill + compact Play All (mobile) */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: isMobile ? '6px' : '8px',
-                    }}>
-                      {/* Badge pill */}
-                      <div style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '3px 10px',
-                        borderRadius: '20px',
-                        background: isDark ? 'rgba(224,115,86,0.14)' : 'rgba(196,92,62,0.08)',
-                        border: `1px solid ${isDark ? 'rgba(224,115,86,0.25)' : 'rgba(196,92,62,0.15)'}`,
-                      }}>
-                        <svg width="9" height="9" viewBox="0 0 24 24" fill={colors.accent}>
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                        </svg>
-                        <span style={{
-                          fontFamily: fonts.mono,
-                          fontSize: '0.6rem',
-                          fontWeight: 600,
-                          color: colors.accent,
-                          letterSpacing: '0.08em',
-                          textTransform: 'uppercase',
-                        }}>Curated for you</span>
-                      </div>
-
-                    </div>
-
-                    {/* Row 2: title */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                    }}>
-                      <div>
-                        <h1 style={{
-                          fontFamily: fonts.display,
-                          fontSize: isMobile ? 'clamp(1.5rem, 7.5vw, 1.9rem)' : 'clamp(1.5rem, 5vw, 2.2rem)',
-                          fontWeight: 800,
-                          color: colors.ink,
-                          margin: 0,
-                          letterSpacing: '-0.02em',
-                          lineHeight: 1.1,
-                        }}>
-                          {currentSong && recommendations.length > 0 ? 'Recommended for You' : 'For You'}
-                        </h1>
-                        <div style={{
-                          fontFamily: fonts.mono,
-                          fontSize: 'clamp(0.62rem, 1.8vw, 0.75rem)',
-                          color: colors.inkLight,
-                          marginTop: '5px',
-                        }}>
-                          {currentSong && recommendations.length > 0
-                            ? `Based on "${currentSong.name || currentSong.title}"`
-                            : 'Curated mix · Fresh discoveries'}
-                        </div>
-                      </div>
+                      {currentSong && recommendations.length > 0
+                        ? `Based on "${currentSong.name || currentSong.title}"`
+                        : 'Curated mix · Fresh discoveries'}
                     </div>
                   </div>
+                </div>
+              </div>
 
-                  {/* Featured cards container */}
-                  <div style={{
-                    borderRadius: isMobile ? '14px' : '18px',
-                    padding: isMobile ? '10px' : 'clamp(10px, 2.5vw, 16px)',
-                    background: isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.018)',
-                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'}`,
-                    boxShadow: isDark ? 'inset 0 1px 1px rgba(255,255,255,0.05)' : 'inset 0 1px 1px rgba(0,0,0,0.02)',
-                  }}>
+              {/* Featured cards container */}
+              <div style={{
+                borderRadius: isMobile ? '14px' : '18px',
+                padding: isMobile ? '10px' : 'clamp(10px, 2.5vw, 16px)',
+                background: isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.018)',
+                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'}`,
+                boxShadow: isDark ? 'inset 0 1px 1px rgba(255,255,255,0.05)' : 'inset 0 1px 1px rgba(0,0,0,0.02)',
+              }}>
+                <DiscoverSection
+                  songs={currentSong && recommendations.length > 0 ? recommendations : forYou.songs}
+                  loading={currentSong && recommendations.length > 0 ? recommendationsLoading : forYou.loading}
+                  featured
+                  onPlaySong={handlePlaySong}
+                  onAddToQueue={addToQueue}
+                />
+              </div>
+            </section>
+
+            {/* Discovery Sections - Show Recommendations OR Default Categories */}
+            {currentSong && recommendations.length > 0 ? (
+              // RECOMMENDATIONS MODE - Show multiple varied sections
+              <>
+                {/* Section 1: First batch of recommendations */}
+                <section id="section-recommendations" style={getStaggerStyle(1)}>
+                  {renderHeading("01", `Similar to "${currentSong.name || currentSong.title}"`, "Top Recommendations")}
+                  <DiscoverSection
+                    songs={recommendations.slice(0, 8)}
+                    loading={recommendationsLoading}
+                    onPlaySong={handlePlaySong}
+                    onAddToQueue={addToQueue}
+                  />
+                </section>
+
+                {/* Section 2: More recommendations if available */}
+                {recommendations.length > 8 && (
+                  <section style={getStaggerStyle(2)}>
+                    {renderHeading("02", "More Like This", "You might also like")}
                     <DiscoverSection
-                      songs={currentSong && recommendations.length > 0 ? recommendations : forYou.songs}
-                      loading={currentSong && recommendations.length > 0 ? recommendationsLoading : forYou.loading}
-                      featured
+                      songs={recommendations.slice(8, 16)}
+                      loading={recommendationsLoading}
                       onPlaySong={handlePlaySong}
                       onAddToQueue={addToQueue}
                     />
-                  </div>
+                  </section>
+                )}
+
+                {/* Add themed content to fill the page when in recommendations mode */}
+                {themed.party?.songs && themed.party.songs.length > 0 && (
+                  <section id="section-party" style={getStaggerStyle(3)}>
+                    {renderHeading("03", themed.party.title, "Start the party")}
+                    <DiscoverSection
+                      songs={themed.party.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+
+                {themed.chill?.songs && themed.chill.songs.length > 0 && (
+                  <section id="section-chill" style={getStaggerStyle(4)}>
+                    {renderHeading("04", themed.chill.title, "Relax and unwind")}
+                    <DiscoverSection
+                      songs={themed.chill.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+              </>
+            ) : (
+              // DEFAULT MODE - Show varied content with language and themed categories
+              <>
+                {/* Trending Now */}
+                {themed.trending?.songs && themed.trending.songs.length > 0 && (
+                  <section id="section-trending" style={getStaggerStyle(1)}>
+                    {renderHeading("02", themed.trending.title, "What's hot right now")}
+                    <DiscoverSection
+                      songs={themed.trending.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+
+                {/* Hindi */}
+                <section id="section-hindi" style={getStaggerStyle(2)}>
+                  {renderHeading("03", "Hindi", "Indian top hits")}
+                  <DiscoverSection songs={discovery.hindi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
                 </section>
 
-                {/* Discovery Sections - Show Recommendations OR Default Categories */}
-                {currentSong && recommendations.length > 0 ? (
-                  // RECOMMENDATIONS MODE - Show multiple varied sections
-                  <>
-                    {/* Section 1: First batch of recommendations */}
-                    <section id="section-recommendations" style={getStaggerStyle(1)}>
-                      {renderHeading("01", `Similar to "${currentSong.name || currentSong.title}"`, "Top Recommendations")}
-                      <DiscoverSection
-                        songs={recommendations.slice(0, 8)}
-                        loading={recommendationsLoading}
-                        onPlaySong={handlePlaySong}
-                        onAddToQueue={addToQueue}
-                      />
-                    </section>
-
-                    {/* Section 2: More recommendations if available */}
-                    {recommendations.length > 8 && (
-                      <section style={getStaggerStyle(2)}>
-                        {renderHeading("02", "More Like This", "You might also like")}
-                        <DiscoverSection
-                          songs={recommendations.slice(8, 16)}
-                          loading={recommendationsLoading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {/* Add themed content to fill the page when in recommendations mode */}
-                    {themed.party?.songs && themed.party.songs.length > 0 && (
-                      <section id="section-party" style={getStaggerStyle(3)}>
-                        {renderHeading("03", themed.party.title, "Start the party")}
-                        <DiscoverSection
-                          songs={themed.party.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {themed.chill?.songs && themed.chill.songs.length > 0 && (
-                      <section id="section-chill" style={getStaggerStyle(4)}>
-                        {renderHeading("04", themed.chill.title, "Relax and unwind")}
-                        <DiscoverSection
-                          songs={themed.chill.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-                  </>
-                ) : (
-                  // DEFAULT MODE - Show varied content with language and themed categories
-                  <>
-                    {/* Trending Now */}
-                    {themed.trending?.songs && themed.trending.songs.length > 0 && (
-                      <section id="section-trending" style={getStaggerStyle(1)}>
-                        {renderHeading("02", themed.trending.title, "What's hot right now")}
-                        <DiscoverSection
-                          songs={themed.trending.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {/* Hindi */}
-                    <section id="section-hindi" style={getStaggerStyle(2)}>
-                      {renderHeading("03", "Hindi", "Indian top hits")}
-                      <DiscoverSection songs={discovery.hindi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                    </section>
-
-                    {/* Party Hits */}
-                    {themed.party?.songs && themed.party.songs.length > 0 && (
-                      <section id="section-party" style={getStaggerStyle(3)}>
-                        {renderHeading("04", themed.party.title, "Start the party")}
-                        <DiscoverSection
-                          songs={themed.party.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {/* English */}
-                    <section id="section-english" style={getStaggerStyle(4)}>
-                      {renderHeading("05", "English", "International top chart")}
-                      <DiscoverSection songs={discovery.english?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                    </section>
-
-                    {/* Chill Vibes */}
-                    {themed.chill?.songs && themed.chill.songs.length > 0 && (
-                      <section id="section-chill" style={getStaggerStyle(5)}>
-                        {renderHeading("06", themed.chill.title, "Relax and unwind")}
-                        <DiscoverSection
-                          songs={themed.chill.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {/* Punjabi */}
-                    <section id="section-punjabi" style={getStaggerStyle(6)}>
-                      {renderHeading("07", "Punjabi", "High energy beats")}
-                      <DiscoverSection songs={discovery.punjabi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                    </section>
-
-                    {/* Romantic */}
-                    {themed.romantic?.songs && themed.romantic.songs.length > 0 && (
-                      <section id="section-romantic" style={getStaggerStyle(7)}>
-                        {renderHeading("08", themed.romantic.title, "Melodies for your heart")}
-                        <DiscoverSection
-                          songs={themed.romantic.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-
-                    {/* Marathi */}
-                    {discovery.marathi?.songs && discovery.marathi.songs.length > 0 && (
-                      <section id="section-marathi" style={getStaggerStyle(8)}>
-                        {renderHeading("09", "Marathi", "Regional favorites")}
-                        <DiscoverSection songs={discovery.marathi.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                      </section>
-                    )}
-
-                    {/* Workout Energy */}
-                    {themed.workout?.songs && themed.workout.songs.length > 0 && (
-                      <section id="section-workout" style={getStaggerStyle(9)}>
-                        {renderHeading("10", themed.workout.title, "Power up your session")}
-                        <DiscoverSection
-                          songs={themed.workout.songs}
-                          loading={loading}
-                          onPlaySong={handlePlaySong}
-                          onAddToQueue={addToQueue}
-                        />
-                      </section>
-                    )}
-                  </>
+                {/* Party Hits */}
+                {themed.party?.songs && themed.party.songs.length > 0 && (
+                  <section id="section-party" style={getStaggerStyle(3)}>
+                    {renderHeading("04", themed.party.title, "Start the party")}
+                    <DiscoverSection
+                      songs={themed.party.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
                 )}
-              </div>
+
+                {/* English */}
+                <section id="section-english" style={getStaggerStyle(4)}>
+                  {renderHeading("05", "English", "International top chart")}
+                  <DiscoverSection songs={discovery.english?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
+                </section>
+
+                {/* Chill Vibes */}
+                {themed.chill?.songs && themed.chill.songs.length > 0 && (
+                  <section id="section-chill" style={getStaggerStyle(5)}>
+                    {renderHeading("06", themed.chill.title, "Relax and unwind")}
+                    <DiscoverSection
+                      songs={themed.chill.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+
+                {/* Punjabi */}
+                <section id="section-punjabi" style={getStaggerStyle(6)}>
+                  {renderHeading("07", "Punjabi", "High energy beats")}
+                  <DiscoverSection songs={discovery.punjabi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
+                </section>
+
+                {/* Romantic */}
+                {themed.romantic?.songs && themed.romantic.songs.length > 0 && (
+                  <section id="section-romantic" style={getStaggerStyle(7)}>
+                    {renderHeading("08", themed.romantic.title, "Melodies for your heart")}
+                    <DiscoverSection
+                      songs={themed.romantic.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+
+                {/* Marathi */}
+                {discovery.marathi?.songs && discovery.marathi.songs.length > 0 && (
+                  <section id="section-marathi" style={getStaggerStyle(8)}>
+                    {renderHeading("09", "Marathi", "Regional favorites")}
+                    <DiscoverSection songs={discovery.marathi.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
+                  </section>
+                )}
+
+                {/* Workout Energy */}
+                {themed.workout?.songs && themed.workout.songs.length > 0 && (
+                  <section id="section-workout" style={getStaggerStyle(9)}>
+                    {renderHeading("10", themed.workout.title, "Power up your session")}
+                    <DiscoverSection
+                      songs={themed.workout.songs}
+                      loading={loading}
+                      onPlaySong={handlePlaySong}
+                      onAddToQueue={addToQueue}
+                    />
+                  </section>
+                )}
+              </>
             )}
+          </div>
+        )}
       </main>
 
       <BasicPlayer showQueue={showQueue} setShowQueue={setShowQueue} isHidden={showAuthModal} />
@@ -3491,6 +3860,163 @@ function HomePage() {
               setIsImportingSpotify(false)
             }}
           />
+        )}
+        {sessionToRestore && (
+          <div style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSessionToRestore(null)}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: isDark ? 'rgba(10, 8, 8, 0.75)' : 'rgba(26, 22, 20, 0.45)',
+                backdropFilter: 'blur(20px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              }}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 15 }}
+              style={{
+                position: 'relative',
+                width: '100%',
+                maxWidth: '420px',
+                background: colors.paper,
+                borderRadius: '20px',
+                border: `1px solid ${colors.rule}`,
+                boxShadow: isDark
+                  ? '0 24px 64px rgba(0,0,0,0.5), 0 8px 24px rgba(0,0,0,0.4)'
+                  : '0 24px 64px rgba(26,22,20,0.15), 0 8px 24px rgba(26,22,20,0.06)',
+                padding: '24px',
+                zIndex: 2101,
+              }}
+            >
+              <h3 style={{
+                fontFamily: fonts.primary,
+                fontWeight: 700,
+                fontSize: '1.25rem',
+                color: colors.ink,
+                marginBottom: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}>
+                <Sparkles size={20} color={colors.accent} />
+                Resume Session?
+              </h3>
+              <p style={{
+                fontFamily: fonts.primary,
+                fontSize: '0.9rem',
+                color: colors.inkLight,
+                lineHeight: '1.5',
+                marginBottom: '20px',
+              }}>
+                We noticed you were listening to <strong>{sessionToRestore.currentSong?.name || sessionToRestore.currentSong?.title}</strong> on another device. Would you like to resume playing?
+              </p>
+
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                borderRadius: '12px',
+                background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                border: `1px solid ${colors.rule}`,
+                marginBottom: '24px'
+              }}>
+                <img
+                  src={getPlaylistSongImage(sessionToRestore.currentSong)}
+                  alt=""
+                  style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }}
+                />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{
+                    fontWeight: 600,
+                    fontSize: '0.85rem',
+                    color: colors.ink,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>{sessionToRestore.currentSong?.name || sessionToRestore.currentSong?.title}</div>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: colors.inkLight,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    marginTop: '2px'
+                  }}>{sessionToRestore.currentSong?.primaryArtists}</div>
+                </div>
+              </div>
+
+              <div style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '12px',
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setSessionToRestore(null)}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)'}`,
+                    background: 'transparent',
+                    color: colors.inkMuted,
+                    fontFamily: fonts.primary,
+                    fontWeight: 600,
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                    transition: 'background 0.2s',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sessionToRestore.currentSong) {
+                      playSong(sessionToRestore.currentSong, sessionToRestore.queue)
+                      setTimeout(() => {
+                        seekTo(sessionToRestore.progressSeconds || 0)
+                      }, 500)
+                    }
+                    setSessionToRestore(null)
+                  }}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: colors.accent,
+                    color: '#fff',
+                    fontFamily: fonts.primary,
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                    boxShadow: `0 4px 12px ${colors.accent}40`,
+                    transition: 'filter 0.2s',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
+                  onMouseLeave={(e) => e.currentTarget.style.filter = 'none'}
+                >
+                  Resume
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
         {playlistToDelete && (
           <div style={{
@@ -3616,18 +4142,18 @@ function HomePage() {
 }
 
 // ─── PlaylistSongCard Grid Component ──────────────────────────────────────────
-function PlaylistSongCard({ 
-  song, 
-  index, 
-  imageUrl, 
-  isCurrentSong, 
-  isPlaying, 
-  colors, 
-  fonts, 
-  isDark, 
-  handlePlaySong, 
-  playlistSongs, 
-  addToQueue, 
+function PlaylistSongCard({
+  song,
+  index,
+  imageUrl,
+  isCurrentSong,
+  isPlaying,
+  colors,
+  fonts,
+  isDark,
+  handlePlaySong,
+  playlistSongs,
+  addToQueue,
   handleRemoveSong,
   toast
 }) {
@@ -3658,11 +4184,11 @@ function PlaylistSongCard({
         flexDirection: 'column',
         padding: '12px',
         borderRadius: '16px',
-        background: hovered 
-          ? (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)') 
+        background: hovered
+          ? (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)')
           : 'transparent',
-        border: `1px solid ${isCurrentSong 
-          ? colors.accent + '50' 
+        border: `1px solid ${isCurrentSong
+          ? colors.accent + '50'
           : (hovered ? (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)') : 'transparent')}`,
         boxShadow: hovered ? 'var(--shadow-ske-xs)' : 'none',
         transform: hovered ? 'translateY(-4px)' : 'translateY(0)',
@@ -3683,24 +4209,24 @@ function PlaylistSongCard({
         boxShadow: 'var(--shadow-ske-inset-sm)',
         marginBottom: '10px',
       }}>
-        <img 
-          src={imageUrl || '/placeholder.png'} 
-          alt="" 
-          style={{ 
-            width: '100%', 
-            height: '100%', 
+        <img
+          src={imageUrl || '/placeholder.png'}
+          alt=""
+          style={{
+            width: '100%',
+            height: '100%',
             objectFit: 'cover',
             transform: hovered ? 'scale(1.05)' : 'scale(1)',
             transition: 'transform 0.5s ease',
-          }} 
+          }}
         />
 
         {/* Hover / Active Overlay */}
         <div style={{
           position: 'absolute',
           inset: 0,
-          background: isCurrentSong && isPlaying 
-            ? 'rgba(0, 0, 0, 0.4)' 
+          background: isCurrentSong && isPlaying
+            ? 'rgba(0, 0, 0, 0.4)'
             : (hovered ? 'rgba(0, 0, 0, 0.35)' : 'transparent'),
           display: 'flex',
           alignItems: 'center',
@@ -3737,7 +4263,7 @@ function PlaylistSongCard({
 
           {/* Action buttons (Queue & Delete) at top corners on hover */}
           {hovered && (
-            <div 
+            <div
               style={{
                 position: 'absolute',
                 top: '8px',
@@ -3864,6 +4390,7 @@ function AppContent() {
           <Route path="/artist/:id" element={<ErrorBoundary><PageWrapper><ArtistPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/settings" element={<ErrorBoundary><PageWrapper><Settings /></PageWrapper></ErrorBoundary>} />
           <Route path="/local-music" element={<ErrorBoundary><PageWrapper><LocalMusicPlayer /></PageWrapper></ErrorBoundary>} />
+          <Route path="/stats" element={<ErrorBoundary><PageWrapper><Stats /></PageWrapper></ErrorBoundary>} />
         </Routes>
       </AnimatePresence>
 

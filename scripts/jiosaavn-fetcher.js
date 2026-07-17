@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 // JioSaavn API endpoints (same as your app uses)
-const JIOSAAVN_BASE = 'https://jiosaavn-api-privatecvc2.vercel.app';
+const JIOSAAVN_BASE = 'https://saafy-api.atharva070720.workers.dev';
 const OUTPUT_FILE = path.join(__dirname, 'data', 'jiosaavn_songs.csv');
 const DELAY_MS = 500; // Faster since it's an official API
 

@@ -760,3 +760,221 @@ export { formatSongs, formatArtists, responseCache, APIError, API_ERROR_CODES }
 export const clearCache = () => responseCache.clear()
 export const getCacheStats = () => responseCache.getStats()
 export const getRateLimitStatus = () => apiRateLimiter.getStatus()
+
+/**
+ * Sync active player session for cross-device hand-off
+ */
+export const syncSession = async (userId, currentSong, progressSeconds, isPlaying, queue) => {
+    try {
+        const response = await fetch('/api/sessions/sync', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, currentSong, progressSeconds, isPlaying, queue })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error syncing session:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Get active session for user
+ */
+export const getActiveSession = async (userId) => {
+    try {
+        const response = await fetch(`/api/sessions/status?userId=${userId}`)
+        return await response.json()
+    } catch (error) {
+        console.error('Error getting session status:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Add collaborator to playlist
+ */
+export const addCollaborator = async (playlistId, ownerId, collaboratorName) => {
+    try {
+        const response = await fetch('/api/playlists/add-collaborator', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId: ownerId, playlistId, collaboratorName })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error adding collaborator:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Remove collaborator from playlist
+ */
+export const removeCollaborator = async (playlistId, ownerId, collaboratorId) => {
+    try {
+        const response = await fetch('/api/playlists/remove-collaborator', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId: ownerId, playlistId, collaboratorId })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error removing collaborator:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Log song play for listening analytics
+ */
+export const trackPlay = async (userId, songId, songName, artistName, duration, song) => {
+    try {
+        const response = await fetch('/api/analytics/track', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, songId, songName, artistName, duration, song })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error tracking play:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Fetch user listening analytics summary (Wrapped stats)
+ */
+export const getListeningAnalytics = async (userId, timeRange = 'all') => {
+    try {
+        const response = await fetch(`/api/analytics/summary?userId=${userId}&timeRange=${timeRange}`)
+        return await response.json()
+    } catch (error) {
+        console.error('Error getting analytics summary:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Add song to user favorites (Liked Songs)
+ */
+export const addFavorite = async (userId, song) => {
+    try {
+        const response = await fetch('/api/users/favorites/add', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, song })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error adding favorite:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Remove song from user favorites (Liked Songs)
+ */
+export const removeFavorite = async (userId, songId) => {
+    try {
+        const response = await fetch('/api/users/favorites/remove', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, songId })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error removing favorite:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Fetch all user favorites (Liked Songs)
+ */
+export const getFavorites = async (userId) => {
+    try {
+        const response = await fetch(`/api/users/favorites?userId=${userId}`)
+        return await response.json()
+    } catch (error) {
+        console.error('Error fetching favorites:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Update User Profile details
+ */
+export const updateUserProfile = async (userId, { displayName, bio, avatarColor }) => {
+    try {
+        const response = await fetch('/api/users/update-profile', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, displayName, bio, avatarColor })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error updating user profile:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Sync user settings to Cloud
+ */
+export const syncCloudSettings = async (userId, settings, customEqPresets) => {
+    try {
+        const response = await fetch('/api/users/settings/sync', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId, settings, customEqPresets })
+        })
+        return await response.json()
+    } catch (error) {
+        console.error('Error syncing cloud settings:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Fetch cloud-saved user settings
+ */
+export const getCloudSettings = async (userId) => {
+    try {
+        const response = await fetch(`/api/users/settings?userId=${userId}`)
+        return await response.json()
+    } catch (error) {
+        console.error('Error fetching cloud settings:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
+ * Fetch database-backed recently played history
+ */
+export const getListeningHistoryFromDb = async (userId) => {
+    try {
+        const response = await fetch(`/api/analytics/history?userId=${userId}`)
+        return await response.json()
+    } catch (error) {
+        console.error('Error fetching listening history from db:', error)
+        return { success: false, error: error.message }
+    }
+}
+

@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
+import { useResponsive } from '@/hooks/useResponsive'
 import { Sliders, HelpCircle, ToggleLeft, ToggleRight, Info } from 'lucide-react'
 
 export default function DSPPanel() {
     const { colors, fonts, isDark } = useTheme()
+    const { isMobile } = useResponsive()
     const {
         eqGains,
         setEqGain,
@@ -17,12 +19,17 @@ export default function DSPPanel() {
         reverbType,
         setReverbType,
         vocalReducerEnabled,
-        toggleVocalReducer
+        toggleVocalReducer,
+        customEqPresets = [],
+        saveCustomEqPreset,
+        deleteCustomEqPreset
     } = usePlayer()
 
     const frequencies = ['60Hz', '230Hz', '910Hz', '4kHz', '14kHz']
     const reverbTypes = ['Cozy Room', 'Concert Hall', 'Cathedral', 'Deep Cave']
-    const presets = ['Flat', 'Bass Boost', 'Vocal Boost', 'Acoustic', 'Treble Boost']
+    const basePresets = ['Flat', 'Bass Boost', 'Vocal Boost', 'Acoustic', 'Treble Boost']
+    const presets = [...basePresets, ...customEqPresets.map(p => p.name)]
+    const [customPresetName, setCustomPresetName] = useState('')
 
     const glassPanelStyle = {
         background: 'rgba(0,0,0,0.3)',
@@ -34,12 +41,13 @@ export default function DSPPanel() {
     }
 
     const dropdownStyle = {
-        padding: '8px 12px',
+        padding: isMobile ? '10px 12px' : '8px 12px',
         backgroundColor: 'rgba(0, 0, 0, 0.4)',
         color: '#fff',
         border: '1px solid rgba(255, 255, 255, 0.1)',
         borderRadius: '10px',
-        fontSize: '13px',
+        // 16px prevents iOS auto-zoom on focus
+        fontSize: isMobile ? '16px' : '13px',
         fontFamily: fonts?.primary || 'sans-serif',
         cursor: 'pointer',
         outline: 'none',
@@ -69,15 +77,46 @@ export default function DSPPanel() {
                     <span style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.7)', fontFamily: fonts?.primary }}>
                         Studio Equalizer
                     </span>
-                    <select
-                        value={eqPreset}
-                        onChange={(e) => setEqPreset(e.target.value)}
-                        style={dropdownStyle}
-                    >
-                        {presets.map(p => (
-                            <option key={p} value={p} style={{ backgroundColor: '#181818' }}>{p} Preset</option>
-                        ))}
-                    </select>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <select
+                            value={eqPreset}
+                            onChange={(e) => setEqPreset(e.target.value)}
+                            style={dropdownStyle}
+                        >
+                            {presets.map(p => (
+                                <option key={p} value={p} style={{ backgroundColor: '#181818' }}>{p} Preset</option>
+                            ))}
+                        </select>
+                        
+                        {!basePresets.includes(eqPreset) && (
+                            <button
+                                onClick={() => {
+                                    deleteCustomEqPreset(eqPreset)
+                                    setEqPreset('Flat')
+                                }}
+                                style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#FF4F4F',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '4px',
+                                    opacity: 0.8,
+                                    transition: 'opacity 0.2s'
+                                }}
+                                title="Delete this custom preset"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                    <line x1="10" y1="11" x2="10" y2="17" />
+                                    <line x1="14" y1="11" x2="14" y2="17" />
+                                </svg>
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 {/* EQ Sliders Grid */}
@@ -114,11 +153,13 @@ export default function DSPPanel() {
                                 {/* Slider track */}
                                 <div style={{
                                     position: 'relative',
-                                    height: '80px',
-                                    width: '18px',
+                                    height: isMobile ? '100px' : '80px',
+                                    width: isMobile ? '28px' : '18px',
                                     display: 'flex',
                                     justifyContent: 'center',
-                                    cursor: 'ns-resize'
+                                    cursor: 'ns-resize',
+                                    // Ensure touch target is large enough on mobile
+                                    touchAction: 'none',
                                 }}>
                                     {/* Skeuomorphic groove */}
                                     <div style={{
@@ -193,6 +234,59 @@ export default function DSPPanel() {
                             </div>
                         )
                     })}
+                </div>
+
+                {/* Save Custom Preset Form */}
+                <div style={{
+                    marginTop: '12px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid rgba(255,255,255,0.06)',
+                    display: 'flex',
+                    flexDirection: isMobile ? 'column' : 'row',
+                    gap: '10px',
+                    alignItems: 'center'
+                }}>
+                    <input
+                        type="text"
+                        value={customPresetName}
+                        onChange={(e) => setCustomPresetName(e.target.value)}
+                        placeholder="Save as custom preset..."
+                        style={{
+                            flex: 1,
+                            width: '100%',
+                            padding: '8px 12px',
+                            backgroundColor: 'rgba(0,0,0,0.3)',
+                            color: '#fff',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            outline: 'none',
+                            fontFamily: fonts?.primary
+                        }}
+                    />
+                    <button
+                        onClick={() => {
+                            if (!customPresetName.trim()) return
+                            saveCustomEqPreset(customPresetName.trim(), eqGains)
+                            setCustomPresetName('')
+                        }}
+                        disabled={!customPresetName.trim()}
+                        style={{
+                            width: isMobile ? '100%' : 'auto',
+                            padding: '8px 16px',
+                            borderRadius: '8px',
+                            background: customPresetName.trim() ? 'var(--color-accent)' : 'rgba(255,255,255,0.05)',
+                            color: customPresetName.trim() ? '#fff' : 'rgba(255,255,255,0.3)',
+                            border: 'none',
+                            fontWeight: 600,
+                            fontSize: '12px',
+                            cursor: customPresetName.trim() ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.2s ease',
+                            fontFamily: fonts?.primary
+                        }}
+                    >
+                        Save Preset
+                    </button>
                 </div>
             </div>
 

@@ -4,6 +4,7 @@ import { searchSongs } from '@/lib/api'
 import { debounce } from '@/lib/security'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
+import { useResponsive } from '@/hooks/useResponsive'
 import Tooltip from './Tooltip'
 
 // Rotating placeholder phrases
@@ -177,7 +178,7 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
     const [addedSongs, setAddedSongs] = useState({})
     const inputRef = useRef(null)
     const containerRef = useRef(null)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
 
     useEffect(() => {
         if (isMobile && isExpanded) {
@@ -315,25 +316,33 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                 style={{
                     position: 'relative',
                     background: isExpanded
-                        ? (isDark ? 'rgba(22, 19, 18, 0.85)' : 'rgba(253, 251, 249, 0.85)')
-                        : (isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)'),
+                        ? (isDark ? 'rgba(26, 22, 20, 0.85)' : 'rgba(253, 251, 249, 0.85)')
+                        : (isDark ? 'rgba(37, 34, 32, 0.35)' : 'rgba(245, 242, 235, 0.4)'),
                     backdropFilter: isExpanded ? 'blur(24px) saturate(180%)' : 'none',
                     WebkitBackdropFilter: isExpanded ? 'blur(24px) saturate(180%)' : 'none',
-                    borderRadius: isExpanded ? '14px' : '10px',
+                    borderRadius: isExpanded ? '16px' : '12px',
                     border: isExpanded
-                        ? (isDark ? '1px solid rgba(255, 255, 255, 0.10)' : '1px solid rgba(0, 0, 0, 0.08)')
+                        ? (isFocused
+                            ? `1px solid ${colors.accent}`
+                            : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)'))
                         : (isFocused
                             ? `1px solid ${colors.accent}`
                             : isHovered
                                 ? `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)'}`
                                 : `1px solid ${isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'}`),
                     boxShadow: isExpanded
-                        ? (isDark 
-                            ? 'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 60px rgba(0, 0, 0, 0.5)' 
-                            : 'inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 30px 60px rgba(0, 0, 0, 0.12)')
+                        ? (isFocused
+                            ? (isDark 
+                                ? `0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 3px ${colors.accent}24, inset 0 1px 0 rgba(255, 255, 255, 0.08)` 
+                                : `0 20px 50px rgba(26, 22, 20, 0.09), 0 0 0 3px ${colors.accent}18, inset 0 1px 0 rgba(255, 255, 255, 0.5)`)
+                            : (isDark 
+                                ? '0 20px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08)' 
+                                : '0 20px 40px rgba(26, 22, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.4)'))
                         : (isFocused
-                            ? `0 0 0 3px ${colors.accent}24`
-                            : 'none'),
+                            ? (isDark ? `0 0 0 3px ${colors.accent}24, inset 1.5px 2px 4px rgba(0, 0, 0, 0.45)` : `0 0 0 3px ${colors.accent}18, inset 1.5px 2px 4px rgba(26, 22, 20, 0.08)`)
+                            : (isDark 
+                                ? 'inset 1.5px 2px 4px rgba(0, 0, 0, 0.45), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.03)' 
+                                : 'inset 1.5px 2px 4px rgba(26, 22, 20, 0.08), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.8)')),
                     transition: 'all 400ms cubic-bezier(0.16, 1, 0.3, 1)',
                 }}
             >
@@ -351,8 +360,12 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke={isFocused ? colors.accent : (isHovered ? colors.ink : colors.inkMuted)}
-                        strokeWidth="1.8"
-                        style={{ flexShrink: 0, transition: 'all 0.3s', transform: isFocused ? 'scale(1.04)' : 'scale(1)' }}
+                        strokeWidth="2"
+                        style={{
+                            flexShrink: 0,
+                            transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                            transform: isFocused ? 'scale(1.1) rotate(6deg)' : (isHovered ? 'scale(1.05)' : 'scale(1)'),
+                        }}
                     >
                         <circle cx="11" cy="11" r="8" />
                         <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -377,7 +390,7 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
                                     pointerEvents: 'none',
-                                    opacity: isAnimating ? 0 : 1,
+                                    opacity: isAnimating ? 0 : 0.75,
                                     transform: isAnimating ? 'translateY(-8px)' : 'translateY(0)',
                                     transition: 'opacity 0.3s ease, transform 0.3s ease, font-size 0.3s ease',
                                 }}
@@ -399,6 +412,7 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                             }}
                             onBlur={() => setIsFocused(false)}
                             autoComplete="off"
+                            className="search-input-field"
                             style={{
                                 position: 'absolute',
                                 left: 0,
@@ -414,6 +428,7 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 color: colors.ink,
                                 border: 'none',
                                 outline: 'none',
+                                boxShadow: 'none',
                                 transition: 'font-size 0.3s ease',
                             }}
                         />
@@ -438,9 +453,9 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 inputRef.current?.focus()
                             }}
                             style={{
-                                width: '18px',
-                                height: '18px',
-                                background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                                width: '20px',
+                                height: '20px',
+                                background: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
                                 border: 'none',
                                 borderRadius: '50%',
                                 cursor: 'pointer',
@@ -449,6 +464,17 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 justifyContent: 'center',
                                 color: colors.inkMuted,
                                 flexShrink: 0,
+                                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                            }}
+                            onMouseEnter={(e) => {
+                                e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'
+                                e.currentTarget.style.transform = 'scale(1.05)'
+                                e.currentTarget.style.color = colors.ink
+                            }}
+                            onMouseLeave={(e) => {
+                                e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)'
+                                e.currentTarget.style.transform = 'scale(1)'
+                                e.currentTarget.style.color = colors.inkMuted
                             }}
                         >
                             <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
@@ -465,8 +491,8 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 setIsFocused(false)
                             }}
                             style={{
-                                width: '18px',
-                                height: '18px',
+                                width: '20px',
+                                height: '20px',
                                 background: 'transparent',
                                 border: 'none',
                                 borderRadius: '50%',
@@ -476,9 +502,20 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 justifyContent: 'center',
                                 color: colors.inkMuted,
                                 flexShrink: 0,
+                                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                            }}
+                            onMouseEnter={(e) => {
+                                e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'
+                                e.currentTarget.style.transform = 'scale(1.05)'
+                                e.currentTarget.style.color = colors.ink
+                            }}
+                            onMouseLeave={(e) => {
+                                e.currentTarget.style.background = 'transparent'
+                                e.currentTarget.style.transform = 'scale(1)'
+                                e.currentTarget.style.color = colors.inkMuted
                             }}
                         >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                                 <line x1="18" y1="6" x2="6" y2="18" />
                                 <line x1="6" y1="6" x2="18" y2="18" />
                             </svg>
@@ -489,20 +526,26 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '3px',
-                                padding: '2px 6px',
-                                borderRadius: '5px',
-                                background: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
-                                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(0, 0, 0, 0.08)',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                background: isDark ? '#2a2624' : '#faf8f5',
+                                border: isDark ? '1px solid rgba(255, 255, 255, 0.05)' : '1px solid rgba(0, 0, 0, 0.06)',
+                                borderBottom: isDark ? '2px solid rgba(0, 0, 0, 0.45)' : '2px solid rgba(0, 0, 0, 0.15)',
+                                boxShadow: isDark
+                                    ? '0 1px 1px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
+                                    : '0 1px 1.5px rgba(26, 22, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
                                 fontFamily: fonts.mono,
-                                fontSize: '0.6rem',
+                                fontSize: '0.62rem',
                                 fontWeight: 600,
-                                color: colors.inkLight,
+                                color: colors.inkMuted,
                                 userSelect: 'none',
                                 pointerEvents: 'none',
-                                letterSpacing: '0.02em',
+                                letterSpacing: '0.04em',
+                                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                                transform: isHovered ? 'translateY(-0.5px)' : 'translateY(0)',
                             }}>
-                                <span style={{ opacity: 0.8 }}>Ctrl</span>
-                                <span>K</span>
+                                <span style={{ opacity: 0.85 }}>Ctrl</span>
+                                <span style={{ fontWeight: 700, fontSize: '0.65rem' }}>K</span>
                             </div>
                         )
                     )}
@@ -907,6 +950,17 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
             )}
 
             <style>{`
+        /* Override global input styles for search field input */
+        .search-input-field:not([type="range"]),
+        .search-input-field:not([type="range"]):hover,
+        .search-input-field:not([type="range"]):focus {
+          border: none !important;
+          box-shadow: none !important;
+          background: transparent !important;
+          outline: none !important;
+          padding: 0 !important;
+        }
+
         @keyframes spin {
           to { transform: rotate(360deg); }
         }

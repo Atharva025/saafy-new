@@ -1,3 +1,4 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayer } from '@/context/PlayerContext'
@@ -7,6 +8,7 @@ import { searchSongs } from '@/lib/api'
 import { Sparkles, X, Play, Plus, Check, Loader2, Music } from 'lucide-react'
 
 export default function AIAssistantModal({ isOpen, onClose }) {
+    const { isMobile } = useResponsive()
     const { colors, fonts, isDark } = useTheme()
     const { addToQueue, playSong } = usePlayer()
     const toast = useToast()
@@ -139,7 +141,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
 
         try {
             const query = parsePromptToSearchQuery(prompt)
-            console.log(`🤖 AI Assistant Query parsed to: "${query}"`)
+            console.log(`ðŸ¤– AI Assistant Query parsed to: "${query}"`)
             const response = await searchSongs(query, 0, 10)
 
             if (response.success && response.data?.results && response.data.results.length > 0) {
@@ -230,7 +232,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 style={{
                     width: '100%',
-                    maxWidth: '540px',
+                    maxWidth: isMobile ? '96vw' : '540px',
                     background: 'linear-gradient(135deg, rgba(30, 25, 23, 0.85) 0%, rgba(15, 12, 10, 0.95) 100%)',
                     borderRadius: '24px',
                     border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -246,7 +248,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '20px 24px 16px',
+                    padding: isMobile ? '16px' : '20px 24px 16px',
                     borderBottom: '1px solid rgba(255,255,255,0.05)'
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -282,7 +284,6 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                     <button
                         onClick={onClose}
                         style={{
-                            border: 'none',
                             background: 'rgba(255,255,255,0.03)',
                             border: '1px solid rgba(255,255,255,0.05)',
                             borderRadius: '50%',
@@ -310,7 +311,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
 
                 {/* Body Area */}
                 <div style={{
-                    padding: '24px',
+                    padding: isMobile ? '16px' : '24px',
                     overflowY: 'auto',
                     flex: 1,
                     display: 'flex',
@@ -388,7 +389,6 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                             key={sample}
                                             onClick={() => handlePromptSelect(sample)}
                                             style={{
-                                                border: 'none',
                                                 background: 'rgba(255,255,255,0.03)',
                                                 border: '1px solid rgba(255,255,255,0.05)',
                                                 color: 'rgba(255,255,255,0.65)',
@@ -539,7 +539,6 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                             <button
                                 onClick={addAllToQueue}
                                 style={{
-                                    border: 'none',
                                     background: 'rgba(255,255,255,0.04)',
                                     border: '1px solid rgba(255,255,255,0.08)',
                                     color: '#fff',
@@ -588,7 +587,6 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                         <button
                             onClick={onClose}
                             style={{
-                                border: 'none',
                                 background: 'rgba(255,255,255,0.03)',
                                 border: '1px solid rgba(255,255,255,0.05)',
                                 color: 'rgba(255,255,255,0.6)',
@@ -607,3 +605,4 @@ export default function AIAssistantModal({ isOpen, onClose }) {
         </div>
     )
 }
+

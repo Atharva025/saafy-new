@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -119,7 +119,7 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
     background: isDark ? colors.paperDarker : colors.paper,
     border: `1px solid ${colors.border}`,
     fontFamily: fonts.primary,
-    fontSize: '0.9rem',
+    fontSize: isMobileView ? '16px' : '0.9rem',
     color: colors.ink,
     outline: 'none',
     transition: 'all 150ms ease',
@@ -390,7 +390,7 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
                   color: '#fff',
                   fontFamily: fonts.primary,
                   fontWeight: 600,
-                  fontSize: '0.9rem',
+                  fontSize: isMobileView ? '16px' : '0.9rem',
                   cursor: loading ? 'not-allowed' : 'pointer',
                   opacity: loading ? 0.7 : 1,
                   display: 'flex',
@@ -502,7 +502,7 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
                   color: '#fff',
                   fontFamily: fonts.primary,
                   fontWeight: 600,
-                  fontSize: '0.9rem',
+                  fontSize: isMobileView ? '16px' : '0.9rem',
                   cursor: loading ? 'not-allowed' : 'pointer',
                   opacity: loading ? 0.7 : 1,
                   display: 'flex',
@@ -523,3 +523,4 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
     </div>
   )
 }
+

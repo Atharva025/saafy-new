@@ -4,12 +4,13 @@ import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { encryptedGetItem } from '@/lib/encryption'
 import { adjustColorForTheme } from '@/lib/utils'
+import { useResponsive } from '@/hooks/useResponsive'
 import Tooltip from './Tooltip'
-import { Pencil } from 'lucide-react'
+import { Pencil, Heart } from 'lucide-react'
 
 export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalSong }) {
     const { colors, fonts, isDark } = useTheme()
-    const { playSong, addToQueue, currentSong, isPlaying, togglePlay, playlists, addSongToPlaylist, createPlaylist, dominantColor } = usePlayer()
+    const { playSong, addToQueue, currentSong, isPlaying, togglePlay, playlists, addSongToPlaylist, createPlaylist, dominantColor, likedSongIds, toggleLikeSong } = usePlayer()
     const { success: toastSuccess, error: toastError } = useToast()
     const [hoveredIndex, setHoveredIndex] = useState(null)
     const [activePlaylistSong, setActivePlaylistSong] = useState(null)
@@ -18,7 +19,7 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
     const [isCreatingPlaylistLoading, setIsCreatingPlaylistLoading] = useState(false)
     const [addedSongs, setAddedSongs] = useState({})
     const currentUser = encryptedGetItem('saafy_user', null)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
 
     if (!songs || songs.length === 0) {
         return (
@@ -234,8 +235,21 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                                     {song.name || song.title}
                                 </div>
                             )}
-                            {song.primaryArtists && song.primaryArtists.length > 28 ? (
-                                <Tooltip text={song.primaryArtists}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
+                                {song.primaryArtists && song.primaryArtists.length > 28 ? (
+                                    <Tooltip text={song.primaryArtists}>
+                                        <div style={{
+                                            fontFamily: fonts.mono,
+                                            fontSize: 'clamp(0.7rem, 2vw, 0.75rem)',
+                                            color: colors.inkMuted,
+                                            whiteSpace: 'nowrap',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                        }}>
+                                            {song.primaryArtists}
+                                        </div>
+                                    </Tooltip>
+                                ) : (
                                     <div style={{
                                         fontFamily: fonts.mono,
                                         fontSize: 'clamp(0.7rem, 2vw, 0.75rem)',
@@ -244,21 +258,26 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
                                     }}>
-                                        {song.primaryArtists}
+                                        {song.primaryArtists || 'Unknown'}
                                     </div>
-                                </Tooltip>
-                            ) : (
-                                <div style={{
-                                    fontFamily: fonts.mono,
-                                    fontSize: 'clamp(0.7rem, 2vw, 0.75rem)',
-                                    color: colors.inkMuted,
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}>
-                                    {song.primaryArtists || 'Unknown'}
-                                </div>
-                            )}
+                                )}
+                                
+                                {song.addedBy && song.addedBy.username && (
+                                    <span style={{
+                                        fontSize: '0.65rem',
+                                        color: colors.accent,
+                                        background: isDark ? 'rgba(196,92,62,0.1)' : 'rgba(196,92,62,0.06)',
+                                        padding: '1px 6px',
+                                        borderRadius: '8px',
+                                        fontFamily: fonts.mono,
+                                        border: `1px solid ${colors.accent}33`,
+                                        display: 'inline-flex',
+                                        alignItems: 'center'
+                                    }} title={`Added by ${song.addedBy.username}`}>
+                                        👤 {song.addedBy.username}
+                                    </span>
+                                )}
+                            </div>
                         </div>
 
                         {/* Duration */}
@@ -460,6 +479,65 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                                 </button>
                             )}
 
+                            {/* Like Song Button */}
+                            {currentUser && (
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation()
+                                        toggleLikeSong(song)
+                                    }}
+                                    style={{
+                                        width: isMobile ? '24px' : '32px',
+                                        height: isMobile ? '24px' : '32px',
+                                        borderRadius: isMobile ? '6px' : '8px',
+                                        background: colors.paperDarker,
+                                        backgroundImage: 'var(--background-image-ske-button)',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.70)'}`,
+                                        padding: 0,
+                                        minWidth: 0,
+                                        minHeight: 0,
+                                        boxSizing: 'border-box',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: likedSongIds.has(String(song.id)) ? '#FF4F6C' : colors.inkMuted,
+                                        boxShadow: 'var(--shadow-ske-xs)',
+                                        transition: 'box-shadow 80ms ease-out, transform 80ms ease-out, background 0.1s, border-color 0.1s',
+                                        position: 'relative',
+                                    }}
+                                    onMouseDown={(e) => { e.currentTarget.style.boxShadow = 'var(--shadow-ske-pressed)'; e.currentTarget.style.transform = 'translateY(1px)' }}
+                                    onMouseUp={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'var(--shadow-ske-xs)' }}
+                                    onMouseEnter={(e) => {
+                                        if (likedSongIds.has(String(song.id))) return
+                                        e.currentTarget.style.background = colors.accent
+                                        e.currentTarget.style.color = '#fff'
+                                        e.currentTarget.style.borderColor = colors.accent
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        if (likedSongIds.has(String(song.id))) return
+                                        e.currentTarget.style.background = colors.paperDarker
+                                        e.currentTarget.style.color = colors.inkMuted
+                                        e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.70)'
+                                    }}
+                                    title={likedSongIds.has(String(song.id)) ? "Remove from Liked Songs" : "Like Song"}
+                                >
+                                    <span style={{
+                                        position: 'absolute',
+                                        top: '-10px',
+                                        left: '-10px',
+                                        right: '-10px',
+                                        bottom: '-10px',
+                                        cursor: 'pointer',
+                                    }} />
+                                    <Heart 
+                                        size={isMobile ? 12 : 14} 
+                                        fill={likedSongIds.has(String(song.id)) ? '#FF4F6C' : 'none'} 
+                                        color={likedSongIds.has(String(song.id)) ? '#FF4F6C' : 'currentColor'}
+                                    />
+                                </button>
+                            )}
+
                             {/* Add to Playlist Button */}
                             {currentUser && (
                                 <div onClick={e => e.stopPropagation()}>
@@ -635,7 +713,7 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                             flexDirection: 'column',
                             gap: '8px',
                         }}>
-                            {playlists.length === 0 ? (
+                            {playlists.filter(p => !p.isLikedSongs).length === 0 ? (
                                 <div style={{
                                     padding: '24px 16px',
                                     textAlign: 'center',
@@ -653,7 +731,7 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                                     No playlists found.<br/>Create one below to start!
                                 </div>
                             ) : (
-                                playlists.map((playlist) => {
+                                playlists.filter(p => !p.isLikedSongs).map((playlist) => {
                                     const hasSong = playlist.songs?.some(s => s.id === activePlaylistSong.id)
                                     return (
                                         <button

@@ -104,7 +104,11 @@ export const cacheSong = async (song) => {
             })
         }
     } catch (error) {
-        console.error('Failed to cache song:', error)
+        if (isElectron()) {
+            console.error('Failed to cache song:', error)
+        } else {
+            console.warn('Offline caching is unavailable in browser due to CDN CORS restrictions (use Desktop app for offline mode):', error.message || error)
+        }
         return false
     }
 }

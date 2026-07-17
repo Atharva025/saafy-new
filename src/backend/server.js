@@ -59,6 +59,14 @@ const userSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true, trim: true },
   email: { type: String, required: true, unique: true, trim: true, lowercase: true },
   password: { type: String, required: true },
+  displayName: { type: String, trim: true },
+  bio: { type: String, trim: true },
+  avatarColor: { type: String, default: 'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)' },
+  settings: { type: mongoose.Schema.Types.Mixed, default: {} },
+  customEqPresets: [{
+    name: { type: String, required: true },
+    gains: [{ type: Number, required: true }]
+  }],
   createdAt: { type: Date, default: Date.now }
 })
 
@@ -104,6 +112,7 @@ export const User = mongoose.model('User', userSchema, 'users')
 // Playlist Schema
 const playlistSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  collaborators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   name: { type: String, required: true },
   image: { type: String }, // Optimized Base64 JPEG string
   songs: [{
@@ -112,7 +121,9 @@ const playlistSchema = new mongoose.Schema({
     primaryArtists: { type: String },
     image: { type: String },
     duration: { type: Number },
-    album: { type: String }
+    album: { type: String },
+    addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    addedAt: { type: Date, default: Date.now }
   }],
   createdAt: { type: Date, default: Date.now }
 })
@@ -126,6 +137,73 @@ try {
 } catch (e) {}
 
 export const Playlist = mongoose.model('Playlist', playlistSchema, 'playlists')
+
+// ActiveSession Schema
+const activeSessionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  currentSong: { type: Object },
+  progressSeconds: { type: Number, default: 0 },
+  isPlaying: { type: Boolean, default: false },
+  queue: { type: Array, default: [] },
+  lastActive: { type: Date, default: Date.now }
+})
+
+try {
+  if (mongoose.models.ActiveSession) {
+    delete mongoose.models.ActiveSession
+  }
+  mongoose.deleteModel('ActiveSession')
+} catch (e) {}
+
+export const ActiveSession = mongoose.model('ActiveSession', activeSessionSchema, 'activesessions')
+
+// PlayLog Schema
+const playLogSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  songId: { type: String, required: true },
+  songName: { type: String, required: true },
+  artistName: { type: String, required: true },
+  duration: { type: Number },
+  song: { type: mongoose.Schema.Types.Mixed },
+  playedAt: { type: Date, default: Date.now }
+})
+
+playLogSchema.index({ userId: 1, playedAt: -1 })
+
+try {
+  if (mongoose.models.PlayLog) {
+    delete mongoose.models.PlayLog
+  }
+  mongoose.deleteModel('PlayLog')
+} catch (e) {}
+
+export const PlayLog = mongoose.model('PlayLog', playLogSchema, 'playlogs')
+
+// Favorite Schema
+const favoriteSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  song: {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    primaryArtists: { type: String },
+    image: { type: String },
+    duration: { type: Number },
+    album: { type: String },
+  },
+  createdAt: { type: Date, default: Date.now }
+})
+
+// Unique index to prevent duplicate favorites per user
+favoriteSchema.index({ userId: 1, 'song.id': 1 }, { unique: true })
+
+try {
+  if (mongoose.models.Favorite) {
+    delete mongoose.models.Favorite
+  }
+  mongoose.deleteModel('Favorite')
+} catch (e) {}
+
+export const Favorite = mongoose.model('Favorite', favoriteSchema, 'favorites')
 
 // Body parser helper
 async function getJsonBody(req) {
@@ -153,8 +231,11 @@ const sendJson = (res, data, status = 200) => {
 
 // Middleware handler for Vite
 export async function viteBackendMiddleware(req, res, next) {
-  // Only intercept /api/users and /api/playlists routes
-  if (!req.url.startsWith('/api/users') && !req.url.startsWith('/api/playlists')) {
+  // Only intercept saafy backend API routes
+  if (!req.url.startsWith('/api/users') && 
+      !req.url.startsWith('/api/playlists') && 
+      !req.url.startsWith('/api/sessions') && 
+      !req.url.startsWith('/api/analytics')) {
     return next()
   }
 
@@ -192,6 +273,11 @@ export async function viteBackendMiddleware(req, res, next) {
           id: user._id,
           username: user.username,
           email: user.email,
+          displayName: user.displayName || '',
+          bio: user.bio || '',
+          avatarColor: user.avatarColor,
+          settings: user.settings || {},
+          customEqPresets: user.customEqPresets || [],
           createdAt: user.createdAt
         }
       }, 201)
@@ -230,6 +316,11 @@ export async function viteBackendMiddleware(req, res, next) {
           id: user._id,
           username: user.username,
           email: user.email,
+          displayName: user.displayName || '',
+          bio: user.bio || '',
+          avatarColor: user.avatarColor,
+          settings: user.settings || {},
+          customEqPresets: user.customEqPresets || [],
           createdAt: user.createdAt
         }
       }, 200)
@@ -241,13 +332,84 @@ export async function viteBackendMiddleware(req, res, next) {
       return sendJson(res, { success: true, users }, 200)
     }
 
+    // Update User Profile: POST /api/users/update-profile
+    if (method === 'POST' && pathname === '/api/users/update-profile') {
+      const { userId, displayName, bio, avatarColor } = await getJsonBody(req)
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const user = await User.findById(userId)
+      if (!user) {
+        return sendJson(res, { success: false, error: 'User not found' }, 404)
+      }
+
+      if (displayName !== undefined) user.displayName = displayName
+      if (bio !== undefined) user.bio = bio
+      if (avatarColor !== undefined) user.avatarColor = avatarColor
+
+      await user.save()
+
+      const userResponse = {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        displayName: user.displayName || '',
+        bio: user.bio || '',
+        avatarColor: user.avatarColor,
+        settings: user.settings || {},
+        customEqPresets: user.customEqPresets || [],
+        createdAt: user.createdAt
+      }
+
+      return sendJson(res, { success: true, message: 'Profile updated successfully', user: userResponse }, 200)
+    }
+
+    // Sync User Settings: POST /api/users/settings/sync
+    if (method === 'POST' && pathname === '/api/users/settings/sync') {
+      const { userId, settings, customEqPresets } = await getJsonBody(req)
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const user = await User.findById(userId)
+      if (!user) {
+        return sendJson(res, { success: false, error: 'User not found' }, 404)
+      }
+
+      if (settings !== undefined) user.settings = settings
+      if (customEqPresets !== undefined) user.customEqPresets = customEqPresets
+
+      await user.save()
+      return sendJson(res, { success: true, message: 'Settings synced successfully' }, 200)
+    }
+
+    // Get User Settings: GET /api/users/settings
+    if (method === 'GET' && pathname === '/api/users/settings') {
+      const userId = url.searchParams.get('userId')
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const user = await User.findById(userId, 'settings customEqPresets')
+      if (!user) {
+        return sendJson(res, { success: false, error: 'User not found' }, 404)
+      }
+
+      return sendJson(res, { success: true, settings: user.settings || {}, customEqPresets: user.customEqPresets || [] }, 200)
+    }
+
     // 4. Get User Playlists: GET /api/playlists?userId=...
     if (method === 'GET' && pathname === '/api/playlists') {
       const userId = url.searchParams.get('userId')
       if (!userId) {
         return sendJson(res, { success: false, error: 'User ID is required' }, 400)
       }
-      const playlists = await Playlist.find({ userId }).sort({ createdAt: -1 })
+      const playlists = await Playlist.find({ $or: [{ userId }, { collaborators: userId }] })
+        .populate('userId', 'username email')
+        .populate('collaborators', 'username email')
+        .populate('songs.addedBy', 'username email')
+        .sort({ createdAt: -1 })
       return sendJson(res, { success: true, playlists }, 200)
     }
 
@@ -257,7 +419,7 @@ export async function viteBackendMiddleware(req, res, next) {
       if (!userId || !name) {
         return sendJson(res, { success: false, error: 'User ID and playlist name are required' }, 400)
       }
-      const playlist = new Playlist({ userId, name, image, songs: [] })
+      const playlist = new Playlist({ userId, name, image, songs: [], collaborators: [] })
       await playlist.save()
       return sendJson(res, { success: true, message: 'Playlist created successfully', playlist }, 201)
     }
@@ -268,9 +430,9 @@ export async function viteBackendMiddleware(req, res, next) {
       if (!userId || !playlistId) {
         return sendJson(res, { success: false, error: 'User ID and Playlist ID are required' }, 400)
       }
-      const playlist = await Playlist.findOne({ _id: playlistId, userId })
+      const playlist = await Playlist.findOne({ _id: playlistId, $or: [{ userId }, { collaborators: userId }] })
       if (!playlist) {
-        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
       }
       if (name !== undefined) playlist.name = name
       if (image !== undefined) playlist.image = image
@@ -284,9 +446,10 @@ export async function viteBackendMiddleware(req, res, next) {
       if (!userId || !playlistId) {
         return sendJson(res, { success: false, error: 'User ID and Playlist ID are required' }, 400)
       }
+      // Only the owner can delete the playlist
       const deleted = await Playlist.findOneAndDelete({ _id: playlistId, userId })
       if (!deleted) {
-        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
       }
       return sendJson(res, { success: true, message: 'Playlist deleted successfully' }, 200)
     }
@@ -298,9 +461,9 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
       }
       
-      const playlist = await Playlist.findOne({ _id: playlistId, userId })
+      const playlist = await Playlist.findOne({ _id: playlistId, $or: [{ userId }, { collaborators: userId }] })
       if (!playlist) {
-        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
       }
 
       // Check if song already exists in playlist
@@ -321,11 +484,14 @@ export async function viteBackendMiddleware(req, res, next) {
         primaryArtists: song.primaryArtists || '',
         image: imageUrl,
         duration: Number(song.duration) || 0,
-        album: song.album?.name || song.album || ''
+        album: song.album?.name || song.album || '',
+        addedBy: userId,
+        addedAt: new Date()
       }
 
       playlist.songs.push(cleanSong)
       await playlist.save()
+      await playlist.populate('songs.addedBy', 'username email')
 
       return sendJson(res, { success: true, message: 'Song added to playlist', playlist }, 200)
     }
@@ -337,15 +503,349 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
       }
 
-      const playlist = await Playlist.findOne({ _id: playlistId, userId })
+      const playlist = await Playlist.findOne({ _id: playlistId, $or: [{ userId }, { collaborators: userId }] })
       if (!playlist) {
-        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
       }
 
       playlist.songs = playlist.songs.filter(s => s.id !== songId)
       await playlist.save()
+      await playlist.populate('songs.addedBy', 'username email')
 
       return sendJson(res, { success: true, message: 'Song removed from playlist', playlist }, 200)
+    }
+
+    // 8b. Add Collaborator: POST /api/playlists/add-collaborator
+    if (method === 'POST' && pathname === '/api/playlists/add-collaborator') {
+      const { userId, playlistId, collaboratorName } = await getJsonBody(req)
+      if (!userId || !playlistId || !collaboratorName) {
+        return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
+      }
+
+      // Only owner can add collaborator
+      const playlist = await Playlist.findOne({ _id: playlistId, userId })
+      if (!playlist) {
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
+      }
+
+      // Find user to add by username or email
+      const collaborator = await User.findOne({
+        $or: [
+          { username: collaboratorName.trim() },
+          { email: collaboratorName.trim().toLowerCase() }
+        ]
+      })
+
+      if (!collaborator) {
+        return sendJson(res, { success: false, error: 'User not found' }, 404)
+      }
+
+      // Cannot add self
+      if (collaborator._id.toString() === userId.toString()) {
+        return sendJson(res, { success: false, error: 'You are already the owner of this playlist' }, 400)
+      }
+
+      // Check if already a collaborator
+      if (playlist.collaborators.includes(collaborator._id)) {
+        return sendJson(res, { success: false, error: 'User is already a collaborator' }, 400)
+      }
+
+      playlist.collaborators.push(collaborator._id)
+      await playlist.save()
+      await playlist.populate('collaborators', 'username email')
+
+      return sendJson(res, { success: true, message: 'Collaborator added successfully', playlist }, 200)
+    }
+
+    // 8c. Remove Collaborator: POST /api/playlists/remove-collaborator
+    if (method === 'POST' && pathname === '/api/playlists/remove-collaborator') {
+      const { userId, playlistId, collaboratorId } = await getJsonBody(req)
+      if (!userId || !playlistId || !collaboratorId) {
+        return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
+      }
+
+      // Only owner can remove collaborator
+      const playlist = await Playlist.findOne({ _id: playlistId, userId })
+      if (!playlist) {
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
+      }
+
+      playlist.collaborators = playlist.collaborators.filter(id => id.toString() !== collaboratorId.toString())
+      await playlist.save()
+      await playlist.populate('collaborators', 'username email')
+
+      return sendJson(res, { success: true, message: 'Collaborator removed successfully', playlist }, 200)
+    }
+
+    // 8d. Get Collaborators: GET /api/playlists/collaborators?playlistId=...
+    if (method === 'GET' && pathname === '/api/playlists/collaborators') {
+      const playlistId = url.searchParams.get('playlistId')
+      if (!playlistId) {
+        return sendJson(res, { success: false, error: 'Playlist ID is required' }, 400)
+      }
+      const playlist = await Playlist.findById(playlistId).populate('collaborators', 'username email')
+      if (!playlist) {
+        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+      }
+      return sendJson(res, { success: true, collaborators: playlist.collaborators }, 200)
+    }
+
+    // ==========================================================================
+    // CROSS-DEVICE SESSIONS
+    // ==========================================================================
+
+    // 10. Sync Session: POST /api/sessions/sync
+    if (method === 'POST' && pathname === '/api/sessions/sync') {
+      const { userId, currentSong, progressSeconds, isPlaying, queue } = await getJsonBody(req)
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const session = await ActiveSession.findOneAndUpdate(
+        { userId },
+        { currentSong, progressSeconds, isPlaying, queue, lastActive: new Date() },
+        { upsert: true, new: true }
+      )
+
+      return sendJson(res, { success: true, session }, 200)
+    }
+
+    // 11. Get Active Session: GET /api/sessions/status?userId=...
+    if (method === 'GET' && pathname === '/api/sessions/status') {
+      const userId = url.searchParams.get('userId')
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const session = await ActiveSession.findOne({ userId })
+      if (!session) {
+        return sendJson(res, { success: true, active: false }, 200)
+      }
+
+      // Check if session was updated in the last 15 minutes
+      const isActive = (Date.now() - new Date(session.lastActive).getTime()) < 15 * 60 * 1000
+      return sendJson(res, { success: true, active: isActive, session }, 200)
+    }
+
+    // ==========================================================================
+    // LIKED SONGS / FAVORITES
+    // ==========================================================================
+
+    // Get all favorites: GET /api/users/favorites?userId=...
+    if (method === 'GET' && pathname === '/api/users/favorites') {
+      const userId = url.searchParams.get('userId')
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+      const favorites = await Favorite.find({ userId }).sort({ createdAt: -1 })
+      return sendJson(res, { success: true, favorites }, 200)
+    }
+
+    // Add to favorites: POST /api/users/favorites/add
+    if (method === 'POST' && pathname === '/api/users/favorites/add') {
+      const { userId, song } = await getJsonBody(req)
+      if (!userId || !song || !song.id) {
+        return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
+      }
+
+      // Check if already liked
+      const exists = await Favorite.findOne({ userId, 'song.id': String(song.id) })
+      if (exists) {
+        return sendJson(res, { success: false, error: 'Song is already in Liked Songs' }, 400)
+      }
+
+      const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
+                       song.image?.[1]?.link || song.image?.[1]?.url ||
+                       song.image?.[0]?.link || song.image?.[0]?.url ||
+                       song.image || song.imageUrl || ''
+
+      const cleanSong = {
+        id: String(song.id),
+        name: song.name || song.title,
+        primaryArtists: song.primaryArtists || '',
+        image: imageUrl,
+        duration: Number(song.duration) || 0,
+        album: song.album?.name || song.album || ''
+      }
+
+      const favorite = new Favorite({ userId, song: cleanSong })
+      await favorite.save()
+
+      return sendJson(res, { success: true, message: 'Song added to Liked Songs', favorite }, 201)
+    }
+
+    // Remove from favorites: POST /api/users/favorites/remove
+    if (method === 'POST' && pathname === '/api/users/favorites/remove') {
+      const { userId, songId } = await getJsonBody(req)
+      if (!userId || !songId) {
+        return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
+      }
+
+      const deleted = await Favorite.findOneAndDelete({ userId, 'song.id': String(songId) })
+      if (!deleted) {
+        return sendJson(res, { success: false, error: 'Song not found in Liked Songs' }, 404)
+      }
+
+      return sendJson(res, { success: true, message: 'Song removed from Liked Songs' }, 200)
+    }
+
+    // ==========================================================================
+    // ANALYTICS & Wrapped
+    // ==========================================================================
+
+    // 12. Track Play: POST /api/analytics/track
+    if (method === 'POST' && pathname === '/api/analytics/track') {
+      const { userId, songId, songName, artistName, duration, song } = await getJsonBody(req)
+      if (!userId || !songId || !songName || !artistName) {
+        return sendJson(res, { success: false, error: 'Missing analytics details' }, 400)
+      }
+
+      const playLog = new PlayLog({ userId, songId, songName, artistName, duration, song })
+      await playLog.save()
+
+      return sendJson(res, { success: true, message: 'Play logged successfully' }, 201)
+    }
+
+    // Get Listening History: GET /api/analytics/history?userId=...
+    if (method === 'GET' && pathname === '/api/analytics/history') {
+      const userId = url.searchParams.get('userId')
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const playLogs = await PlayLog.find({ userId }).sort({ playedAt: -1 }).limit(50)
+      const history = playLogs
+        .map(log => log.song || {
+          id: log.songId,
+          name: log.songName,
+          title: log.songName,
+          primaryArtists: log.artistName,
+          duration: log.duration
+        })
+      return sendJson(res, { success: true, history }, 200)
+    }
+
+    // 13. Get Analytics Summary: GET /api/analytics/summary?userId=...
+    if (method === 'GET' && pathname === '/api/analytics/summary') {
+      const userId = url.searchParams.get('userId')
+      const timeRange = url.searchParams.get('timeRange') || 'all'
+      if (!userId) {
+        return sendJson(res, { success: false, error: 'User ID is required' }, 400)
+      }
+
+      const userObjectId = new mongoose.Types.ObjectId(userId)
+      const matchStage = { userId: userObjectId }
+
+      // Date filtering based on timeRange
+      if (timeRange === '7d') {
+        matchStage.playedAt = { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
+      } else if (timeRange === '30d') {
+        matchStage.playedAt = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }
+      }
+
+      // Total Listening Time in Minutes & total play count
+      const durationStats = await PlayLog.aggregate([
+        { $match: matchStage },
+        { $group: { _id: null, totalSeconds: { $sum: "$duration" }, totalPlays: { $sum: 1 } } }
+      ])
+
+      const totalPlays = durationStats[0]?.totalPlays || 0
+      const totalMinutes = Math.round((durationStats[0]?.totalSeconds || 0) / 60)
+
+      // Top 5 Artists
+      const topArtists = await PlayLog.aggregate([
+        { $match: matchStage },
+        { $group: { _id: "$artistName", playCount: { $sum: 1 } } },
+        { $sort: { playCount: -1 } },
+        { $limit: 5 }
+      ])
+
+      // Top 5 Songs
+      const topSongs = await PlayLog.aggregate([
+        { $match: matchStage },
+        { $group: { _id: "$songId", songName: { $first: "$songName" }, artistName: { $first: "$artistName" }, playCount: { $sum: 1 } } },
+        { $sort: { playCount: -1 } },
+        { $limit: 5 }
+      ])
+
+      // Time of Day aggregation (IST +05:30)
+      const timeOfDayStats = await PlayLog.aggregate([
+        { $match: matchStage },
+        {
+          $project: {
+            hour: { $hour: { date: "$playedAt", timezone: "+05:30" } }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              $cond: [
+                { $and: [{ $gte: ["$hour", 6] }, { $lt: ["$hour", 12] }] }, "morning",
+                {
+                  $cond: [
+                    { $and: [{ $gte: ["$hour", 12] }, { $lt: ["$hour", 17] }] }, "afternoon",
+                    {
+                      $cond: [
+                        { $and: [{ $gte: ["$hour", 17] }, { $lt: ["$hour", 21] }] }, "evening",
+                        "night"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            count: { $sum: 1 }
+          }
+        }
+      ])
+
+      const timeOfDay = { morning: 0, afternoon: 0, evening: 0, night: 0 }
+      timeOfDayStats.forEach(item => {
+        if (item._id && timeOfDay.hasOwnProperty(item._id)) {
+          timeOfDay[item._id] = item.count
+        }
+      })
+
+      // Daily trend aggregation
+      const trendStats = await PlayLog.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$playedAt", timezone: "+05:30" } },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ])
+
+      let trend = []
+      if (timeRange === '7d' || timeRange === '30d') {
+        const days = timeRange === '7d' ? 7 : 30
+        const trendMap = new Map(trendStats.map(t => [t._id, t.count]))
+        for (let i = days - 1; i >= 0; i--) {
+          const date = new Date(Date.now() - i * 24 * 60 * 60 * 1000)
+          const localDate = new Date(date.getTime() + 5.5 * 60 * 60 * 1000)
+          const dateString = localDate.toISOString().split('T')[0]
+          trend.push({
+            date: dateString,
+            count: trendMap.get(dateString) || 0
+          })
+        }
+      } else {
+        trend = trendStats.map(t => ({ date: t._id, count: t.count }))
+      }
+
+      return sendJson(res, {
+        success: true,
+        stats: {
+          totalPlays,
+          totalMinutes,
+          topArtists: topArtists.map(a => ({ artistName: a._id, playCount: a.playCount })),
+          topSongs: topSongs.map(s => ({ songId: s._id, songName: s.songName, artistName: s.artistName, playCount: s.playCount })),
+          timeOfDay,
+          trend
+        }
+      }, 200)
     }
 
     // 9. Import Spotify Playlist: POST /api/playlists/import-spotify

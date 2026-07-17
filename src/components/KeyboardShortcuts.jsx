@@ -1,9 +1,12 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
 import { safeGetStorage, safeSetStorage } from '@/lib/security'
 
 export default function KeyboardShortcuts() {
+    const { isMobile } = useResponsive()
+    if (isMobile) return null
     const { colors, fonts, isDark } = useTheme()
     const { togglePlay, handleNext, handlePrevious, currentSong } = usePlayer()
     const [isVisible, setIsVisible] = useState(false)
@@ -122,7 +125,7 @@ export default function KeyboardShortcuts() {
                             isActive={lastKey === 'k'}
                         />
                         <ShortcutRow
-                            keys={['→']}
+                            keys={['â†’']}
                             label="Next Track"
                             colors={colors}
                             fonts={fonts}
@@ -130,7 +133,7 @@ export default function KeyboardShortcuts() {
                             isActive={lastKey === 'next'}
                         />
                         <ShortcutRow
-                            keys={['←']}
+                            keys={['â†']}
                             label="Previous Track"
                             colors={colors}
                             fonts={fonts}
@@ -265,3 +268,4 @@ function ShortcutRow({ keys, label, colors, fonts, isActive, isDark }) {
         </div>
     )
 }
+

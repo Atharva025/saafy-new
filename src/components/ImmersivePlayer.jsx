@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
+import { useResponsive } from '@/hooks/useResponsive'
 import { adjustColorForTheme, formatDuration } from '@/lib/utils'
 import AudioVisualizer from './AudioVisualizer'
 import Tooltip from './Tooltip'
@@ -618,7 +619,7 @@ function ImmersiveQueuePanel({
     const [dragOverIndex, setDragOverIndex] = useState(null)
 
     // Calculate total duration of all songs in queue
-    const totalDuration = queue.reduce((total, song) => total + (Number(song.duration) || 0), 0) +
+    const totalDuration = (Array.isArray(queue) ? queue.reduce((total, song) => total + (Number(song.duration) || 0), 0) : 0) +
         (currentSong ? (Number(currentSong.duration) || 0) : 0)
 
     const handleDragStart = (e, index) => {
@@ -684,8 +685,8 @@ function ImmersiveQueuePanel({
                         gap: '6px',
                         whiteSpace: 'nowrap'
                     }}>
-                        <span>{(queue.length + (currentSong ? 1 : 0))} track{(queue.length + (currentSong ? 1 : 0)) !== 1 ? 's' : ''}</span>
-                        {(queue.length > 0 || currentSong) && (
+                        <span>{Array.isArray(queue) ? (queue.length + (currentSong ? 1 : 0)) : (currentSong ? 1 : 0)} track{(Array.isArray(queue) ? (queue.length + (currentSong ? 1 : 0)) : (currentSong ? 1 : 0)) !== 1 ? 's' : ''}</span>
+                        {((Array.isArray(queue) && queue.length > 0) || currentSong) && (
                             <>
                                 <span style={{ opacity: 0.5 }}>•</span>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
@@ -697,7 +698,7 @@ function ImmersiveQueuePanel({
                     </div>
                 </div>
 
-                {queue.length > 0 && (
+                {Array.isArray(queue) && queue.length > 0 && (
                     <button
                         onClick={clearQueue}
                         style={{
@@ -830,7 +831,7 @@ function ImmersiveQueuePanel({
                         fontWeight: 800,
                     }}>Next Up</div>
 
-                    {queue.length === 0 ? (
+                    {(!Array.isArray(queue) || queue.length === 0) ? (
                         <div style={{
                             display: 'flex',
                             flexDirection: 'column',
@@ -865,7 +866,7 @@ function ImmersiveQueuePanel({
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', minWidth: 0 }}>
-                            {queue.map((song, index) => {
+                            {Array.isArray(queue) && queue.map((song, index) => {
                                 const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
                                     song.image?.[1]?.link || song.image?.[1]?.url ||
                                     song.image?.[0]?.link || song.image?.[0]?.url ||
@@ -1058,13 +1059,12 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
         currentSong, isPlaying, progress, duration, volume,
         togglePlay, handleNext, handlePrevious, seekTo, setVolume,
         shuffleMode, repeatMode, toggleShuffle, toggleRepeat, dominantColor,
-        queue, playSong, removeFromQueue, reorderQueue, clearQueue
+        queue, playSong, removeFromQueue, reorderQueue, clearQueue,
+        likedSongIds, toggleLikeSong
     } = usePlayer()
 
     const [tab, setTab] = useState('lyrics')
     const [isAIOpen, setIsAIOpen] = useState(false)
-    const [isMobile, setIsMobile] = useState(false)
-    const [liked, setLiked] = useState(false)
 
     const lyricsContainerRef = useRef(null)
     const activeLyricRef = useRef(null)
@@ -1076,12 +1076,8 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
     const [manualSearchQuery, setManualSearchQuery] = useState('')
     const [showManualSearch, setShowManualSearch] = useState(false)
 
-    // Responsive
-    useEffect(() => {
-        const h = () => setIsMobile(window.innerWidth < 820)
-        h(); window.addEventListener('resize', h)
-        return () => window.removeEventListener('resize', h)
-    }, [])
+    const { isMobile: resMobile, isTablet: resTablet } = useResponsive()
+    const isMobile = resMobile || resTablet || (typeof window !== 'undefined' && window.innerWidth < 820)
 
     // Reset tab when screen size shifts
     useEffect(() => {
@@ -1322,17 +1318,41 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
         <AnimatePresence>
             <motion.div
                 key="immersive-player"
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 26, stiffness: 225 }}
+                drag="y"
+                dragDirectionLock
+                dragConstraints={{ top: 0 }}
+                dragElastic={{ top: 0.05, bottom: 0.85 }}
+                onDragEnd={(event, info) => {
+                    // Close if swiped down significantly or with high velocity
+                    if (info.offset.y > 140 || info.velocity.y > 600) {
+                        onClose()
+                    }
+                }}
                 style={{
                     position: 'fixed', inset: 0, zIndex: 9999,
                     overflow: 'hidden',
                     fontFamily: fonts?.primary || "'Inter', sans-serif",
-                    color: '#fff'
+                    color: '#fff',
                 }}
             >
+                {/* Visual drag handle pill at the top of the sheet for mobile viewports */}
+                {isMobile && (
+                    <div style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '2px',
+                        background: 'rgba(255, 255, 255, 0.35)',
+                        position: 'absolute',
+                        top: '8px',
+                        left: 'calc(50% - 18px)',
+                        zIndex: 10000,
+                        pointerEvents: 'none',
+                    }} />
+                )}
                 {/* ═══════════════════════════════════════════
                     BACKDROP LAYER
                 ═══════════════════════════════════════════ */}
@@ -1581,17 +1601,17 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                         )}
                                     </h2>
                                     <button
-                                        onClick={() => setLiked(p => !p)}
+                                        onClick={() => currentSong && toggleLikeSong(currentSong)}
                                         style={{
                                             background: 'none', border: 'none', cursor: 'pointer',
                                             padding: '4px', flexShrink: 0, display: 'flex', transition: 'transform 0.2s'
                                         }}
-                                        title={liked ? 'Unlike' : 'Like'}
+                                        title={currentSong && likedSongIds.has(String(currentSong.id)) ? 'Unlike' : 'Like'}
                                     >
                                         <Heart
                                             size={17}
-                                            fill={liked ? accentColor : 'none'}
-                                            color={liked ? accentColor : 'rgba(255,255,255,0.38)'}
+                                            fill={currentSong && likedSongIds.has(String(currentSong.id)) ? accentColor : 'none'}
+                                            color={currentSong && likedSongIds.has(String(currentSong.id)) ? accentColor : 'rgba(255,255,255,0.38)'}
                                             strokeWidth={2}
                                         />
                                     </button>

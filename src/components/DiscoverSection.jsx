@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
+import { useResponsive } from '@/hooks/useResponsive'
 import { createPortal } from 'react-dom'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
@@ -8,7 +9,7 @@ import SkeletonLoader from './SkeletonLoader'
 import { adjustColorForTheme } from '@/lib/utils'
 import AudioVisualizer from './AudioVisualizer'
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function getImageUrl(song) {
     if (!song) return ''
     const urls = new Set()
@@ -42,7 +43,7 @@ function getImageUrl(song) {
     return bestUrl
 }
 
-// ─── Shared Keyframe Animations ───────────────────────────────────────────────
+// â”€â”€â”€ Shared Keyframe Animations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const GLOBAL_STYLES = `
     @keyframes cardFadeIn {
         from { opacity: 0; transform: translateY(16px) scale(0.98); }
@@ -89,7 +90,7 @@ const GLOBAL_STYLES = `
     }
 `
 
-// ─── Bouncy Equalizer Visualizer ─────────────────────────────────────────────
+// â”€â”€â”€ Bouncy Equalizer Visualizer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function NowPlayingBars({ color = '#fff', size = 14 }) {
     return (
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: `${size}px` }}>
@@ -110,7 +111,7 @@ function NowPlayingBars({ color = '#fff', size = 14 }) {
     )
 }
 
-// ─── Interactive Action Buttons ──────────────────────────────────────────────
+// â”€â”€â”€ Interactive Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function QueueBtn({ song, onAddToQueue, size = 30 }) {
     const [added, setAdded] = useState(false)
 
@@ -198,7 +199,7 @@ function PlaylistBtn({ song, onAddToPlaylist, size = 30 }) {
     )
 }
 
-// ─── Play Button (Frosted Circular Icon) ─────────────────────────────────────
+// â”€â”€â”€ Play Button (Frosted Circular Icon) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function PlayCircleBtn({ isActive, isPlaying, accentColor, size = 46, visible }) {
     const activeGradient = `linear-gradient(135deg, ${accentColor} 0%, ${accentColor}dd 100%)`
     const defaultGradient = 'linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 100%)'
@@ -258,7 +259,7 @@ function PlayCircleBtn({ isActive, isPlaying, accentColor, size = 46, visible })
     )
 }
 
-// ─── Desktop Unified Options Trigger Button ──────────────────────────────────
+// â”€â”€â”€ Desktop Unified Options Trigger Button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function MoreOptionsBtn({ onOpenMenu, size = 30 }) {
     return (
         <button
@@ -290,12 +291,12 @@ function MoreOptionsBtn({ onOpenMenu, size = 30 }) {
     )
 }
 
-// ─── Cinematic Hero Card ──────────────────────────────────────────────────────
+// â”€â”€â”€ Cinematic Hero Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, dominantColor, isDark, onOpenMenu }) {
     const [hovered, setHovered] = useState(false)
     const isActive = currentSong?.id === song.id
     const imageUrl = getImageUrl(song)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
 
     const accentHex = dominantColor
         ? (adjustColorForTheme(dominantColor, isDark)?.hex || colors.accent)
@@ -329,26 +330,28 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
                 tabIndex={0}
                 aria-label={`Play ${song.name}`}
                 onKeyDown={e => e.key === 'Enter' && onPlay(song)}
+                onClick={() => onPlay(song)}
                 style={{
                     position: 'relative',
                     width: '100%',
                     height: '100%',
                     borderRadius: isMobile ? '20px' : '24px',
                     overflow: 'hidden',
-                    cursor: 'default',
-                    border: isActive ? `2px solid ${accentHex}` : undefined,
-                    transform: hovered ? 'translateY(-4px)' : 'translateY(0)',
+                    cursor: 'pointer',
+                    border: isActive ? `2px solid ${accentHex}` : '2px solid transparent',
+                    transform: hovered ? 'translateY(-6px)' : 'translateY(0)',
+                    boxShadow: hovered 
+                        ? (isDark ? '0 16px 36px rgba(0,0,0,0.5), 1px 2px 4px var(--ske-shadow)' : '0 16px 36px rgba(196,92,62,0.15), 1px 2px 4px var(--ske-shadow)') 
+                        : 'var(--shadow-ske-s)',
                     transition: 'all 380ms cubic-bezier(0.16, 1, 0.3, 1)',
                     animation: 'cardFadeIn 0.5s ease-out both',
                 }}
             >
                 {/* Artwork Area (Hotspot for playing) */}
                 <div
-                    onClick={() => onPlay(song)}
                     style={{
                         position: 'absolute',
                         inset: 0,
-                        cursor: 'pointer',
                     }}
                 >
                     {imageUrl && (
@@ -438,9 +441,8 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
                     )}
                 </div>
 
-                {/* Bottom Frosted Info Slate (Clicking text does not play) */}
+                {/* Bottom Frosted Info Slate */}
                 <div
-                    onClick={e => e.stopPropagation()}
                     style={{
                         position: 'absolute',
                         bottom: 0,
@@ -457,7 +459,8 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '12px',
-                        cursor: 'default',
+                        cursor: 'pointer',
+                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.06), var(--shadow-ske-xs)',
                     }}
                 >
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -488,9 +491,9 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
                     </div>
 
                     {/* Action Hotspots */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={e => e.stopPropagation()}>
                         {!isMobile && (
-                            <MoreOptionsBtn onOpenMenu={(e) => onOpenDesktopMenu(e, song)} size={36} />
+                            <MoreOptionsBtn onOpenMenu={(e) => { e.stopPropagation(); onOpenDesktopMenu(e, song); }} size={36} />
                         )}
                         {isMobile && (
                             <button
@@ -507,7 +510,7 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
                                 </svg>
                             </button>
                         )}
-                        <div onClick={() => onPlay(song)} style={{ cursor: 'pointer' }}>
+                        <div onClick={(e) => { e.stopPropagation(); onPlay(song); }} style={{ cursor: 'pointer' }}>
                             <PlayCircleBtn
                                 isActive={isActive}
                                 isPlaying={isPlaying}
@@ -523,7 +526,7 @@ function CinematicHeroCard({ song, onPlay, onOpenDesktopMenu, currentUser, curre
     )
 }
 
-// ─── Editorial Sidebar Row ─────────────────────────────────────────────────────
+// â”€â”€â”€ Editorial Sidebar Row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, success, dominantColor, isDark, onOpenMenu, isMobile }) {
     const [hovered, setHovered] = useState(false)
     const isActive = currentSong?.id === song.id
@@ -542,20 +545,29 @@ function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUs
             tabIndex={0}
             aria-label={`Play ${song.name}`}
             onKeyDown={e => e.key === 'Enter' && onPlay(song)}
+            onClick={() => onPlay(song)}
             style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '12px',
-                padding: '8px 10px',
+                padding: '10px 12px',
                 borderRadius: '12px',
                 background: isActive
-                    ? (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)')
+                    ? (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(196,92,62,0.05)')
                     : hovered
-                        ? (isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)')
+                        ? (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)')
                         : 'transparent',
-                borderLeft: isActive ? `3px solid ${accentHex}` : '3px solid transparent',
-                cursor: 'default',
-                transition: 'all 200ms ease',
+                borderLeft: isActive 
+                    ? `3px solid ${accentHex}` 
+                    : hovered
+                        ? `3px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}`
+                        : '3px solid transparent',
+                cursor: 'pointer',
+                transition: 'all 250ms cubic-bezier(0.16, 1, 0.3, 1)',
+                transform: hovered ? 'translateX(4px)' : 'translateX(0)',
+                boxShadow: hovered && !isActive
+                    ? (isDark ? 'inset 0 1px 0 rgba(255,255,255,0.03), 0 4px 12px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.03)')
+                    : 'none',
                 animation: 'rowSlideIn 0.3s ease-out both',
                 animationDelay: `${index * 0.05}s`,
             }}
@@ -576,7 +588,6 @@ function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUs
 
             {/* Thumbnail Hotspot for Play */}
             <div
-                onClick={() => onPlay(song)}
                 className="ske-art"
                 style={{
                     width: '44px',
@@ -585,7 +596,6 @@ function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUs
                     overflow: 'hidden',
                     position: 'relative',
                     flexShrink: 0,
-                    cursor: 'pointer',
                 }}
             >
                 {imageUrl ? (
@@ -608,8 +618,8 @@ function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUs
                 )}
             </div>
 
-            {/* Meta (Inert for play) */}
-            <div style={{ flex: 1, minWidth: 0 }} onClick={e => e.stopPropagation()}>
+            {/* Meta */}
+            <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{
                     fontFamily: fonts.primary,
                     fontWeight: 700,
@@ -648,14 +658,14 @@ function EditorialSidebarRow({ song, index, onPlay, onOpenDesktopMenu, currentUs
                         </svg>
                     </button>
                 ) : (
-                    <MoreOptionsBtn onOpenMenu={(e) => onOpenDesktopMenu(e, song)} size={28} />
+                    <MoreOptionsBtn onOpenMenu={(e) => { e.stopPropagation(); onOpenDesktopMenu(e, song); }} size={28} />
                 )}
             </div>
         </div>
     )
 }
 
-// ─── Mosaic Spotlight Card ───────────────────────────────────────────────────
+// â”€â”€â”€ Mosaic Spotlight Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function MosaicSpotlightCard({ song, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, dominantColor, isDark, onOpenMenu, isMobile }) {
     const [hovered, setHovered] = useState(false)
     const isActive = currentSong?.id === song.id
@@ -676,23 +686,28 @@ function MosaicSpotlightCard({ song, onPlay, onOpenDesktopMenu, currentUser, cur
             tabIndex={0}
             aria-label={`Play ${song.name}`}
             onKeyDown={e => e.key === 'Enter' && onPlay(song)}
+            onClick={() => onPlay(song)}
             style={{
                 height: '100%',
                 borderRadius: '24px',
                 overflow: 'hidden',
-                cursor: 'default',
+                cursor: 'pointer',
                 padding: '16px',
-                border: isActive ? `2px solid ${accentHex}` : undefined,
+                border: isActive ? `2px solid ${accentHex}` : '2px solid transparent',
+                transform: hovered ? 'translateY(-6px)' : 'translateY(0)',
+                boxShadow: hovered 
+                    ? (isDark ? '0 16px 36px rgba(0,0,0,0.5), 1px 2px 4px var(--ske-shadow)' : '0 16px 36px rgba(196,92,62,0.15), 1px 2px 4px var(--ske-shadow)') 
+                    : 'var(--shadow-ske-s)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
+                transition: 'all 380ms cubic-bezier(0.16, 1, 0.3, 1)',
             }}
         >
-            {/* Artwork Backdrop (Play hotspot) */}
+            {/* Artwork Backdrop */}
             <div
-                onClick={() => onPlay(song)}
                 style={{
-                    position: 'absolute', inset: 0, cursor: 'pointer', zIndex: -1,
+                    position: 'absolute', inset: 0, zIndex: -1,
                 }}
             >
                 {imageUrl && (
@@ -755,8 +770,8 @@ function MosaicSpotlightCard({ song, onPlay, onOpenDesktopMenu, currentUser, cur
                 />
             </div>
 
-            {/* Bottom meta (Inert) */}
-            <div onClick={e => e.stopPropagation()}>
+            {/* Bottom meta */}
+            <div>
                 {isActive && isPlaying && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                         <NowPlayingBars color={accentHex} size={10} />
@@ -788,12 +803,12 @@ function MosaicSpotlightCard({ song, onPlay, onOpenDesktopMenu, currentUser, cur
     )
 }
 
-// ─── Mosaic Standard Card ────────────────────────────────────────────────────
-function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, success, onOpenMenu }) {
+// â”€â”€â”€ Mosaic Standard Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, success, onOpenMenu, isDark }) {
     const [hovered, setHovered] = useState(false)
     const isActive = currentSong?.id === song.id
     const imageUrl = getImageUrl(song)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
     const accentHex = colors.accent
 
     return (
@@ -804,20 +819,26 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
             tabIndex={0}
             aria-label={`Play ${song.name}`}
             onKeyDown={e => e.key === 'Enter' && onPlay(song)}
+            onClick={() => onPlay(song)}
             style={{
                 display: 'flex',
                 flexDirection: 'column',
                 padding: '12px',
                 borderRadius: '20px',
-                cursor: 'default',
-                border: isActive ? `2px solid ${accentHex}` : undefined,
+                cursor: 'pointer',
+                border: isActive ? `2px solid ${accentHex}` : '2px solid transparent',
+                transform: hovered ? 'translateY(-5px)' : 'translateY(0)',
+                boxShadow: hovered 
+                    ? (isDark ? '0 12px 28px rgba(0,0,0,0.45), 1px 2px 4px var(--ske-shadow)' : '0 12px 28px rgba(196,92,62,0.12), 1px 2px 4px var(--ske-shadow)') 
+                    : 'var(--shadow-ske-xs)',
+                background: hovered ? 'var(--color-overlay)' : 'transparent',
+                transition: 'all 300ms cubic-bezier(0.16, 1, 0.3, 1)',
                 animation: 'cardFadeIn 0.4s ease-out both',
                 animationDelay: `${index * 0.04}s`,
             }}
         >
             {/* Artwork Play hotspot */}
             <div
-                onClick={() => onPlay(song)}
                 className="ske-art"
                 style={{
                     position: 'relative',
@@ -826,7 +847,6 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
                     borderRadius: '12px',
                     overflow: 'hidden',
                     marginBottom: '10px',
-                    cursor: 'pointer',
                 }}
             >
                 {imageUrl ? (
@@ -882,9 +902,8 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
                 )}
             </div>
 
-            {/* Info row (Inert for play) */}
+            {/* Info row */}
             <div
-                onClick={e => e.stopPropagation()}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', minWidth: 0 }}
             >
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -919,7 +938,7 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
                     display: 'flex', gap: '4px', alignItems: 'center',
                     opacity: hovered || isMobile ? 1 : 0,
                     transition: 'opacity 0.2s ease',
-                }}>
+                }} onClick={e => e.stopPropagation()}>
                     {isMobile ? (
                         <button onClick={() => onOpenMenu(song)} style={{ color: 'var(--color-ink-muted)' }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -927,7 +946,7 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
                             </svg>
                         </button>
                     ) : (
-                        <MoreOptionsBtn onOpenMenu={(e) => onOpenDesktopMenu(e, song)} size={26} />
+                        <MoreOptionsBtn onOpenMenu={(e) => { e.stopPropagation(); onOpenDesktopMenu(e, song); }} size={26} />
                     )}
                 </div>
             </div>
@@ -935,12 +954,12 @@ function MosaicStandardCard({ song, index, onPlay, onOpenDesktopMenu, currentUse
     )
 }
 
-// ─── Premium Carousel Card ─────────────────────────────────────────────────────
-function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, success, onOpenMenu }) {
+// â”€â”€â”€ Premium Carousel Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, currentSong, isPlaying, colors, fonts, success, onOpenMenu, isDark }) {
     const [hovered, setHovered] = useState(false)
     const isActive = currentSong?.id === song.id
     const imageUrl = getImageUrl(song)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
     const accentHex = colors.accent
 
     return (
@@ -951,23 +970,29 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
             tabIndex={0}
             aria-label={`Play ${song.name}`}
             onKeyDown={e => e.key === 'Enter' && onPlay(song)}
+            onClick={() => onPlay(song)}
             style={{
                 flexShrink: 0,
                 width: isMobile ? '144px' : 'clamp(140px, 16vw, 180px)',
                 padding: '12px',
                 borderRadius: '20px',
-                cursor: 'default',
+                cursor: 'pointer',
                 scrollSnapAlign: 'start',
                 display: 'flex',
                 flexDirection: 'column',
-                border: isActive ? `2px solid ${accentHex}` : undefined,
+                border: isActive ? `2px solid ${accentHex}` : '2px solid transparent',
+                transform: hovered ? 'translateY(-5px)' : 'translateY(0)',
+                boxShadow: hovered 
+                    ? (isDark ? '0 12px 28px rgba(0,0,0,0.45), 1px 2px 4px var(--ske-shadow)' : '0 12px 28px rgba(196,92,62,0.12), 1px 2px 4px var(--ske-shadow)') 
+                    : 'var(--shadow-ske-xs)',
+                background: hovered ? 'var(--color-overlay)' : 'transparent',
+                transition: 'all 300ms cubic-bezier(0.16, 1, 0.3, 1)',
                 animation: 'cardFadeIn 0.4s ease-out both',
                 animationDelay: `${index * 0.05}s`,
             }}
         >
             {/* Artwork wrapper with play hotspot */}
             <div
-                onClick={() => onPlay(song)}
                 className="ske-art"
                 style={{
                     position: 'relative',
@@ -976,7 +1001,6 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
                     borderRadius: '12px',
                     overflow: 'hidden',
                     marginBottom: '10px',
-                    cursor: 'pointer',
                 }}
             >
                 {imageUrl ? (
@@ -1032,9 +1056,8 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
                 )}
             </div>
 
-            {/* Info row (Inert click) */}
+            {/* Info row */}
             <div
-                onClick={e => e.stopPropagation()}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', minWidth: 0 }}
             >
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -1069,7 +1092,7 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
                     display: 'flex', gap: '4px', alignItems: 'center',
                     opacity: hovered || isMobile ? 1 : 0,
                     transition: 'opacity 0.2s ease',
-                }}>
+                }} onClick={e => e.stopPropagation()}>
                     {isMobile ? (
                         <button onClick={() => onOpenMenu(song)} style={{ color: 'var(--color-ink-muted)' }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -1077,7 +1100,7 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
                             </svg>
                         </button>
                     ) : (
-                        <MoreOptionsBtn onOpenMenu={(e) => onOpenDesktopMenu(e, song)} size={24} />
+                        <MoreOptionsBtn onOpenMenu={(e) => { e.stopPropagation(); onOpenDesktopMenu(e, song); }} size={24} />
                     )}
                 </div>
             </div>
@@ -1085,10 +1108,10 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
     )
 }
 
-// ─── DiscoverSection Export ───────────────────────────────────────────────────
+// â”€â”€â”€ DiscoverSection Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function DiscoverSection({ songs, loading, featured = false, layout, onPlaySong, onAddToQueue }) {
     const { colors, fonts, isDark } = useTheme()
-    const { currentSong, isPlaying, playlists, addSongToPlaylist, createPlaylist, dominantColor } = usePlayer()
+    const { currentSong, isPlaying, playlists, addSongToPlaylist, createPlaylist, dominantColor, likedSongIds, toggleLikeSong } = usePlayer()
     const { success, error: toastError } = useToast()
     const [activePlaylistSong, setActivePlaylistSong] = useState(null)
     const [activeMenuSong, setActiveMenuSong] = useState(null)
@@ -1096,6 +1119,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
     const [newPlaylistNameInModal, setNewPlaylistNameInModal] = useState('')
     const [isCreatingPlaylistLoading, setIsCreatingPlaylistLoading] = useState(false)
     const currentUser = encryptedGetItem('saafy_user', null)
+    const [activeSidebarTab, setActiveSidebarTab] = useState('trending')
 
     // Carousel Drag-to-Scroll Refs & State
     const scrollRef = useRef(null)
@@ -1104,7 +1128,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
     const startX = useRef(0)
     const scrollLeftVal = useRef(0)
     const hasMoved = useRef(false)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
 
     // Desktop Options Context Dropdown State
     const [desktopMenuSong, setDesktopMenuSong] = useState(null)
@@ -1171,7 +1195,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
         }
     }, [songs, loading])
 
-    // ── Open desktop menu ──
+    // â”€â”€ Open desktop menu â”€â”€
     const handleOpenDesktopMenu = (e, song) => {
         e.stopPropagation()
         const rect = e.currentTarget.getBoundingClientRect()
@@ -1188,7 +1212,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
         setDesktopMenuSong(song)
     }
 
-    // ── Loading States ──
+    // â”€â”€ Loading States â”€â”€
     if (loading && layout === 'grid') {
         return (
             <div style={{
@@ -1262,7 +1286,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
 
     let content = null
 
-    // ── GRID LAYOUT — Mosaic Discovery Grid ──────────────────────────────────
+    // â”€â”€ GRID LAYOUT â€” Mosaic Discovery Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (layout === 'grid') {
         const [spotlight, ...rest] = songs
         content = (
@@ -1276,7 +1300,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                     gap: isMobile ? '12px' : '24px',
                     padding: '4px 0',
                 }}>
-                    {/* Spotlight card (2×2) — desktop only */}
+                    {/* Spotlight card (2Ã—2) â€” desktop only */}
                     {!isMobile && spotlight && (
                         <div style={{ gridColumn: 'span 2', gridRow: 'span 2' }}>
                             <MosaicSpotlightCard song={spotlight} {...sharedProps} />
@@ -1301,9 +1325,18 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
             </>
         )
 
-        // ── FEATURED LAYOUT — Cinematic Editorial Stage ───────────────────────────
+        // â”€â”€ FEATURED LAYOUT â€” Cinematic Editorial Stage â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     } else if (featured && songs.length >= 5) {
-        const [hero, ...rest] = songs.slice(0, 8)
+        const [hero, ...rest] = songs
+        const halfLength = Math.ceil(rest.length / 2)
+        
+        const sidebarSongs = activeSidebarTab === 'trending'
+            ? rest.slice(0, halfLength).slice(0, currentSong && isPlaying ? 5 : 6)
+            : rest.slice(halfLength).slice(0, currentSong && isPlaying ? 5 : 6)
+
+        const mobileSidebarSongs = activeSidebarTab === 'trending'
+            ? rest.slice(0, halfLength).slice(0, 5)
+            : rest.slice(halfLength).slice(0, 5)
 
         if (isMobile) {
             content = (
@@ -1314,8 +1347,64 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                             <CinematicHeroCard song={hero} {...sharedProps} />
                         </div>
 
+                        {/* Mobile Segmented Switcher */}
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+                            borderRadius: '10px',
+                            padding: '3px',
+                            gap: '4px',
+                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+                        }}>
+                            <button
+                                onClick={() => setActiveSidebarTab('trending')}
+                                style={{
+                                    flex: 1,
+                                    border: 'none',
+                                    background: activeSidebarTab === 'trending' 
+                                        ? (isDark ? 'rgba(255,255,255,0.08)' : '#fff') 
+                                        : 'transparent',
+                                    color: activeSidebarTab === 'trending' ? colors.accent : 'var(--color-ink-muted)',
+                                    fontFamily: fonts.mono,
+                                    fontSize: '0.65rem',
+                                    fontWeight: activeSidebarTab === 'trending' ? 800 : 600,
+                                    letterSpacing: '0.06em',
+                                    textTransform: 'uppercase',
+                                    padding: '6px 12px',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                                }}
+                            >
+                                Trending
+                            </button>
+                            <button
+                                onClick={() => setActiveSidebarTab('discover')}
+                                style={{
+                                    flex: 1,
+                                    border: 'none',
+                                    background: activeSidebarTab === 'discover' 
+                                        ? (isDark ? 'rgba(255,255,255,0.08)' : '#fff') 
+                                        : 'transparent',
+                                    color: activeSidebarTab === 'discover' ? colors.accent : 'var(--color-ink-muted)',
+                                    fontFamily: fonts.mono,
+                                    fontSize: '0.65rem',
+                                    fontWeight: activeSidebarTab === 'discover' ? 800 : 600,
+                                    letterSpacing: '0.06em',
+                                    textTransform: 'uppercase',
+                                    padding: '6px 12px',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                                }}
+                            >
+                                Discover More
+                            </button>
+                        </div>
+
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {rest.slice(0, 5).map((song, i) => (
+                            {mobileSidebarSongs.map((song, i) => (
                                 <EditorialSidebarRow
                                     key={song.id}
                                     song={song}
@@ -1355,37 +1444,72 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                                 boxSizing: 'border-box',
                             }}
                         >
-                            {/* Head Label */}
+                            {/* Segmented Tab Switcher */}
                             <div style={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: '10px',
+                                background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+                                borderRadius: '10px',
+                                padding: '3px',
+                                gap: '4px',
                                 marginBottom: '16px',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+                                position: 'relative',
                             }}>
-                                <span className="ske-pill" style={{
-                                    fontFamily: fonts.mono,
-                                    fontSize: '0.62rem',
-                                    fontWeight: 700,
-                                    color: colors.accent,
-                                    padding: '4px 10px',
-                                    borderRadius: '8px',
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    background: 'var(--color-overlay)',
-                                    border: '1px solid var(--color-border)',
-                                    boxShadow: 'var(--shadow-ske-xs)',
-                                }}>Trending</span>
-                                <span style={{
-                                    fontFamily: fonts.mono,
-                                    fontSize: '0.62rem',
-                                    color: 'var(--color-ink-muted)',
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                }}>Discover More</span>
+                                <button
+                                    onClick={() => setActiveSidebarTab('trending')}
+                                    style={{
+                                        flex: 1,
+                                        border: 'none',
+                                        background: activeSidebarTab === 'trending' 
+                                            ? (isDark ? 'rgba(255,255,255,0.08)' : '#fff') 
+                                            : 'transparent',
+                                        color: activeSidebarTab === 'trending' ? colors.accent : 'var(--color-ink-muted)',
+                                        fontFamily: fonts.mono,
+                                        fontSize: '0.65rem',
+                                        fontWeight: activeSidebarTab === 'trending' ? 800 : 600,
+                                        letterSpacing: '0.06em',
+                                        textTransform: 'uppercase',
+                                        padding: '6px 12px',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                                        boxShadow: activeSidebarTab === 'trending' 
+                                            ? (isDark ? '0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 2px 8px rgba(0,0,0,0.06)')
+                                            : 'none',
+                                    }}
+                                >
+                                    Trending
+                                </button>
+                                <button
+                                    onClick={() => setActiveSidebarTab('discover')}
+                                    style={{
+                                        flex: 1,
+                                        border: 'none',
+                                        background: activeSidebarTab === 'discover' 
+                                            ? (isDark ? 'rgba(255,255,255,0.08)' : '#fff') 
+                                            : 'transparent',
+                                        color: activeSidebarTab === 'discover' ? colors.accent : 'var(--color-ink-muted)',
+                                        fontFamily: fonts.mono,
+                                        fontSize: '0.65rem',
+                                        fontWeight: activeSidebarTab === 'discover' ? 800 : 600,
+                                        letterSpacing: '0.06em',
+                                        textTransform: 'uppercase',
+                                        padding: '6px 12px',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                                        boxShadow: activeSidebarTab === 'discover' 
+                                            ? (isDark ? '0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 2px 8px rgba(0,0,0,0.06)')
+                                            : 'none',
+                                    }}
+                                >
+                                    Discover More
+                                </button>
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
-                                {rest.slice(0, currentSong && isPlaying ? 5 : 6).map((song, i) => (
+                                {sidebarSongs.map((song, i) => (
                                     <EditorialSidebarRow
                                         key={song.id}
                                         song={song}
@@ -1437,7 +1561,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
             )
         }
 
-        // ── CAROUSEL LAYOUT — Premium Horizontal Scroll ───────────────────────────
+        // â”€â”€ CAROUSEL LAYOUT â€” Premium Horizontal Scroll â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     } else {
         content = (
             <>
@@ -1535,7 +1659,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
         <>
             {content}
 
-            {/* ── Playlist Selection Modal ── */}
+            {/* â”€â”€ Playlist Selection Modal â”€â”€ */}
             {activePlaylistSong && (
                 <div
                     style={{
@@ -1601,7 +1725,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
 
                         {/* Playlists List */}
                         <div style={{ maxHeight: '240px', overflowY: 'auto', paddingRight: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {playlists.length === 0 ? (
+                            {playlists.filter(p => !p.isLikedSongs).length === 0 ? (
                                 <div style={{ padding: '24px 16px', textAlign: 'center', borderRadius: '16px', background: colors.paperDark, border: `1px dashed ${colors.rule}`, color: colors.inkLight, fontSize: '0.85rem' }}>
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ margin: '0 auto 10px', opacity: 0.6 }}>
                                         <path d="M9 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8" />
@@ -1610,7 +1734,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                                     No playlists found.<br />Create one below to start!
                                 </div>
                             ) : (
-                                playlists.map((playlist) => {
+                                playlists.filter(p => !p.isLikedSongs).map((playlist) => {
                                     const hasSong = playlist.songs?.some(s => s.id === activePlaylistSong.id)
                                     return (
                                         <button
@@ -1756,7 +1880,7 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                 </div>
             )}
 
-            {/* ── Desktop Inline Action Dropdown Menu ── */}
+            {/* â”€â”€ Desktop Inline Action Dropdown Menu â”€â”€ */}
             {!isMobile && desktopMenuSong && createPortal(
                 <div
                     style={{
@@ -1835,12 +1959,29 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                                 Add to Playlist
                             </button>
                         )}
+                        {currentUser && (
+                            <button
+                                onClick={() => { toggleLikeSong(desktopMenuSong); setDesktopMenuSong(null) }}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '8px',
+                                    padding: '8px 10px', borderRadius: '8px',
+                                    width: '100%', textAlign: 'left',
+                                    fontFamily: fonts.primary, fontSize: '0.82rem',
+                                    cursor: 'pointer', color: likedSongIds.has(String(desktopMenuSong.id)) ? '#FF4F6C' : 'var(--color-ink)',
+                                }}
+                                onMouseEnter={e => e.currentTarget.style.background = 'var(--color-paper-dark)'}
+                                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                            >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill={likedSongIds.has(String(desktopMenuSong.id)) ? '#FF4F6C' : 'none'} stroke={likedSongIds.has(String(desktopMenuSong.id)) ? '#FF4F6C' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                {likedSongIds.has(String(desktopMenuSong.id)) ? 'Remove Liked' : 'Like Song'}
+                            </button>
+                        )}
                     </div>
                 </div>,
                 document.body
             )}
 
-            {/* ── Mobile Actions Bottom Sheet ── */}
+            {/* â”€â”€ Mobile Actions Bottom Sheet â”€â”€ */}
             {isMobile && activeMenuSong && createPortal(
                 <div
                     style={{
@@ -1929,6 +2070,17 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                                         <line x1="19" y1="15" x2="19" y2="21" /><line x1="16" y1="18" x2="22" y2="18" />
                                     </svg>
                                     Add to Playlist
+                                </button>
+                            )}
+                            {currentUser && (
+                                <button
+                                    onClick={() => { toggleLikeSong(activeMenuSong); setActiveMenuSong(null) }}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 12px', width: '100%', background: 'transparent', border: 'none', borderRadius: '12px', cursor: 'pointer', color: likedSongIds.has(String(activeMenuSong.id)) ? '#FF4F6C' : colors.ink, fontFamily: fonts.primary, fontSize: '0.9rem', textAlign: 'left', transition: 'background 0.2s' }}
+                                    onMouseEnter={e => e.currentTarget.style.background = colors.paperDark}
+                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                >
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill={likedSongIds.has(String(activeMenuSong.id)) ? '#FF4F6C' : 'none'} stroke={likedSongIds.has(String(activeMenuSong.id)) ? '#FF4F6C' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                    {likedSongIds.has(String(activeMenuSong.id)) ? 'Remove Liked' : 'Like Song'}
                                 </button>
                             )}
                         </div>

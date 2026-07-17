@@ -1,3 +1,4 @@
+﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
@@ -6,6 +7,7 @@ import SongList from './SongList'
 import MetadataTaggerModal from './MetadataTaggerModal'
 
 export default function LocalMusicPlayer() {
+    const { isMobile, isTiny } = useResponsive()
     const { colors, fonts, isDark } = useTheme()
     const { playSong, addToQueue } = usePlayer()
 
@@ -170,14 +172,14 @@ export default function LocalMusicPlayer() {
                 minHeight: '100vh',
                 backgroundColor: colors.paper,
                 color: colors.ink,
-                padding: '40px 20px',
+                padding: isMobile ? 'clamp(80px,18vw,96px) 16px 40px' : 'clamp(88px,10vw,100px) clamp(20px,4vw,40px) 60px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 textAlign: 'center'
             }}>
                 <div>
-                    <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '12px' }}>
+                    <h1 style={{ fontSize: isMobile ? '1.5rem' : '2rem', fontWeight: '700', marginBottom: '12px' }}>
                         Desktop App Only
                     </h1>
                     <p style={{ color: colors.inkMuted, fontSize: '16px' }}>
@@ -193,21 +195,21 @@ export default function LocalMusicPlayer() {
             minHeight: '100vh',
             backgroundColor: colors.paper,
             color: colors.ink,
-            padding: '40px 20px',
+            padding: isMobile ? 'clamp(80px,18vw,96px) 16px 40px' : 'clamp(88px,10vw,100px) clamp(20px,4vw,40px) 60px',
             fontFamily: fonts.primary
         }}>
             <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
                 {/* Header */}
                 <div style={{ marginBottom: '40px' }}>
                     <h1 style={{
-                        fontSize: '48px',
+                        fontSize: isTiny ? '1.8rem' : isMobile ? '2.2rem' : 'clamp(2rem,5vw,3rem)',
                         fontWeight: '700',
                         fontFamily: fonts.display,
                         marginBottom: '12px'
                     }}>
                         Local Music
                     </h1>
-                    <p style={{ color: colors.inkMuted, fontSize: '16px', marginBottom: '20px' }}>
+                    <p style={{ color: colors.inkMuted, fontSize: isMobile ? '0.9rem' : '1rem', marginBottom: '16px' }}>
                         Play music files from your computer
                     </p>
 
@@ -270,7 +272,7 @@ export default function LocalMusicPlayer() {
                                     opacity: isScanning ? 0.5 : 1
                                 }}
                             >
-                                🔄 Rescan
+                                ðŸ”„ Rescan
                             </button>
                         )}
 
@@ -398,7 +400,7 @@ export default function LocalMusicPlayer() {
                                     color: colors.inkMuted,
                                     fontFamily: fonts.mono
                                 }}>
-                                    📁 {folder}
+                                    ðŸ“ {folder}
                                 </div>
                             ))}
                         </div>
@@ -439,7 +441,7 @@ export default function LocalMusicPlayer() {
                         padding: '60px 20px',
                         color: colors.inkMuted
                     }}>
-                        <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎵</div>
+                        <div style={{ fontSize: isTiny ? '1.8rem' : isMobile ? '2.2rem' : 'clamp(2rem,5vw,3rem)', marginBottom: '16px' }}>ðŸŽµ</div>
                         <h3 style={{ fontSize: '20px', fontWeight: '600', marginBottom: '8px' }}>
                             No local music yet
                         </h3>
@@ -460,3 +462,4 @@ export default function LocalMusicPlayer() {
         </div>
     )
 }
+

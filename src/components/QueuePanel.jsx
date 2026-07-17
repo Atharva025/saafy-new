@@ -1,21 +1,24 @@
 import { useState, useRef, useEffect } from 'react'
 import { usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
+import { useToast } from '@/context/ToastContext'
 import { formatDuration } from '@/lib/utils'
+import { useResponsive } from '@/hooks/useResponsive'
 import Tooltip from './Tooltip'
 import { X, Music, Play, Trash2, Clock, GripVertical } from 'lucide-react'
 
 export default function QueuePanel({ isOpen, onClose }) {
     const { colors, fonts, isDark } = useTheme()
-    const { queue, currentSong, playSong, removeFromQueue, reorderQueue } = usePlayer()
+    const { queue, currentSong, playSong, removeFromQueue, reorderQueue, clearQueue } = usePlayer()
+    const toast = useToast()
     const panelRef = useRef(null)
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+    const { isMobile } = useResponsive()
 
     const [draggedIndex, setDraggedIndex] = useState(null)
     const [dragOverIndex, setDragOverIndex] = useState(null)
 
     // Calculate total duration of all songs in queue (including current song)
-    const totalDuration = queue.reduce((total, song) => total + (Number(song.duration) || 0), 0) +
+    const totalDuration = (Array.isArray(queue) ? queue.reduce((total, song) => total + (Number(song.duration) || 0), 0) : 0) +
         (currentSong ? (Number(currentSong.duration) || 0) : 0)
 
     useEffect(() => {
@@ -91,7 +94,7 @@ export default function QueuePanel({ isOpen, onClose }) {
                 bottom: isMobile ? 0 : '96px',
                 width: isMobile ? '100%' : 'min(90vw, 390px)',
                 maxWidth: isMobile ? '100%' : '390px',
-                maxHeight: isMobile ? 'calc(100vh - 80px)' : 'calc(100vh - 120px)',
+                maxHeight: isMobile ? 'calc(100dvh - 80px)' : 'calc(100vh - 120px)',
                 background: isDark
                     ? 'linear-gradient(135deg, rgba(26, 22, 20, 0.90) 0%, rgba(37, 34, 32, 0.90) 100%)'
                     : 'linear-gradient(135deg, rgba(253, 251, 249, 0.92) 0%, rgba(245, 242, 235, 0.92) 100%)',
@@ -140,8 +143,8 @@ export default function QueuePanel({ isOpen, onClose }) {
                             gap: '6px',
                             flexWrap: 'wrap',
                         }}>
-                            <span>{(queue.length + (currentSong ? 1 : 0))} track{(queue.length + (currentSong ? 1 : 0)) !== 1 ? 's' : ''}</span>
-                            {(queue.length > 0 || currentSong) && (
+                            <span>{Array.isArray(queue) ? (queue.length + (currentSong ? 1 : 0)) : (currentSong ? 1 : 0)} track{(Array.isArray(queue) ? (queue.length + (currentSong ? 1 : 0)) : (currentSong ? 1 : 0)) !== 1 ? 's' : ''}</span>
+                            {((Array.isArray(queue) && queue.length > 0) || currentSong) && (
                                 <>
                                     <span style={{ opacity: 0.5 }}>•</span>
                                     <span style={{
@@ -156,17 +159,54 @@ export default function QueuePanel({ isOpen, onClose }) {
                             )}
                         </div>
                     </div>
-                    <button
-                        onClick={onClose}
-                        className="icon-btn"
-                        style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                        }}
-                    >
-                        <X size={16} />
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {Array.isArray(queue) && queue.length > 0 && (
+                            <button
+                                onClick={() => {
+                                    clearQueue()
+                                    toast.info('Queue cleared successfully')
+                                }}
+                                style={{
+                                    border: 'none',
+                                    background: isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)',
+                                    color: '#EF4444',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    fontFamily: fonts.mono,
+                                    padding: '6px 12px',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = 'rgba(239, 68, 68, 0.25)'
+                                    e.currentTarget.style.transform = 'scale(1.02)'
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)'
+                                    e.currentTarget.style.transform = 'scale(1)'
+                                }}
+                                title="Clear all tracks from queue"
+                            >
+                                <Trash2 size={12} />
+                                Clear
+                            </button>
+                        )}
+                        <button
+                            onClick={onClose}
+                            className="icon-btn"
+                            style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: '8px',
+                            }}
+                        >
+                            <X size={16} />
+                        </button>
+                    </div>
                 </div>
 
                 {/* Queue List Scrolling Body */}
@@ -299,7 +339,7 @@ export default function QueuePanel({ isOpen, onClose }) {
                             fontWeight: 700,
                         }}>Next Up</div>
 
-                        {queue.length === 0 ? (
+                        {(!Array.isArray(queue) || queue.length === 0) ? (
                             <div style={{
                                 display: 'flex',
                                 flexDirection: 'column',
@@ -333,7 +373,7 @@ export default function QueuePanel({ isOpen, onClose }) {
                             </div>
                         ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                {queue.map((song, index) => {
+                                {Array.isArray(queue) && queue.map((song, index) => {
                                     // Use highest quality image available
                                     const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
                                         song.image?.[1]?.link || song.image?.[1]?.url ||
