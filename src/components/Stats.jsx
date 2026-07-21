@@ -219,6 +219,278 @@ export default function Stats() {
         return Math.max(...analytics.trend.map(t => t.count), 1)
     }, [analytics])
 
+    // ============================================================================
+    // SAAFY WRAPPED STATE & ACTIONS
+    // ============================================================================
+    const [showWrapped, setShowWrapped] = useState(false)
+    const [wrappedSlide, setWrappedSlide] = useState(0)
+
+    const exportWrappedCard = (topSong, topArtist, totalMinutes) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 800
+        canvas.height = 1000
+        const ctx = canvas.getContext('2d')
+
+        // Gradient background
+        const grad = ctx.createLinearGradient(0, 0, 0, 1000)
+        grad.addColorStop(0, '#1E1B18')
+        grad.addColorStop(0.5, '#2D1E1B')
+        grad.addColorStop(1, '#1A0E18')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, 800, 1000)
+
+        // Glow effects
+        ctx.beginPath()
+        ctx.arc(100, 150, 200, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255, 81, 47, 0.08)'
+        ctx.fill()
+
+        ctx.beginPath()
+        ctx.arc(700, 850, 300, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(221, 36, 118, 0.06)'
+        ctx.fill()
+
+        // Text content
+        ctx.fillStyle = '#FF512F'
+        ctx.font = 'bold 36px sans-serif'
+        ctx.fillText('SAAFY', 80, 100)
+
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = 'bold 54px sans-serif'
+        ctx.fillText('YOUR MUSIC YEAR', 80, 170)
+
+        ctx.fillStyle = '#DD2476'
+        ctx.font = 'bold 54px sans-serif'
+        ctx.fillText('IN REVIEW', 80, 240)
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(80, 300)
+        ctx.lineTo(720, 300)
+        ctx.stroke()
+
+        // Stats
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = '300 24px sans-serif'
+        ctx.fillText('TOTAL LISTENING TIME', 80, 380)
+        ctx.fillStyle = '#FF512F'
+        ctx.font = 'bold 72px sans-serif'
+        ctx.fillText(`${totalMinutes} MINS`, 80, 460)
+
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = '300 24px sans-serif'
+        ctx.fillText('YOUR TOP ARTIST', 80, 560)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = 'bold 56px sans-serif'
+        ctx.fillText(topArtist.toUpperCase(), 80, 630)
+
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = '300 24px sans-serif'
+        ctx.fillText('YOUR TOP TRACK', 80, 730)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = 'bold 44px sans-serif'
+        ctx.fillText(topSong.toUpperCase(), 80, 790)
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)'
+        ctx.beginPath()
+        ctx.moveTo(80, 870)
+        ctx.lineTo(720, 870)
+        ctx.stroke()
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+        ctx.font = '18px sans-serif'
+        ctx.fillText('PLAYED WITH STUDIO DSP ENGINE', 80, 920)
+
+        const link = document.createElement('a')
+        link.download = 'saafy-wrapped.png'
+        link.href = canvas.toDataURL('image/png')
+        link.click()
+    }
+
+    const renderWrappedOverlay = () => {
+        if (!showWrapped || !analytics) return null
+
+        const totalMinutes = Math.round((analytics.totalMinutes || 0))
+        const topSongName = analytics.topSongs?.[0]?.songName || 'Unknown Track'
+        const topArtistName = analytics.topArtists?.[0]?.artistName || 'Unknown Artist'
+
+        const slides = [
+            // Slide 0: Intro
+            <div style={{ textAlign: 'center', animation: 'scaleUp 0.6s ease' }}>
+                <div style={{ fontSize: '1rem', color: colors.accent, fontWeight: 700, letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '16px' }}>SAAFY WRAPPED</div>
+                <h1 style={{ fontSize: 'clamp(2rem, 8vw, 4.5rem)', fontWeight: 900, lineHeight: 1.1, color: '#fff', marginBottom: '24px', textShadow: '0 0 30px rgba(255, 81, 47, 0.4)' }}>
+                    YOUR YEAR<br/>IN MUSIC
+                </h1>
+                <p style={{ fontSize: '1.1rem', color: colors.inkLight, maxWidth: '460px', margin: '0 auto 40px', lineHeight: 1.6 }}>
+                    Let's take a premium look at the soundtracks and artists that defined your journey.
+                </p>
+                <button
+                    onClick={() => setWrappedSlide(1)}
+                    className="ske-raised"
+                    style={{ padding: '16px 36px', borderRadius: '30px', background: colors.accent, color: '#fff', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer', transition: 'all 0.2s' }}
+                >
+                    Reveal My Review
+                </button>
+            </div>,
+
+            // Slide 1: Minutes
+            <div style={{ textAlign: 'center', animation: 'scaleUp 0.6s ease' }}>
+                <div style={{ fontSize: '1.2rem', color: colors.inkLight, marginBottom: '20px' }}>You spent a lot of time together...</div>
+                <div style={{ fontSize: 'clamp(4rem, 12vw, 8rem)', fontWeight: 900, color: colors.accent, textShadow: '0 0 40px rgba(255, 81, 47, 0.5)', lineHeight: 1 }}>
+                    {totalMinutes}
+                </div>
+                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#fff', marginTop: '16px', letterSpacing: '1px' }}>MINUTES OF PLAYTIME</div>
+                <p style={{ fontSize: '1.1rem', color: colors.inkMuted, maxWidth: '400px', margin: '20px auto 40px', lineHeight: 1.6 }}>
+                    That's equivalent to {Math.round(totalMinutes / 60)} hours of audiophile streaming.
+                </p>
+                <button
+                    onClick={() => setWrappedSlide(2)}
+                    style={{ padding: '12px 30px', borderRadius: '20px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${colors.rule}`, fontWeight: 600, cursor: 'pointer' }}
+                >
+                    Who was your companion?
+                </button>
+            </div>,
+
+            // Slide 2: Top Artist
+            <div style={{ textAlign: 'center', animation: 'scaleUp 0.6s ease' }}>
+                <div style={{ fontSize: '1.2rem', color: colors.inkLight, marginBottom: '20px' }}>Your companion through every mood...</div>
+                <div style={{ fontSize: 'clamp(2.5rem, 8vw, 5.5rem)', fontWeight: 900, color: '#fff', textShadow: '0 0 30px rgba(255,255,255,0.1)', lineHeight: 1.1 }}>
+                    {topArtistName}
+                </div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: colors.accent, marginTop: '20px', letterSpacing: '1px' }}>WAS YOUR TOP ARTIST</div>
+                <p style={{ fontSize: '1.1rem', color: colors.inkMuted, maxWidth: '400px', margin: '20px auto 40px', lineHeight: 1.6 }}>
+                    Their tunes kept you moving, thinking, and relaxed.
+                </p>
+                <button
+                    onClick={() => setWrappedSlide(3)}
+                    style={{ padding: '12px 30px', borderRadius: '20px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${colors.rule}`, fontWeight: 600, cursor: 'pointer' }}
+                >
+                    And your signature track?
+                </button>
+            </div>,
+
+            // Slide 3: Top Song
+            <div style={{ textAlign: 'center', animation: 'scaleUp 0.6s ease' }}>
+                <div style={{ fontSize: '1.2rem', color: colors.inkLight, marginBottom: '20px' }}>The anthem that stayed on repeat...</div>
+                <div style={{ fontSize: 'clamp(2rem, 7vw, 4.5rem)', fontWeight: 900, color: '#fff', textShadow: '0 0 35px rgba(255, 81, 47, 0.3)', lineHeight: 1.2, maxWidth: '650px', margin: '0 auto' }}>
+                    "{topSongName}"
+                </div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: colors.accent, marginTop: '20px', letterSpacing: '1px' }}>YOUR #1 PLAYED SONG</div>
+                <p style={{ fontSize: '1.1rem', color: colors.inkMuted, maxWidth: '400px', margin: '20px auto 40px', lineHeight: 1.6 }}>
+                    Played over and over again, with studio-grade convolution filter DSP enabled.
+                </p>
+                <button
+                    onClick={() => setWrappedSlide(4)}
+                    style={{ padding: '12px 30px', borderRadius: '20px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${colors.rule}`, fontWeight: 600, cursor: 'pointer' }}
+                >
+                    Get your summary card
+                </button>
+            </div>,
+
+            // Slide 4: Summary Poster
+            <div style={{ textAlign: 'center', animation: 'scaleUp 0.6s ease' }}>
+                <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#fff', marginBottom: '24px' }}>Your Listening Signature</h2>
+                
+                {/* Poster Preview Card */}
+                <div className="ske-card ske-textured" style={{
+                    width: '320px',
+                    margin: '0 auto 30px',
+                    padding: '30px 24px',
+                    borderRadius: '24px',
+                    background: 'linear-gradient(135deg, #1E1B18 0%, #2D1E1B 100%)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
+                    textAlign: 'left',
+                    position: 'relative',
+                    overflow: 'hidden'
+                }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, color: colors.accent, letterSpacing: '1px' }}>SAAFY</span>
+                        <span style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.4)', fontFamily: fonts.mono }}>2026 WRAPPED</span>
+                    </div>
+
+                    <div style={{ fontSize: '0.7rem', color: colors.inkLight, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Listening Time</div>
+                    <div style={{ fontSize: '2.2rem', fontWeight: 900, color: colors.accent, marginBottom: '16px' }}>{totalMinutes} MINS</div>
+
+                    <div style={{ fontSize: '0.7rem', color: colors.inkLight, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Top Artist</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', marginBottom: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{topArtistName}</div>
+
+                    <div style={{ fontSize: '0.7rem', color: colors.inkLight, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Top Song</div>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>"{topSongName}"</div>
+
+                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', marginTop: '24px', paddingTop: '12px', fontSize: '0.62rem', color: 'rgba(255,255,255,0.3)', textAlign: 'center', fontFamily: fonts.mono }}>
+                        SKEUOMORPHIC AUDIO ENGINE
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                    <button
+                        onClick={() => exportWrappedCard(topSongName, topArtistName, totalMinutes)}
+                        className="ske-raised"
+                        style={{ padding: '14px 28px', borderRadius: '30px', background: colors.accent, color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                        Export Poster (PNG)
+                    </button>
+                    <button
+                        onClick={() => { setShowWrapped(false); setWrappedSlide(0) }}
+                        style={{ padding: '14px 28px', borderRadius: '30px', background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${colors.rule}`, fontWeight: 600, cursor: 'pointer' }}
+                    >
+                        Close
+                    </button>
+                </div>
+            </div>
+        ]
+
+        return (
+            <div style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(10, 8, 8, 0.96)',
+                backdropFilter: 'blur(30px)',
+                WebkitBackdropFilter: 'blur(30px)',
+                zIndex: 99999,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'column',
+                color: '#fff',
+                fontFamily: fonts.primary,
+                padding: '24px'
+            }}>
+                <button
+                    onClick={() => { setShowWrapped(false); setWrappedSlide(0) }}
+                    style={{ position: 'absolute', top: '24px', right: '24px', padding: '8px', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', opacity: 0.7 }}
+                >
+                    ✕
+                </button>
+
+                <div style={{ minHeight: '420px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {slides[wrappedSlide]}
+                </div>
+
+                {wrappedSlide > 0 && (
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '40px' }}>
+                        {slides.map((_, i) => (
+                            <div
+                                key={i}
+                                onClick={() => setWrappedSlide(i)}
+                                style={{
+                                    width: i === wrappedSlide ? '32px' : '8px',
+                                    height: '8px',
+                                    borderRadius: '4px',
+                                    background: i === wrappedSlide ? colors.accent : 'rgba(255,255,255,0.2)',
+                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                    cursor: 'pointer'
+                                }}
+                            />
+                        ))}
+                    </div>
+                )}
+            </div>
+        )
+    }
+
     const totalHabitsPlays = useMemo(() => {
         if (!analytics?.timeOfDay) return 0
         const { morning, afternoon, evening, night } = analytics.timeOfDay
@@ -313,6 +585,44 @@ export default function Stats() {
                         </p>}
                     </div>
                 </div>
+
+                {/* Wrapped Button */}
+                {analytics && analytics.totalPlays > 0 && (
+                    <button
+                        onClick={() => setShowWrapped(true)}
+                        className="ske-raised"
+                        style={{
+                            padding: '10px 20px',
+                            borderRadius: '20px',
+                            background: `linear-gradient(135deg, ${colors.accent} 0%, #DD2476 100%)`,
+                            color: '#fff',
+                            border: 'none',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            boxShadow: `0 4px 14px rgba(221, 36, 118, 0.35)`,
+                            transition: 'all 0.2s',
+                            marginRight: 'auto',
+                            marginLeft: isMobile ? '0' : '20px',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'scale(1.03) translateY(-1px)'
+                            e.currentTarget.style.boxShadow = `0 6px 20px rgba(221, 36, 118, 0.45)`
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'scale(1) translateY(0)'
+                            e.currentTarget.style.boxShadow = `0 4px 14px rgba(221, 36, 118, 0.35)`
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                        </svg>
+                        Show My Wrapped
+                    </button>
+                )}
 
                 {/* Time-range picker */}
                 <div style={{ display: 'flex', background: colors.paperDark, border: `1px solid ${colors.rule}`, borderRadius: '8px', padding: '3px', gap: '2px' }}>
@@ -565,6 +875,7 @@ export default function Stats() {
             <style>{`
                 @keyframes statsPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
             `}</style>
+            {renderWrappedOverlay()}
         </div>
     )
 }

@@ -23,6 +23,168 @@ try {
   console.warn("Failed to load .env file manually:", e)
 }
 
+const JWT_SECRET = process.env.JWT_SECRET || 'saafy-super-secret-key-12345'
+
+// Custom JWT sign and verify helpers using Node's crypto
+function signToken(payload, expiresInSeconds) {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
+  const exp = Math.floor(Date.now() / 1000) + expiresInSeconds
+  const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url')
+  const signature = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url')
+  return `${header}.${body}.${signature}`
+}
+
+function verifyToken(token) {
+  if (!token) return null
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+    const [header, body, signature] = parts
+    const expectedSignature = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url')
+    if (signature !== expectedSignature) return null
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    if (Math.floor(Date.now() / 1000) > payload.exp) return null // Expired
+    return payload
+  } catch (err) {
+    return null
+  }
+}
+
+// Cookie parser utility
+function parseCookies(req) {
+  const list = {}
+  const rc = req.headers.cookie
+  if (rc) {
+    rc.split(';').forEach(cookie => {
+      const parts = cookie.split('=')
+      list[parts.shift().trim()] = decodeURI(parts.join('='))
+    })
+  }
+  return list
+}
+
+// RefreshToken Schema
+const refreshTokenSchema = new mongoose.Schema({
+  token: { type: String, required: true, unique: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  expiresAt: { type: Date, required: true }
+})
+
+// TTL index to automatically delete expired refresh tokens
+refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+
+try {
+  if (mongoose.models.RefreshToken) {
+    delete mongoose.models.RefreshToken
+  }
+  mongoose.deleteModel('RefreshToken')
+} catch (e) {}
+
+export const RefreshToken = mongoose.model('RefreshToken', refreshTokenSchema, 'refreshtokens')
+
+// RateLimit Schema
+const rateLimitSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  points: { type: Number, default: 0 },
+  lastRequest: { type: Date, default: Date.now },
+  createdAt: { type: Date, default: Date.now }
+})
+
+// TTL index to automatically delete rate limit records after 60 seconds
+rateLimitSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 })
+
+try {
+  if (mongoose.models.RateLimit) {
+    delete mongoose.models.RateLimit
+  }
+  mongoose.deleteModel('RateLimit')
+} catch (e) {}
+
+export const RateLimit = mongoose.model('RateLimit', rateLimitSchema, 'ratelimits')
+
+// Custom rate limiter
+async function rateLimiter(req, res, key, limit = 5, windowSecs = 60) {
+  const now = Date.now()
+  let record = await RateLimit.findOne({ key })
+  if (record) {
+    if (record.points >= limit) {
+      const waitTime = Math.ceil((record.lastRequest.getTime() + windowSecs * 1000 - now) / 1000)
+      if (waitTime > 0) {
+        return false
+      } else {
+        record.points = 1
+        record.lastRequest = new Date()
+        record.createdAt = new Date()
+        await record.save()
+        return true
+      }
+    }
+    record.points += 1
+    record.lastRequest = new Date()
+    await record.save()
+    return true
+  } else {
+    record = new RateLimit({ key, points: 1, lastRequest: new Date(), createdAt: new Date() })
+    await record.save()
+    return true
+  }
+}
+
+// Schema Validator (Zod/Joi alternative)
+function validateSchema(data, schema) {
+  const errors = []
+  for (const [key, rules] of Object.entries(schema)) {
+    const val = data[key]
+    
+    // Required check
+    if (rules.required && (val === undefined || val === null || val === '')) {
+      errors.push(`Field '${key}' is required`)
+      continue
+    }
+
+    // Optional check
+    if (val !== undefined && val !== null && val !== '') {
+      // Type check
+      if (rules.type) {
+        if (rules.type === 'array' && !Array.isArray(val)) {
+          errors.push(`Field '${key}' must be an array`)
+        } else if (rules.type === 'object' && (typeof val !== 'object' || Array.isArray(val))) {
+          errors.push(`Field '${key}' must be an object`)
+        } else if (rules.type !== 'array' && rules.type !== 'object' && typeof val !== rules.type) {
+          errors.push(`Field '${key}' must be of type '${rules.type}'`)
+        }
+      }
+
+      // String rules
+      if (typeof val === 'string') {
+        if (rules.min && val.length < rules.min) {
+          errors.push(`Field '${key}' must be at least ${rules.min} characters`)
+        }
+        if (rules.max && val.length > rules.max) {
+          errors.push(`Field '${key}' must be at most ${rules.max} characters`)
+        }
+        if (rules.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+          errors.push(`Field '${key}' must be a valid email address`)
+        }
+        if (rules.regex && !rules.regex.test(val)) {
+          errors.push(`Field '${key}' format is invalid`)
+        }
+      }
+
+      // Number rules
+      if (typeof val === 'number') {
+        if (rules.minVal !== undefined && val < rules.minVal) {
+          errors.push(`Field '${key}' must be at least ${rules.minVal}`)
+        }
+        if (rules.maxVal !== undefined && val > rules.maxVal) {
+          errors.push(`Field '${key}' must be at most ${rules.maxVal}`)
+        }
+      }
+    }
+  }
+  return errors.length > 0 ? errors.join('; ') : null
+}
+
 const MONGODB_URI = process.env.MONGODB_URI
 
 export async function connectToDatabase() {
@@ -52,6 +214,18 @@ export async function connectToDatabase() {
     serverSelectionTimeoutMS: 5000, // Fail fast after 5s instead of hanging
   })
   console.log("Connected to MongoDB successfully!")
+  try {
+    const UserModel = mongoose.models.User || mongoose.model('User', userSchema, 'users')
+    const result = await UserModel.updateMany(
+      { isVerified: { $exists: false } },
+      { $set: { isVerified: true } }
+    )
+    if (result.modifiedCount > 0) {
+      console.log(`[MIGRATION] Marked ${result.modifiedCount} existing users as verified.`)
+    }
+  } catch (err) {
+    console.warn("Failed to run verified status migration:", err.message)
+  }
 }
 
 // User Schema
@@ -67,15 +241,17 @@ const userSchema = new mongoose.Schema({
     name: { type: String, required: true },
     gains: [{ type: Number, required: true }]
   }],
+  isVerified: { type: Boolean, default: false },
+  verificationToken: { type: String },
+  resetPasswordToken: { type: String },
+  resetPasswordExpires: { type: Date },
   createdAt: { type: Date, default: Date.now }
 })
 
 // Hash password before saving
 userSchema.pre('save', async function() {
   if (!this.isModified('password')) return
-  const salt = crypto.randomBytes(16).toString('hex')
-  const hash = crypto.pbkdf2Sync(this.password, salt, 1000, 64, 'sha512').toString('hex')
-  this.password = `${salt}:${hash}`
+  this.password = await bcrypt.hash(this.password, 10)
 })
 
 userSchema.methods.comparePassword = async function(candidatePassword) {
@@ -205,6 +381,25 @@ try {
 
 export const Favorite = mongoose.model('Favorite', favoriteSchema, 'favorites')
 
+// SaavnCache Schema
+const saavnCacheSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  data: { type: mongoose.Schema.Types.Mixed, required: true },
+  createdAt: { type: Date, default: Date.now }
+})
+
+// TTL index to automatically delete cache entries after 15 minutes (900 seconds)
+saavnCacheSchema.index({ createdAt: 1 }, { expireAfterSeconds: 900 })
+
+try {
+  if (mongoose.models.SaavnCache) {
+    delete mongoose.models.SaavnCache
+  }
+  mongoose.deleteModel('SaavnCache')
+} catch (e) {}
+
+export const SaavnCache = mongoose.model('SaavnCache', saavnCacheSchema, 'saavncaches')
+
 // Body parser helper
 async function getJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -235,7 +430,8 @@ export async function viteBackendMiddleware(req, res, next) {
   if (!req.url.startsWith('/api/users') && 
       !req.url.startsWith('/api/playlists') && 
       !req.url.startsWith('/api/sessions') && 
-      !req.url.startsWith('/api/analytics')) {
+      !req.url.startsWith('/api/analytics') &&
+      !req.url.startsWith('/api/saavn')) {
     return next()
   }
 
@@ -247,12 +443,79 @@ export async function viteBackendMiddleware(req, res, next) {
   const method = req.method
 
   try {
+    // Saavn Proxy with Caching: GET /api/saavn/proxy
+    if (method === 'GET' && pathname === '/api/saavn/proxy') {
+      const targetPath = url.searchParams.get('path')
+      if (!targetPath) {
+        return sendJson(res, { success: false, error: 'Path parameter is required' }, 400)
+      }
+
+      const cacheKey = targetPath.trim()
+
+      try {
+        const cached = await SaavnCache.findOne({ key: cacheKey })
+        if (cached) {
+          console.log(`[CACHE HIT] JioSaavn API: ${cacheKey}`)
+          return sendJson(res, cached.data, 200)
+        }
+      } catch (cacheErr) {
+        console.warn(`Cache lookup failed for ${cacheKey}:`, cacheErr.message)
+      }
+
+      console.log(`[CACHE MISS] JioSaavn API: ${cacheKey}`)
+
+      try {
+        const upstreamUrl = `https://saafy-api.atharva070720.workers.dev${cacheKey}`
+        const upstreamResponse = await fetch(upstreamUrl, {
+          headers: {
+            'Accept': 'application/json'
+          }
+        })
+
+        if (!upstreamResponse.ok) {
+          return sendJson(res, { success: false, error: `Upstream error: ${upstreamResponse.statusText}` }, upstreamResponse.status)
+        }
+
+        const data = await upstreamResponse.json()
+
+        if (data && data.success) {
+          try {
+            await SaavnCache.findOneAndUpdate(
+              { key: cacheKey },
+              { data, createdAt: new Date() },
+              { upsert: true, new: true }
+            )
+          } catch (cacheWriteErr) {
+            console.warn(`Failed to write to cache for ${cacheKey}:`, cacheWriteErr.message)
+          }
+        }
+
+        return sendJson(res, data, 200)
+      } catch (fetchErr) {
+        console.error(`Upstream fetch failed for ${cacheKey}:`, fetchErr)
+        return sendJson(res, { success: false, error: fetchErr.message || 'Upstream fetch failed' }, 500)
+      }
+    }
+
     // 1. Register User: POST /api/users/register
     if (method === 'POST' && pathname === '/api/users/register') {
-      const { username, email, password } = await getJsonBody(req)
+      const body = await getJsonBody(req)
+      const validationError = validateSchema(body, {
+        username: { required: true, type: 'string', min: 3 },
+        email: { required: true, type: 'string', email: true },
+        password: { required: true, type: 'string', min: 6 }
+      })
+      if (validationError) {
+        return sendJson(res, { success: false, error: validationError }, 400)
+      }
+      const { username, email, password } = body
 
-      if (!username || !email || !password) {
-        return sendJson(res, { success: false, error: 'All fields are required' }, 400)
+      // Rate limit register: IP + username keyed
+      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''
+      const rateLimitKey = `register:${ip}:${username}`
+      const allowed = await rateLimiter(req, res, rateLimitKey, 5, 60) // 5 per minute
+      if (!allowed) {
+        return sendJson(res, { success: false, error: 'Too many registration requests. Please wait 60 seconds.' }, 429)
       }
 
       // Check if email or username already exists
@@ -262,13 +525,29 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: `${errorField} is already registered` }, 400)
       }
 
-      // Create new user
-      const user = new User({ username, email, password })
+      // Generate verification token
+      const token = crypto.randomBytes(32).toString('hex')
+
+      // Create new user (verified by default)
+      const user = new User({
+        username,
+        email,
+        password,
+        isVerified: true,
+        verificationToken: token
+      })
       await user.save()
+
+      // Log verification link
+      const verificationLink = `http://${req.headers.host || 'localhost'}/api/users/verify-email?token=${token}`
+      console.log(`\n==================================================`)
+      console.log(`[EMAIL VERIFICATION] Click link to verify registration for ${email}:`)
+      console.log(verificationLink)
+      console.log(`==================================================\n`)
 
       return sendJson(res, {
         success: true,
-        message: 'User registered successfully',
+        message: 'Registration successful! Verification email sent (link logged to server console).',
         user: {
           id: user._id,
           username: user.username,
@@ -283,12 +562,63 @@ export async function viteBackendMiddleware(req, res, next) {
       }, 201)
     }
 
+    // Email verification route: GET /api/users/verify-email
+    if (method === 'GET' && pathname === '/api/users/verify-email') {
+      const token = url.searchParams.get('token')
+      if (!token) {
+        return sendJson(res, { success: false, error: 'Token is required' }, 400)
+      }
+
+      const user = await User.findOne({ verificationToken: token })
+      if (!user) {
+        return sendJson(res, { success: false, error: 'Invalid or expired verification token' }, 400)
+      }
+
+      user.isVerified = true
+      user.verificationToken = undefined
+      await user.save()
+
+      res.setHeader('Content-Type', 'text/html')
+      res.statusCode = 200
+      return res.end(`
+        <html>
+          <head>
+            <title>Email Verified - Saafy</title>
+            <style>
+              body { font-family: sans-serif; background: #121212; color: #ffffff; text-align: center; padding-top: 100px; }
+              .card { background: #1e1e1e; max-width: 500px; margin: 0 auto; padding: 40px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+              h1 { color: #FF512F; }
+              a { color: #DD2476; text-decoration: none; font-weight: bold; }
+            </style>
+          </head>
+          <body>
+            <div class="card">
+              <h1>Email Verified Successfully!</h1>
+              <p>Your email has been verified. You can now close this tab and log in to the Saafy app.</p>
+            </div>
+          </body>
+        </html>
+      `)
+    }
+
     // 2. Login User: POST /api/users/login
     if (method === 'POST' && pathname === '/api/users/login') {
-      const { emailOrUsername, password } = await getJsonBody(req)
+      const body = await getJsonBody(req)
+      const validationError = validateSchema(body, {
+        emailOrUsername: { required: true, type: 'string' },
+        password: { required: true, type: 'string' }
+      })
+      if (validationError) {
+        return sendJson(res, { success: false, error: validationError }, 400)
+      }
+      const { emailOrUsername, password } = body
 
-      if (!emailOrUsername || !password) {
-        return sendJson(res, { success: false, error: 'All fields are required' }, 400)
+      // Rate limit login: IP + username keyed
+      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''
+      const rateLimitKey = `login:${ip}:${emailOrUsername}`
+      const allowed = await rateLimiter(req, res, rateLimitKey, 5, 60) // 5 per minute
+      if (!allowed) {
+        return sendJson(res, { success: false, error: 'Too many login attempts. Please wait 60 seconds.' }, 429)
       }
 
       // Find user by email or username
@@ -309,9 +639,36 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Invalid credentials' }, 400)
       }
 
+      // Check verification - auto-verify if needed
+      if (user.isVerified === false) {
+        user.isVerified = true
+        await user.save()
+      }
+
+      // Migration: If password hash is not bcrypt, upgrade it to bcrypt
+      const isBcrypt = user.password.startsWith('$2a$') || user.password.startsWith('$2b$') || user.password.startsWith('$2y$')
+      if (!isBcrypt) {
+        console.log(`[AUTH] Upgrading password hash to bcrypt for user: ${user.username}`)
+        user.password = await bcrypt.hash(password, 10)
+        await user.save()
+      }
+
+      // Generate tokens
+      const accessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
+      const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+
+      // Save Refresh Token to MongoDB
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      const rt = new RefreshToken({ token: refreshToken, userId: user._id, expiresAt })
+      await rt.save()
+
+      // Set Cookie
+      res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+
       return sendJson(res, {
         success: true,
         message: 'Logged in successfully',
+        accessToken,
         user: {
           id: user._id,
           username: user.username,
@@ -324,6 +681,180 @@ export async function viteBackendMiddleware(req, res, next) {
           createdAt: user.createdAt
         }
       }, 200)
+    }
+
+    // Refresh token rotation: POST /api/users/refresh
+    if (method === 'POST' && pathname === '/api/users/refresh') {
+      const cookies = parseCookies(req)
+      const token = cookies.refreshToken
+      if (!token) {
+        return sendJson(res, { success: false, error: 'Refresh token is required' }, 401)
+      }
+
+      const decoded = verifyToken(token)
+      if (!decoded) {
+        return sendJson(res, { success: false, error: 'Invalid or expired refresh token' }, 401)
+      }
+
+      // Look up refresh token in DB
+      const storedToken = await RefreshToken.findOne({ token })
+      if (!storedToken) {
+        // Reuse detection: if a refresh token is reused, delete all sessions for that user
+        await RefreshToken.deleteMany({ userId: decoded.userId })
+        return sendJson(res, { success: false, error: 'Token reuse detected. All sessions revoked.' }, 401)
+      }
+
+      // Rotate token: delete old, create new
+      await RefreshToken.deleteOne({ _id: storedToken._id })
+
+      const user = await User.findById(decoded.userId)
+      if (!user) {
+        return sendJson(res, { success: false, error: 'User not found' }, 401)
+      }
+
+      const newAccessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
+      const newRefreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      const rt = new RefreshToken({ token: newRefreshToken, userId: user._id, expiresAt })
+      await rt.save()
+
+      res.setHeader('Set-Cookie', `refreshToken=${newRefreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+      return sendJson(res, { success: true, accessToken: newAccessToken }, 200)
+    }
+
+    // Logout route: POST /api/users/logout
+    if (method === 'POST' && pathname === '/api/users/logout') {
+      const cookies = parseCookies(req)
+      const token = cookies.refreshToken
+      if (token) {
+        await RefreshToken.findOneAndDelete({ token })
+      }
+      res.setHeader('Set-Cookie', `refreshToken=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+      return sendJson(res, { success: true, message: 'Logged out successfully' }, 200)
+    }
+
+    // Google OAuth Login: POST /api/users/google-auth
+    if (method === 'POST' && pathname === '/api/users/google-auth') {
+      const { credential } = await getJsonBody(req)
+      if (!credential) {
+        return sendJson(res, { success: false, error: 'Google credential is required' }, 400)
+      }
+
+      try {
+        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`)
+        if (!verifyRes.ok) {
+          return sendJson(res, { success: false, error: 'Failed to verify Google token' }, 400)
+        }
+
+        const googleUser = await verifyRes.json()
+        const { email, name, sub: googleId } = googleUser
+
+        if (!email) {
+          return sendJson(res, { success: false, error: 'Email not provided by Google' }, 400)
+        }
+
+        let user = await User.findOne({ email: email.toLowerCase() })
+        if (!user) {
+          let username = email.split('@')[0].replace(/[^a-zA-Z0-9]/g, '')
+          let uniqueUsername = username
+          let counter = 1
+          while (await User.findOne({ username: uniqueUsername })) {
+            uniqueUsername = `${username}${counter++}`
+          }
+
+          user = new User({
+            username: uniqueUsername,
+            email: email.toLowerCase(),
+            password: crypto.randomBytes(16).toString('hex'),
+            displayName: name,
+            avatarColor: 'linear-gradient(135deg, #4285F4 0%, #34A853 100%)',
+            isVerified: true
+          })
+          await user.save()
+        }
+
+        const accessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
+        const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        const rt = new RefreshToken({ token: refreshToken, userId: user._id, expiresAt })
+        await rt.save()
+
+        res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+
+        return sendJson(res, {
+          success: true,
+          message: 'Logged in with Google successfully',
+          accessToken,
+          user: {
+            id: user._id,
+            username: user.username,
+            email: user.email,
+            displayName: user.displayName || '',
+            bio: user.bio || '',
+            avatarColor: user.avatarColor,
+            settings: user.settings || {},
+            customEqPresets: user.customEqPresets || [],
+            createdAt: user.createdAt
+          }
+        }, 200)
+
+      } catch (err) {
+        console.error('Google verification error:', err)
+        return sendJson(res, { success: false, error: 'Google OAuth verification failed' }, 500)
+      }
+    }
+
+    // Forgot password: POST /api/users/forgot-password
+    if (method === 'POST' && pathname === '/api/users/forgot-password') {
+      const { email } = await getJsonBody(req)
+      if (!email) {
+        return sendJson(res, { success: false, error: 'Email is required' }, 400)
+      }
+
+      const user = await User.findOne({ email: email.toLowerCase() })
+      if (!user) {
+        console.log(`[AUTH] Forgot password request for non-existent email: ${email}`)
+        return sendJson(res, { success: true, message: 'If that email is registered, a password reset link has been logged to the console.' }, 200)
+      }
+
+      const token = crypto.randomBytes(32).toString('hex')
+      user.resetPasswordToken = token
+      user.resetPasswordExpires = new Date(Date.now() + 3600000) // 1 hour expiry
+      await user.save()
+
+      const resetLink = `http://${req.headers.host || 'localhost'}/api/users/reset-password?token=${token}`
+      console.log(`\n==================================================`)
+      console.log(`[PASSWORD RESET] Click link to reset password for ${email}:`)
+      console.log(resetLink)
+      console.log(`==================================================\n`)
+
+      return sendJson(res, { success: true, message: 'If that email is registered, a password reset link has been logged to the console.' }, 200)
+    }
+
+    // Reset password: POST /api/users/reset-password
+    if (method === 'POST' && pathname === '/api/users/reset-password') {
+      const { token, newPassword } = await getJsonBody(req)
+      if (!token || !newPassword) {
+        return sendJson(res, { success: false, error: 'Token and new password are required' }, 400)
+      }
+
+      const user = await User.findOne({
+        resetPasswordToken: token,
+        resetPasswordExpires: { $gt: new Date() }
+      })
+
+      if (!user) {
+        return sendJson(res, { success: false, error: 'Password reset token is invalid or has expired' }, 400)
+      }
+
+      user.password = newPassword // pre-save will hash with bcrypt
+      user.resetPasswordToken = undefined
+      user.resetPasswordExpires = undefined
+      await user.save()
+
+      return sendJson(res, { success: true, message: 'Password has been reset successfully' }, 200)
     }
 
     // 3. Get All Users (for testing/debug connectivity): GET /api/users

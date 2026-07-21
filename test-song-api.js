@@ -1,5 +1,4 @@
-// Test the song API to see the structure
-const BASE_URL = 'https://saafy-api.atharva070720.workers.dev'
+const BASE_URL = 'https://saavn.sumit.co'
 
 // Copy formatSongs function for testing
 const formatSongs = (songs) => {

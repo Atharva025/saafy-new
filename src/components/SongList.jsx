@@ -303,6 +303,52 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                                 flexShrink: 0 
                             }}
                         >
+                            {/* Add to Queue Button */}
+                            {hoveredIndex === index && (
+                                <button
+                                    onClick={() => {
+                                        addToQueue(song)
+                                        toastSuccess(`Added to Queue: ${song.name || song.title}`)
+                                    }}
+                                    className="icon-btn"
+                                    style={{
+                                        width: isMobile ? '24px' : '32px',
+                                        height: isMobile ? '24px' : '32px',
+                                        borderRadius: isMobile ? '6px' : '8px',
+                                        background: colors.paperDarker,
+                                        backgroundImage: 'var(--background-image-ske-button)',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.70)'}`,
+                                        padding: 0,
+                                        minWidth: 0,
+                                        minHeight: 0,
+                                        boxSizing: 'border-box',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: colors.inkMuted,
+                                        boxShadow: 'var(--shadow-ske-xs)',
+                                        transition: 'all 0.1s'
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        e.currentTarget.style.background = colors.accent
+                                        e.currentTarget.style.color = '#fff'
+                                        e.currentTarget.style.borderColor = colors.accent
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.currentTarget.style.background = colors.paperDarker
+                                        e.currentTarget.style.color = colors.inkMuted
+                                        e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.70)'
+                                    }}
+                                    title="Add to Queue"
+                                >
+                                    <svg width="clamp(12px, 3vw, 14px)" height="clamp(12px, 3vw, 14px)" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                        <line x1="12" y1="5" x2="12" y2="19" />
+                                        <line x1="5" y1="12" x2="19" y2="12" />
+                                    </svg>
+                                </button>
+                            )}
+
                             {/* Play Button */}
                             {(onPlaySong || playSong) && (
                                 <button

@@ -255,6 +255,13 @@ const playerReducer = (state, action) => {
                 originalQueue: []
             }
 
+        case 'SET_QUEUE':
+            return {
+                ...state,
+                queue: action.payload,
+                originalQueue: state.shuffleMode ? state.originalQueue : action.payload
+            }
+
         case 'SET_VOLUME':
             return {
                 ...state,
@@ -408,6 +415,10 @@ export function PlayerProvider({ children }) {
     const audioContextRef = useRef(null)
     const analyserRef = useRef(null)
     const [analyserNode, setAnalyserNode] = useState(null)
+    const gainNode1Ref = useRef(null)
+    const gainNode2Ref = useRef(null)
+    const normalizationGainRef = useRef(null)
+    const loudnessSamplesRef = useRef({ sumSq: 0, count: 0, lastCalculatedSongId: null })
 
     const [vocalReducerEnabled, setVocalReducerEnabled] = useState(() => {
         return getSafeLocalStorage('saafy_dsp_vocal_reducer', false)
@@ -434,7 +445,9 @@ export function PlayerProvider({ children }) {
     const [settings, setSettings] = useState(() => {
         return getSafeLocalStorage('saafy_settings_premium', {
             dynamicAccent: true,
-            smartAutoplay: true
+            smartAutoplay: true,
+            loudnessNormalization: true,
+            songRadioAutoplay: true
         })
     })
 
@@ -490,6 +503,10 @@ export function PlayerProvider({ children }) {
     // Fullscreen Immersive Playback Mode state
     const [isImmersiveOpen, setIsImmersiveOpen] = useState(false)
 
+    // Side-panel Queue state
+    const [isQueueOpen, setIsQueueOpen] = useState(false)
+    const toggleQueue = useCallback(() => setIsQueueOpen(v => !v), [])
+
     // Setup visualizer analyser logic safely
     const initAudioAnalyser = useCallback(() => {
         if (analyserRef.current) return
@@ -529,9 +546,27 @@ export function PlayerProvider({ children }) {
             })
             eqFiltersRef.current = filters
 
-            // Connect both sources to the first EQ filter
-            if (source1) source1.connect(filters[0])
-            if (source2) source2.connect(filters[0])
+            // Create separate gain nodes for crossfading
+            if (!gainNode1Ref.current) {
+                gainNode1Ref.current = audioContext.createGain()
+            }
+            if (!gainNode2Ref.current) {
+                gainNode2Ref.current = audioContext.createGain()
+            }
+            // Set initial volume
+            gainNode1Ref.current.gain.value = activeAudioIndex === 1 ? state.volume : 0.0
+            gainNode2Ref.current.gain.value = activeAudioIndex === 2 ? state.volume : 0.0
+
+            if (source1) {
+                try { source1.disconnect() } catch (e) {}
+                source1.connect(gainNode1Ref.current)
+                gainNode1Ref.current.connect(filters[0])
+            }
+            if (source2) {
+                try { source2.disconnect() } catch (e) {}
+                source2.connect(gainNode2Ref.current)
+                gainNode2Ref.current.connect(filters[0])
+            }
 
             // Connect EQ filters in series (filters[0] -> filters[1] -> ... -> filters[4])
             for (let i = 0; i < filters.length - 1; i++) {
@@ -600,8 +635,14 @@ export function PlayerProvider({ children }) {
 
             currentConnection = reverbMixNode
 
-            // Connect final output to analyser and destination
-            currentConnection.connect(analyser)
+            // Loudness Normalization Gain Stage
+            if (!normalizationGainRef.current) {
+                normalizationGainRef.current = audioContext.createGain()
+            }
+            normalizationGainRef.current.gain.value = 1.0
+
+            currentConnection.connect(normalizationGainRef.current)
+            normalizationGainRef.current.connect(analyser)
             analyser.connect(audioContext.destination)
 
             analyserRef.current = analyser
@@ -927,6 +968,23 @@ export function PlayerProvider({ children }) {
         return () => clearTimeout(timer)
     }, [vocalReducerEnabled, eqPreset, eqGains, reverbEnabled, reverbMix, reverbType, settings, crossfadeTime, syncSettingsToCloud])
 
+    const applyLoudnessNormalization = useCallback((songId) => {
+        if (!normalizationGainRef.current || !audioContextRef.current) return
+        
+        if (!settings.loudnessNormalization) {
+            normalizationGainRef.current.gain.setValueAtTime(1.0, audioContextRef.current.currentTime)
+            return
+        }
+
+        const cache = JSON.parse(localStorage.getItem('saafy_loudness_cache') || '{}')
+        const cachedGain = cache[songId]
+        
+        const targetGain = cachedGain !== undefined ? cachedGain : 1.0
+        const now = audioContextRef.current.currentTime
+        normalizationGainRef.current.gain.linearRampToValueAtTime(targetGain, now + 0.5)
+        log.info(`[LOUDNESS] Applied normalization gain: ${targetGain} for song ${songId}`)
+    }, [settings.loudnessNormalization])
+
     const toggleLikeSong = useCallback(async (song) => {
         const user = encryptedGetItem('saafy_user', null)
         if (!user) {
@@ -1132,15 +1190,15 @@ export function PlayerProvider({ children }) {
 
     const extendQueueIfNeeded = async () => {
         if (autoQueueingRef.current) return
-        if (state.queue.length > 0) return // Only extend if queue is completely empty
+        if (state.queue.length >= 2) return
 
         autoQueueingRef.current = true
 
         try {
             let tracksToAppend = []
 
-            if (settings.smartAutoplay && state.currentSong?.id) {
-                log.info('🧠 Smart Autoplay: Fetching recommendations for song:', state.currentSong.id)
+            if ((settings.smartAutoplay || settings.songRadioAutoplay) && state.currentSong?.id) {
+                log.info('🧠 Smart Autoplay / Song Radio: Fetching recommendations for song:', state.currentSong.id)
                 const response = await getRecommendations(state.currentSong.id, 10)
                 if (response.success && response.recommendations && response.recommendations.length > 0) {
                     const fullSongs = await Promise.all(
@@ -1155,12 +1213,12 @@ export function PlayerProvider({ children }) {
                         })
                     )
                     tracksToAppend = fullSongs.filter(song => song !== null)
-                    log.info(`🧠 Smart Autoplay resolved ${tracksToAppend.length} recommendations`)
+                    log.info(`🧠 Smart Autoplay / Song Radio resolved ${tracksToAppend.length} recommendations`)
                 }
             }
 
-            // Fallback to general mix if no smart recommendations found
-            if (tracksToAppend.length === 0) {
+            // Fallback to general mix if no recommendations found and smartAutoplay is enabled
+            if (tracksToAppend.length === 0 && settings.smartAutoplay) {
                 log.info('🧠 Smart Autoplay: Falling back to general For You Mix')
                 const mix = await getForYouMix(12)
                 if (mix?.songs?.length) {
@@ -1177,6 +1235,8 @@ export function PlayerProvider({ children }) {
             autoQueueingRef.current = false
         }
     }
+
+
 
     // ============================================================================
     // PLAYLIST ACTIONS
@@ -1494,6 +1554,9 @@ export function PlayerProvider({ children }) {
     const handleSongPlayback = useCallback(async (song) => {
         if (!song?.id) return
 
+        // Apply loudness normalization
+        applyLoudnessNormalization(song.id)
+
         // Add song to user-specific listening history in localStorage and state
         try {
             const user = encryptedGetItem('saafy_user', null)
@@ -1664,54 +1727,83 @@ export function PlayerProvider({ children }) {
             const activeAudio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
             if (!standbyAudio || !activeAudio) return
 
-            // Stop any active crossfade intervals
+            // Stop any active crossfade intervals/timeouts
             if (crossfadeIntervalRef.current) {
+                clearTimeout(crossfadeIntervalRef.current)
                 clearInterval(crossfadeIntervalRef.current)
             }
+
+            const activeGainNode = activeAudioIndex === 1 ? gainNode1Ref.current : gainNode2Ref.current
+            const standbyGainNode = activeAudioIndex === 1 ? gainNode2Ref.current : gainNode1Ref.current
 
             standbyAudio.crossOrigin = 'anonymous'
             standbyAudio.preload = 'auto'
             standbyAudio.src = nextUrl
-            standbyAudio.volume = 0
             standbyAudio.load()
 
-            await standbyAudio.play()
-            log.info('Crossfade standby audio playing')
+            if (activeGainNode && standbyGainNode && audioContextRef.current) {
+                const now = audioContextRef.current.currentTime
+                const duration = crossfadeTime > 0 ? crossfadeTime : 0.05 // quick transition if crossfade is 0
 
-            // Toggle active audio index immediately to shift focus and controls to the new track
-            setActiveAudioIndex(prev => prev === 1 ? 2 : 1)
+                // Standby ramps up from 0 to target volume
+                standbyGainNode.gain.setValueAtTime(0, now)
+                standbyGainNode.gain.linearRampToValueAtTime(state.volume, now + duration)
 
-            // Update queue state and active track pointers
-            dispatch({ type: 'PLAY_NEXT' })
-            dispatch({ type: 'UPDATE_CURRENT_SONG', payload: normalizeImageForSong(nextSong) })
-            // Track song in session and fetch recommendations in background (non-blocking)
-            handleSongPlayback(normalizeImageForSong(nextSong))
+                // Active ramps down from current volume to 0
+                activeGainNode.gain.setValueAtTime(state.volume, now)
+                activeGainNode.gain.linearRampToValueAtTime(0, now + duration)
+                
+                // Let elements run at full volume since GainNodes scale them
+                activeAudio.volume = 1.0
+                standbyAudio.volume = 1.0
+                
+                await standbyAudio.play()
 
-            // Linear crossfade loop
-            const durationMs = crossfadeTime * 1000
-            const steps = 30
-            const stepTime = durationMs / steps
-            let step = 0
+                // Toggle active audio index immediately to shift focus and controls to the new track
+                setActiveAudioIndex(prev => prev === 1 ? 2 : 1)
 
-            crossfadeIntervalRef.current = setInterval(() => {
-                step++
-                const ratio = step / steps
+                // Update queue state and active track pointers
+                dispatch({ type: 'PLAY_NEXT' })
+                dispatch({ type: 'UPDATE_CURRENT_SONG', payload: normalizeImageForSong(nextSong) })
+                handleSongPlayback(normalizeImageForSong(nextSong))
 
-                // Active fades down: state.volume -> 0
-                activeAudio.volume = state.volume * (1 - ratio)
-                // Standby fades up: 0 -> state.volume
-                standbyAudio.volume = state.volume * ratio
-
-                if (step >= steps) {
-                    clearInterval(crossfadeIntervalRef.current)
-                    crossfadeIntervalRef.current = null
-
+                crossfadeIntervalRef.current = setTimeout(() => {
                     activeAudio.pause()
                     activeAudio.currentTime = 0
-
                     crossfadeTriggeredRef.current = false
-                }
-            }, stepTime)
+                    crossfadeIntervalRef.current = null
+                }, duration * 1000)
+            } else {
+                // Fallback to media element volume setting if Web Audio is not fully initialized
+                standbyAudio.volume = 0
+                await standbyAudio.play()
+
+                setActiveAudioIndex(prev => prev === 1 ? 2 : 1)
+
+                dispatch({ type: 'PLAY_NEXT' })
+                dispatch({ type: 'UPDATE_CURRENT_SONG', payload: normalizeImageForSong(nextSong) })
+                handleSongPlayback(normalizeImageForSong(nextSong))
+
+                const durationMs = (crossfadeTime || 0.05) * 1000
+                const steps = 30
+                const stepTime = durationMs / steps
+                let step = 0
+
+                crossfadeIntervalRef.current = setInterval(() => {
+                    step++
+                    const ratio = step / steps
+                    activeAudio.volume = state.volume * (1 - ratio)
+                    standbyAudio.volume = state.volume * ratio
+
+                    if (step >= steps) {
+                        clearInterval(crossfadeIntervalRef.current)
+                        crossfadeIntervalRef.current = null
+                        activeAudio.pause()
+                        activeAudio.currentTime = 0
+                        crossfadeTriggeredRef.current = false
+                    }
+                }, stepTime)
+            }
 
         } catch (err) {
             log.error('Failed to trigger crossfade:', err)
@@ -1729,6 +1821,52 @@ export function PlayerProvider({ children }) {
             const currentActiveAudio = activeAudioIndex === 1 ? audio1 : audio2
             if (audio === currentActiveAudio) {
                 dispatch({ type: 'SET_PROGRESS', payload: audio.currentTime })
+
+                // Loudness analysis in the first 15 seconds
+                if (settings.loudnessNormalization && 
+                    state.currentSong?.id && 
+                    audio.currentTime > 1 && 
+                    audio.currentTime < 16 && 
+                    analyserRef.current) {
+                    
+                    const songId = state.currentSong.id
+                    if (loudnessSamplesRef.current.lastCalculatedSongId !== songId) {
+                        loudnessSamplesRef.current = { sumSq: 0, count: 0, lastCalculatedSongId: songId }
+                    }
+
+                    const bufferLength = analyserRef.current.fftSize
+                    const dataArray = new Uint8Array(bufferLength)
+                    analyserRef.current.getByteTimeDomainData(dataArray)
+
+                    let sum = 0
+                    for (let i = 0; i < bufferLength; i++) {
+                        const val = (dataArray[i] - 128) / 128
+                        sum += val * val
+                    }
+                    const rms = Math.sqrt(sum / bufferLength)
+                    loudnessSamplesRef.current.sumSq += rms
+                    loudnessSamplesRef.current.count++
+
+                    if (loudnessSamplesRef.current.count === 40) {
+                        const avgRms = loudnessSamplesRef.current.sumSq / loudnessSamplesRef.current.count
+                        if (avgRms > 0.01) {
+                            const targetRms = 0.15
+                            const rawAdjustment = targetRms / avgRms
+                            const adjustment = Math.max(0.5, Math.min(1.8, rawAdjustment))
+
+                            const cache = JSON.parse(localStorage.getItem('saafy_loudness_cache') || '{}')
+                            cache[songId] = adjustment
+                            localStorage.setItem('saafy_loudness_cache', JSON.stringify(cache))
+                            
+                            log.info(`[LOUDNESS] Computed normalization gain for ${songId}: ${adjustment} (avg RMS: ${avgRms})`)
+
+                            if (normalizationGainRef.current && audioContextRef.current) {
+                                const now = audioContextRef.current.currentTime
+                                normalizationGainRef.current.gain.linearRampToValueAtTime(adjustment, now + 1.0)
+                            }
+                        }
+                    }
+                }
 
                 // Trigger crossfade check
                 if (crossfadeTime > 0 &&
@@ -1803,7 +1941,7 @@ export function PlayerProvider({ children }) {
             audio2.removeEventListener('ended', handleEnded)
             audio2.removeEventListener('error', handleError)
         }
-    }, [activeAudioIndex, crossfadeTime, state.queue, triggerCrossfade, logPlay])
+    }, [activeAudioIndex, crossfadeTime, state.queue, triggerCrossfade, logPlay, settings.loudnessNormalization])
 
     // ============================================================================
     // UPDATE PAGE TITLE WITH CURRENT SONG
@@ -1827,6 +1965,8 @@ export function PlayerProvider({ children }) {
             document.title = defaultTitle
         }
     }, [state.currentSong, state.isPlaying])
+
+
 
     // ============================================================================
     // DYNAMIC FAVICON BASED ON PLAYING SONG
@@ -1899,9 +2039,17 @@ export function PlayerProvider({ children }) {
     const setVolume = useCallback((volume) => {
         const safeVolume = Math.max(0, Math.min(1, Number(volume) || 0))
         dispatch({ type: 'SET_VOLUME', payload: safeVolume })
-        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
-        if (audio) {
-            audio.volume = safeVolume
+        
+        const activeGainNode = activeAudioIndex === 1 ? gainNode1Ref.current : gainNode2Ref.current
+        if (activeGainNode && audioContextRef.current) {
+            activeGainNode.gain.setValueAtTime(safeVolume, audioContextRef.current.currentTime)
+            if (audio1Ref.current) audio1Ref.current.volume = 1.0
+            if (audio2Ref.current) audio2Ref.current.volume = 1.0
+        } else {
+            const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+            if (audio) {
+                audio.volume = safeVolume
+            }
         }
     }, [activeAudioIndex])
 
@@ -2027,6 +2175,93 @@ export function PlayerProvider({ children }) {
             dispatch({ type: 'SET_ERROR', payload: 'Failed to play song' })
         }
     }, [dispatch, activeAudioIndex, state.volume, resolveSongDetails, setPlaylistLoopSongs, initAudioAnalyser, resumeAudioContext, handleSongPlayback])
+
+    const startRadio = useCallback(async (seedItem, type = 'song') => {
+        log.info(`📻 Starting Radio seeded by ${type}:`, seedItem)
+        
+        let seedSong = null
+        let queueTracks = []
+
+        try {
+            if (type === 'song') {
+                seedSong = seedItem
+                // Fetch recommendations for the seed song
+                const response = await getRecommendations(seedSong.id, 15)
+                if (response.success && response.recommendations && response.recommendations.length > 0) {
+                    const fullSongs = await Promise.all(
+                        response.recommendations.map(async (rec) => {
+                            try {
+                                const songResponse = await getSong(rec.song_id)
+                                if (songResponse.success && songResponse.data) {
+                                    return normalizeImageForSong(songResponse.data)
+                                }
+                            } catch (e) {}
+                            return null
+                        })
+                    )
+                    queueTracks = fullSongs.filter(s => s !== null)
+                }
+            } else if (type === 'artist') {
+                const artistName = typeof seedItem === 'string' ? seedItem : (seedItem.name || seedItem.title || '')
+                if (!artistName) return
+
+                // Search songs by artist
+                const searchResponse = await searchSongs(artistName, 0, 15)
+                if (searchResponse.success && searchResponse.data?.results?.length > 0) {
+                    const artistSongs = searchResponse.data.results.map(normalizeImageForSong)
+                    seedSong = artistSongs[0]
+                    queueTracks = artistSongs.slice(1)
+                    
+                    // Also fetch some recommendations for the first song to mix in
+                    try {
+                        const recResponse = await getRecommendations(seedSong.id, 8)
+                        if (recResponse.success && recResponse.recommendations) {
+                            const fullSongs = await Promise.all(
+                                recResponse.recommendations.map(async (rec) => {
+                                    try {
+                                        const songResponse = await getSong(rec.song_id)
+                                        if (songResponse.success && songResponse.data) {
+                                            return normalizeImageForSong(songResponse.data)
+                                        }
+                                    } catch (e) {}
+                                    return null
+                                })
+                            )
+                            const recSongs = fullSongs.filter(s => s !== null)
+                            // Mix them together uniquely
+                            queueTracks = appendUnique(queueTracks, recSongs)
+                        }
+                    } catch (e) {
+                        log.warn('Failed to fetch mix recommendations for artist radio seed song', e)
+                    }
+                }
+            }
+
+            if (seedSong) {
+                // Clear existing queue and play seed song
+                dispatch({ type: 'CLEAR_QUEUE' })
+                await playSong(seedSong, [])
+                
+                if (queueTracks.length > 0) {
+                    dispatch({ type: 'SET_QUEUE', payload: queueTracks })
+                }
+                
+                toast.success(`Started radio based on "${seedSong.name || seedSong.title}"`)
+            } else {
+                toast.error('Could not find enough tracks to start radio')
+            }
+        } catch (err) {
+            log.error('Failed to start radio:', err)
+            toast.error('Error starting radio')
+        }
+    }, [playSong, dispatch])
+
+    // Auto-extend queue if below 2 songs
+    useEffect(() => {
+        if (state.queue.length < 2 && (settings.smartAutoplay || settings.songRadioAutoplay) && state.currentSong?.id) {
+            extendQueueIfNeeded()
+        }
+    }, [state.queue.length, state.currentSong?.id, settings.smartAutoplay, settings.songRadioAutoplay])
 
     const togglePlay = useCallback(() => {
         const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
@@ -2226,6 +2461,100 @@ export function PlayerProvider({ children }) {
         handlePreviousRef.current = handlePrevious
     }, [togglePlay, handleNext, handlePrevious])
 
+    // ============================================================================
+    // MEDIA SESSION API INTEGRATION
+    // ============================================================================
+
+    useEffect(() => {
+        if (!('mediaSession' in navigator)) return
+
+        if (state.currentSong) {
+            const songName = state.currentSong.name || state.currentSong.title || 'Unknown Song'
+            const artist = state.currentSong.primaryArtists || 'Unknown Artist'
+            const albumName = state.currentSong.album?.name || state.currentSong.album || 'Unknown Album'
+            
+            const imageUrl0 = state.currentSong.image?.[0]?.link || state.currentSong.image?.[0]?.url || state.currentSong.imageUrl || ''
+            const imageUrl1 = state.currentSong.image?.[1]?.link || state.currentSong.image?.[1]?.url || state.currentSong.imageUrl || ''
+            const imageUrl2 = state.currentSong.image?.[2]?.link || state.currentSong.image?.[2]?.url || state.currentSong.imageUrl || ''
+
+            navigator.mediaSession.metadata = new window.MediaMetadata({
+                title: songName,
+                artist: artist,
+                album: albumName,
+                artwork: [
+                    { src: imageUrl0 || '/logo.svg', sizes: '96x96', type: 'image/jpeg' },
+                    { src: imageUrl1 || '/logo.svg', sizes: '150x150', type: 'image/jpeg' },
+                    { src: imageUrl2 || '/logo.svg', sizes: '500x500', type: 'image/jpeg' }
+                ]
+            })
+        }
+
+        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused'
+
+    }, [state.currentSong, state.isPlaying])
+
+    useEffect(() => {
+        if (!('mediaSession' in navigator)) return
+
+        const actionHandlers = [
+            ['play', togglePlay],
+            ['pause', togglePlay],
+            ['previoustrack', handlePrevious],
+            ['nexttrack', handleNext],
+            ['seekbackward', () => {
+                const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+                if (audio) {
+                    seekTo(Math.max(0, audio.currentTime - 10))
+                }
+            }],
+            ['seekforward', () => {
+                const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+                if (audio) {
+                    seekTo(Math.min(audio.duration || 0, audio.currentTime + 10))
+                }
+            }],
+            ['seekto', (details) => {
+                if (details.seekTime !== undefined) {
+                    seekTo(details.seekTime)
+                }
+            }]
+        ]
+
+        for (const [action, handler] of actionHandlers) {
+            try {
+                navigator.mediaSession.setActionHandler(action, handler)
+            } catch (error) {
+                log.warn(`Media Session action [${action}] is not supported:`, error)
+            }
+        }
+
+        return () => {
+            for (const [action] of actionHandlers) {
+                try {
+                    navigator.mediaSession.setActionHandler(action, null)
+                } catch (e) {}
+            }
+        }
+    }, [togglePlay, handlePrevious, handleNext, seekTo, activeAudioIndex])
+
+    useEffect(() => {
+        if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) return
+        if (!state.currentSong) return
+
+        const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
+        if (audio && audio.duration && !isNaN(audio.duration) && !isNaN(audio.currentTime)) {
+            try {
+                navigator.mediaSession.setPositionState({
+                    duration: audio.duration,
+                    playbackRate: audio.playbackRate || 1.0,
+                    position: audio.currentTime
+                })
+            } catch (err) {
+                log.warn('Error setting Media Session position state:', err)
+            }
+        }
+    }, [state.currentSong, state.progress, state.duration, activeAudioIndex])
+
     const saveCustomEqPreset = useCallback(async (name, gains) => {
         if (!name) return { success: false, error: 'Name is required' }
         const newPreset = { name, gains }
@@ -2367,6 +2696,7 @@ export function PlayerProvider({ children }) {
         recommendationsLoading,
         currentRecommendedSongId,
         fetchRecommendations,
+        startRadio,
         dominantColor,
         // Playlists
         playlists: combinedPlaylists,
@@ -2390,6 +2720,10 @@ export function PlayerProvider({ children }) {
         // Immersive Player Overlay State
         isImmersiveOpen,
         setIsImmersiveOpen,
+        // Queue Side Panel State
+        isQueueOpen,
+        setIsQueueOpen,
+        toggleQueue,
         crossfadeTime,
         setCrossfadeTime: (time) => {
             const val = Number(time) || 0

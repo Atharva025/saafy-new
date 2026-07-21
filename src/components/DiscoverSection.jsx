@@ -1111,7 +1111,7 @@ function CarouselCard({ song, index, onPlay, onOpenDesktopMenu, currentUser, cur
 // â”€â”€â”€ DiscoverSection Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function DiscoverSection({ songs, loading, featured = false, layout, onPlaySong, onAddToQueue }) {
     const { colors, fonts, isDark } = useTheme()
-    const { currentSong, isPlaying, playlists, addSongToPlaylist, createPlaylist, dominantColor, likedSongIds, toggleLikeSong } = usePlayer()
+    const { currentSong, isPlaying, playlists, addSongToPlaylist, createPlaylist, dominantColor, likedSongIds, toggleLikeSong, startRadio } = usePlayer()
     const { success, error: toastError } = useToast()
     const [activePlaylistSong, setActivePlaylistSong] = useState(null)
     const [activeMenuSong, setActiveMenuSong] = useState(null)
@@ -1974,6 +1974,42 @@ export default function DiscoverSection({ songs, loading, featured = false, layo
                             >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill={likedSongIds.has(String(desktopMenuSong.id)) ? '#FF4F6C' : 'none'} stroke={likedSongIds.has(String(desktopMenuSong.id)) ? '#FF4F6C' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                                 {likedSongIds.has(String(desktopMenuSong.id)) ? 'Remove Liked' : 'Like Song'}
+                            </button>
+                        )}
+                        <button
+                            onClick={() => { startRadio(desktopMenuSong, 'song'); setDesktopMenuSong(null) }}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: '8px',
+                                padding: '8px 10px', borderRadius: '8px',
+                                width: '100%', textAlign: 'left',
+                                fontFamily: fonts.primary, fontSize: '0.82rem',
+                                cursor: 'pointer', color: 'var(--color-ink)',
+                            }}
+                            onMouseEnter={e => e.currentTarget.style.background = 'var(--color-paper-dark)'}
+                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+                            </svg>
+                            Start Radio
+                        </button>
+                        {desktopMenuSong.primaryArtists && (
+                            <button
+                                onClick={() => { startRadio(desktopMenuSong.primaryArtists, 'artist'); setDesktopMenuSong(null) }}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '8px',
+                                    padding: '8px 10px', borderRadius: '8px',
+                                    width: '100%', textAlign: 'left',
+                                    fontFamily: fonts.primary, fontSize: '0.82rem',
+                                    cursor: 'pointer', color: 'var(--color-ink)',
+                                }}
+                                onMouseEnter={e => e.currentTarget.style.background = 'var(--color-paper-dark)'}
+                                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                            >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                                </svg>
+                                Artist Radio
                             </button>
                         )}
                     </div>

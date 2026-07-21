@@ -1924,3 +1924,18 @@ select:focus {
     transition-duration: 1ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   PURE TAILWIND RESPONSIVE UTILITIES & SAFE AREA HELPERS
+   ═══════════════════════════════════════════════════════════ */
+.safe-pb-player {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

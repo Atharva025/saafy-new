@@ -1,5 +1,5 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
 import { safeGetStorage, safeSetStorage } from '@/lib/security'
@@ -8,7 +8,20 @@ export default function KeyboardShortcuts() {
     const { isMobile } = useResponsive()
     if (isMobile) return null
     const { colors, fonts, isDark } = useTheme()
-    const { togglePlay, handleNext, handlePrevious, currentSong } = usePlayer()
+    const { 
+        togglePlay, 
+        handleNext, 
+        handlePrevious, 
+        currentSong, 
+        progress, 
+        duration, 
+        seekTo, 
+        volume, 
+        setVolume, 
+        toggleLikeSong, 
+        toggleShuffle,
+        shuffleMode
+    } = usePlayer()
     const [isVisible, setIsVisible] = useState(false)
     const [lastKey, setLastKey] = useState(null)
 
@@ -16,16 +29,24 @@ export default function KeyboardShortcuts() {
         // Show hints on first load
         const hasSeenHints = safeGetStorage('keyboard_hints_seen', false)
         if (!hasSeenHints && currentSong) {
-            setTimeout(() => setIsVisible(true), 2000)
-            setTimeout(() => {
+            const timer1 = setTimeout(() => setIsVisible(true), 2000)
+            const timer2 = setTimeout(() => {
                 setIsVisible(false)
                 safeSetStorage('keyboard_hints_seen', true)
             }, 8000)
+            return () => {
+                clearTimeout(timer1)
+                clearTimeout(timer2)
+            }
         }
+    }, [currentSong])
 
+    useEffect(() => {
         const handleKeyDown = (e) => {
-            // Ignore if user is typing in an input
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
+            // Ignore if user is typing in an input, textarea, or contenteditable
+            if (e.target.tagName === 'INPUT' || 
+                e.target.tagName === 'TEXTAREA' || 
+                e.target.isContentEditable) return
 
             switch (e.key.toLowerCase()) {
                 case ' ':
@@ -35,18 +56,49 @@ export default function KeyboardShortcuts() {
                     break
                 case 'arrowright':
                     e.preventDefault()
-                    handleNext()
-                    setLastKey('next')
+                    if (currentSong && duration) {
+                        seekTo(Math.min(duration, progress + 10))
+                        setLastKey('arrowright')
+                    }
                     break
                 case 'arrowleft':
                     e.preventDefault()
-                    handlePrevious()
-                    setLastKey('prev')
+                    if (currentSong) {
+                        seekTo(Math.max(0, progress - 10))
+                        setLastKey('arrowleft')
+                    }
                     break
-                case 'k':
+                case 'arrowup':
                     e.preventDefault()
-                    togglePlay()
-                    setLastKey('k')
+                    setVolume(Math.min(1, volume + 0.05))
+                    setLastKey('arrowup')
+                    break
+                case 'arrowdown':
+                    e.preventDefault()
+                    setVolume(Math.max(0, volume - 0.05))
+                    setLastKey('arrowdown')
+                    break
+                case 'l':
+                    e.preventDefault()
+                    if (currentSong) {
+                        toggleLikeSong(currentSong)
+                        setLastKey('l')
+                    }
+                    break
+                case 's':
+                    e.preventDefault()
+                    toggleShuffle()
+                    setLastKey('s')
+                    break
+                case 'n':
+                    e.preventDefault()
+                    handleNext()
+                    setLastKey('n')
+                    break
+                case 'p':
+                    e.preventDefault()
+                    handlePrevious()
+                    setLastKey('p')
                     break
                 case '?':
                     e.preventDefault()
@@ -54,16 +106,18 @@ export default function KeyboardShortcuts() {
                     break
             }
 
-            // Flash the indicator briefly
-            if (['space', 'arrowright', 'arrowleft', 'k'].includes(e.key.toLowerCase())) {
+            // Flash the indicator briefly on valid actions
+            const keyTrigger = e.key.toLowerCase()
+            if ([' ', 'l', 's', 'n', 'p', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(keyTrigger)) {
                 setIsVisible(true)
-                setTimeout(() => setIsVisible(false), 1500)
+                const flashTimer = setTimeout(() => setIsVisible(false), 1500)
+                return () => clearTimeout(flashTimer)
             }
         }
 
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [togglePlay, handleNext, handlePrevious, currentSong])
+    }, [togglePlay, handleNext, handlePrevious, currentSong, progress, duration, seekTo, volume, setVolume, toggleLikeSong, toggleShuffle])
 
     if (!currentSong) return null
 
@@ -90,7 +144,7 @@ export default function KeyboardShortcuts() {
                         border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)'}`,
                         borderRadius: '14px',
                         padding: '16px 20px',
-                        minWidth: '240px',
+                        minWidth: '260px',
                     }}
                 >
                     <div
@@ -117,28 +171,52 @@ export default function KeyboardShortcuts() {
                             isActive={lastKey === 'space'}
                         />
                         <ShortcutRow
-                            keys={['K']}
-                            label="Play / Pause"
-                            colors={colors}
-                            fonts={fonts}
-                            isDark={isDark}
-                            isActive={lastKey === 'k'}
-                        />
-                        <ShortcutRow
-                            keys={['â†’']}
+                            keys={['N']}
                             label="Next Track"
                             colors={colors}
                             fonts={fonts}
                             isDark={isDark}
-                            isActive={lastKey === 'next'}
+                            isActive={lastKey === 'n'}
                         />
                         <ShortcutRow
-                            keys={['â†']}
+                            keys={['P']}
                             label="Previous Track"
                             colors={colors}
                             fonts={fonts}
                             isDark={isDark}
-                            isActive={lastKey === 'prev'}
+                            isActive={lastKey === 'p'}
+                        />
+                        <ShortcutRow
+                            keys={['←', '→']}
+                            label="Seek ±10s"
+                            colors={colors}
+                            fonts={fonts}
+                            isDark={isDark}
+                            isActive={lastKey === 'arrowleft' || lastKey === 'arrowright'}
+                        />
+                        <ShortcutRow
+                            keys={['↑', '↓']}
+                            label="Volume ±5%"
+                            colors={colors}
+                            fonts={fonts}
+                            isDark={isDark}
+                            isActive={lastKey === 'arrowup' || lastKey === 'arrowdown'}
+                        />
+                        <ShortcutRow
+                            keys={['L']}
+                            label="Like current track"
+                            colors={colors}
+                            fonts={fonts}
+                            isDark={isDark}
+                            isActive={lastKey === 'l'}
+                        />
+                        <ShortcutRow
+                            keys={['S']}
+                            label="Toggle Shuffle"
+                            colors={colors}
+                            fonts={fonts}
+                            isDark={isDark}
+                            isActive={lastKey === 's'}
                         />
                         <ShortcutRow
                             keys={['?']}
@@ -268,4 +346,3 @@ function ShortcutRow({ keys, label, colors, fonts, isActive, isDark }) {
         </div>
     )
 }
-

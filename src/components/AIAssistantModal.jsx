@@ -1,4 +1,4 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayer } from '@/context/PlayerContext'
@@ -18,6 +18,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
     const [loadingStage, setLoadingStage] = useState('')
     const [generatedSongs, setGeneratedSongs] = useState([])
     const [hasGenerated, setHasGenerated] = useState(false)
+    const [hoveredSongIndex, setHoveredSongIndex] = useState(null)
 
     const modalRef = useRef(null)
 
@@ -481,21 +482,27 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                         } else {
                                             imgUrl = song.imageUrl || ''
                                         }
-
+                                        const isHovered = hoveredSongIndex === i
                                         return (
-                                            <div key={song.id || i} style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '12px',
-                                                padding: '8px 12px',
-                                                background: 'rgba(255,255,255,0.02)',
-                                                border: '1px solid rgba(255,255,255,0.04)',
-                                                borderRadius: '10px'
-                                            }}>
-                                                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.2)', width: '16px', fontFamily: fonts?.mono }}>
+                                            <div 
+                                                key={song.id || i}
+                                                onMouseEnter={() => setHoveredSongIndex(i)}
+                                                onMouseLeave={() => setHoveredSongIndex(null)}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '12px',
+                                                    padding: '8px 12px',
+                                                    background: isHovered ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)',
+                                                    border: isHovered ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,255,255,0.04)',
+                                                    borderRadius: '10px',
+                                                    transition: 'all 0.15s ease'
+                                                }}
+                                            >
+                                                <span style={{ fontSize: '11px', color: isHovered ? 'var(--color-accent)' : 'rgba(255,255,255,0.2)', width: '16px', fontFamily: fonts?.mono, transition: 'color 0.15s' }}>
                                                     {i + 1}
                                                 </span>
-                                                <div style={{ width: '32px', height: '32px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0 }}>
+                                                <div style={{ width: '32px', height: '32px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, position: 'relative' }}>
                                                     {imgUrl ? (
                                                         <img src={imgUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     ) : (
@@ -511,6 +518,80 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                                     <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
                                                         {song.primaryArtists}
                                                     </div>
+                                                </div>
+
+                                                {/* Mini Row Actions */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    {isHovered && (
+                                                        <>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation()
+                                                                    playSong(song)
+                                                                    if (toast && toast.show) {
+                                                                        toast.show(`Playing: ${song.name || song.title}`, 'success')
+                                                                    }
+                                                                }}
+                                                                style={{
+                                                                    background: 'rgba(224, 115, 86, 0.15)',
+                                                                    border: '1px solid rgba(224, 115, 86, 0.25)',
+                                                                    borderRadius: '6px',
+                                                                    width: '24px',
+                                                                    height: '24px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center',
+                                                                    color: 'var(--color-accent)',
+                                                                    cursor: 'pointer',
+                                                                    transition: 'all 0.1s'
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    e.currentTarget.style.background = 'var(--color-accent)'
+                                                                    e.currentTarget.style.color = '#fff'
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    e.currentTarget.style.background = 'rgba(224, 115, 86, 0.15)'
+                                                                    e.currentTarget.style.color = 'var(--color-accent)'
+                                                                }}
+                                                                title="Play Now"
+                                                            >
+                                                                <Play size={10} fill="currentColor" />
+                                                            </button>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation()
+                                                                    addToQueue(song)
+                                                                    if (toast && toast.show) {
+                                                                        toast.show(`Added to Queue: ${song.name || song.title}`, 'success')
+                                                                    }
+                                                                }}
+                                                                style={{
+                                                                    background: 'rgba(255, 255, 255, 0.05)',
+                                                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                                    borderRadius: '6px',
+                                                                    width: '24px',
+                                                                    height: '24px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center',
+                                                                    color: '#fff',
+                                                                    cursor: 'pointer',
+                                                                    transition: 'all 0.1s'
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'
+                                                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.2)'
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'
+                                                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)'
+                                                                }}
+                                                                title="Add to Queue"
+                                                            >
+                                                                <Plus size={10} />
+                                                            </button>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
                                         )

@@ -15,6 +15,7 @@ import BasicSearch from '@/components/BasicSearch'
 import SongList from '@/components/SongList'
 import BasicPlayer from '@/components/BasicPlayer'
 import ArtistPage from '@/components/ArtistPage'
+import ArtistsDirectoryPage from '@/components/ArtistsDirectoryPage'
 import DiscoverSection from '@/components/DiscoverSection'
 import QueuePanel from '@/components/QueuePanel'
 import SkeletonLoader from '@/components/SkeletonLoader'
@@ -29,7 +30,7 @@ import { validateSong } from '@/lib/security'
 import { getSong, searchSongs, getRecommendations } from '@/lib/api'
 import { compressImage } from '@/utils/image'
 import { generateGradient } from '@/utils/colorExtractor'
-import { Sparkles, TrendingUp, Languages, BookText, Drum, Landmark, PartyPopper, CloudMoon, Heart, Dumbbell, ListMusic, Pencil, Check, Shuffle, Clock, Menu, List, Grid, Sun, Moon, History } from 'lucide-react'
+import { Sparkles, TrendingUp, Languages, BookText, Drum, Landmark, PartyPopper, CloudMoon, Heart, Dumbbell, ListMusic, Pencil, Check, Shuffle, Clock, Menu, List, Grid, Sun, Moon, History, Mic2 } from 'lucide-react'
 
 const formatDuration = (secs) => {
   if (!secs) return '0:00'
@@ -83,7 +84,8 @@ function HomePage() {
     playSong, addToQueue, queue, recommendations, recommendationsLoading, currentSong, dominantColor,
     playlists, playlistsLoading, loadPlaylists, createPlaylist, updatePlaylist, deletePlaylist, removeSongFromPlaylist, clearQueue,
     isPlaying, listeningHistory, loadListeningHistory, importSpotifyPlaylist, seekTo,
-    likedSongIds, loadLikedSongs, toggleLikeSong, likedSongs, loadCloudSettingsAndHistory, resetPlayerStateOnLogout
+    likedSongIds, loadLikedSongs, toggleLikeSong, likedSongs, loadCloudSettingsAndHistory, resetPlayerStateOnLogout,
+    isQueueOpen, toggleQueue
   } = usePlayer()
   const toast = useToast()
 
@@ -339,7 +341,6 @@ function HomePage() {
       }))
     }
   }, [likedSongs, selectedPlaylist?.isLikedSongs])
-  const [showQueue, setShowQueue] = useState(false)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const historyRef = useRef(null)
@@ -1013,13 +1014,9 @@ function HomePage() {
                 <span className="logo-text">SAAFY</span>
               </div>
 
-              <div className="header-divider" style={{
-                width: '1px',
-                height: '16px',
-                background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
-              }} />
+              <div className="hidden xl:block w-[1px] h-4 bg-black/10 dark:bg-white/10" />
 
-              <div className="header-greeting" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              <div className="hidden xl:flex flex-col justify-center">
                 <div style={{
                   fontFamily: fonts.primary,
                   fontSize: 'clamp(0.72rem, 1.8vw, 0.8rem)',
@@ -1032,16 +1029,7 @@ function HomePage() {
                   gap: '6px',
                 }}>
                   {getGreeting()}
-                  <span
-                    className="pulse-dot"
-                    style={{
-                      width: '6px',
-                      height: '6px',
-                      borderRadius: '50%',
-                      background: '#10b981',
-                      display: 'inline-block',
-                    }}
-                  />
+
                 </div>
                 <div style={{
                   fontFamily: fonts.mono,
@@ -1095,8 +1083,8 @@ function HomePage() {
               >
                 {/* Queue Button */}
                 <IconButton
-                  onClick={() => setShowQueue(!showQueue)}
-                  isActive={showQueue}
+                  onClick={toggleQueue}
+                  isActive={isQueueOpen}
                   title="Queue"
                   ariaLabel="Toggle play queue panel"
                   badge={queue.length > 0 ? queue.length : null}
@@ -1107,7 +1095,7 @@ function HomePage() {
                 {/* Theme Toggle */}
                 <IconButton
                   onClick={toggleTheme}
-                  isActive={isDark}
+                  isActive={false}
                   title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                   ariaLabel={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 >
@@ -1240,7 +1228,7 @@ function HomePage() {
                                   </div>
                                 </div>
                               </button>
-                            )
+                            );
                           })
                         )}
                       </div>
@@ -1248,19 +1236,15 @@ function HomePage() {
                   )}
                 </div>
 
+
+
                 {/* Shuffle All */}
                 <IconButton
                   onClick={handleShuffleAll}
                   title="Shuffle All - Play Random"
                   ariaLabel="Shuffle all music tracks"
-                  style={{
-                    background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#FF6B4A' : '#A84030'} 100%)`,
-                    color: '#ffffff',
-                    border: 'none',
-                    boxShadow: `0 4px 12px ${colors.accent}30`,
-                  }}
                 >
-                  <Shuffle size={16} />
+                  <Shuffle size={18} />
                 </IconButton>
 
                 {/* Refresh */}
@@ -1276,18 +1260,22 @@ function HomePage() {
                     <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
                   </svg>
                 </IconButton>
-              </div>
 
-              <UserProfileDropdown
-                currentUser={currentUser}
-                showUserDropdown={showUserDropdown}
-                setShowUserDropdown={setShowUserDropdown}
-                setShowAuthModal={setShowAuthModal}
-                handleSignOut={handleSignOut}
-                dropdownRef={userDropdownRef}
-                isMobile={false}
-                iconBtnStyle={iconBtnStyle}
-              />
+                {/* Vertical Divider inside capsule */}
+                <div style={{ width: '1px', height: '16px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', margin: '0 4px' }} />
+
+                {/* Docked Profile dropdown */}
+                <UserProfileDropdown
+                  currentUser={currentUser}
+                  showUserDropdown={showUserDropdown}
+                  setShowUserDropdown={setShowUserDropdown}
+                  setShowAuthModal={setShowAuthModal}
+                  handleSignOut={handleSignOut}
+                  dropdownRef={userDropdownRef}
+                  isMobile={false}
+                  iconBtnStyle={iconBtnStyle}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -1534,6 +1522,36 @@ function HomePage() {
                 </div>
               )}
 
+              {/* Beloved Artists */}
+              <button
+                onClick={() => { window.location.hash = '/artists'; setShowMobileMenu(false) }}
+                className="bottom-sheet-btn"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '14px',
+                  width: '100%',
+                  padding: '14px 16px',
+                  borderRadius: '14px',
+                  background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+                  border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
+                  cursor: 'pointer',
+                  color: colors.ink,
+                  textAlign: 'left',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <div style={{
+                  width: '38px', height: '38px', borderRadius: '10px',
+                  background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                }}>
+                  <Mic2 size={18} color="#fff" />
+                </div>
+                <div>
+                  <div style={{ fontFamily: fonts.primary, fontWeight: 700, fontSize: '0.9rem' }}>Beloved Artists</div>
+                  <div style={{ fontFamily: fonts.mono, fontSize: '0.65rem', color: colors.inkMuted, marginTop: '2px' }}>Explore top discographies & performers</div>
+                </div>
+              </button>
+
               {/* Shuffle All — highlighted */}
               <button
                 onClick={() => { handleShuffleAll(); setShowMobileMenu(false) }}
@@ -1572,7 +1590,7 @@ function HomePage() {
 
               {/* Queue */}
               <button
-                onClick={() => { setShowQueue(!showQueue); setShowMobileMenu(false) }}
+                onClick={() => { toggleQueue(); setShowMobileMenu(false) }}
                 className="bottom-sheet-btn"
                 style={{
                   display: 'flex', alignItems: 'center', gap: '14px',
@@ -2292,7 +2310,7 @@ function HomePage() {
                       height: '160px',
                       borderRadius: '16px',
                       overflow: 'hidden',
-                      background: selectedPlaylist.isLikedSongs 
+                      background: selectedPlaylist.isLikedSongs
                         ? 'linear-gradient(135deg, #7F00FF 0%, #FF007F 100%)'
                         : `linear-gradient(135deg, ${colors.accent}20 0%, ${isDark ? '#e0735630' : '#c45c3e30'} 100%)`,
                       display: 'flex',
@@ -3807,8 +3825,7 @@ function HomePage() {
         )}
       </main>
 
-      <BasicPlayer showQueue={showQueue} setShowQueue={setShowQueue} isHidden={showAuthModal} />
-      <QueuePanel isOpen={showQueue && !searchExpanded} onClose={() => setShowQueue(false)} />
+
 
 
       {/* Backdrop for history panel */}
@@ -4371,6 +4388,7 @@ function PageWrapper({ children }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -15 }}
       transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+      className="safe-pb-player"
       style={{ width: '100%', minHeight: '100vh', position: 'relative' }}
     >
       {children}
@@ -4379,7 +4397,7 @@ function PageWrapper({ children }) {
 }
 
 function AppContent() {
-  const { isImmersiveOpen, setIsImmersiveOpen } = usePlayer()
+  const { isImmersiveOpen, setIsImmersiveOpen, isQueueOpen, setIsQueueOpen } = usePlayer()
   const location = useLocation()
 
   return (
@@ -4388,11 +4406,15 @@ function AppContent() {
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<ErrorBoundary><PageWrapper><HomePage /></PageWrapper></ErrorBoundary>} />
           <Route path="/artist/:id" element={<ErrorBoundary><PageWrapper><ArtistPage /></PageWrapper></ErrorBoundary>} />
+          <Route path="/artists" element={<ErrorBoundary><PageWrapper><ArtistsDirectoryPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/settings" element={<ErrorBoundary><PageWrapper><Settings /></PageWrapper></ErrorBoundary>} />
           <Route path="/local-music" element={<ErrorBoundary><PageWrapper><LocalMusicPlayer /></PageWrapper></ErrorBoundary>} />
           <Route path="/stats" element={<ErrorBoundary><PageWrapper><Stats /></PageWrapper></ErrorBoundary>} />
         </Routes>
       </AnimatePresence>
+
+      <BasicPlayer />
+      <QueuePanel isOpen={isQueueOpen} onClose={() => setIsQueueOpen(false)} />
 
       <ImmersivePlayer isOpen={isImmersiveOpen} onClose={() => setIsImmersiveOpen(false)} />
     </>

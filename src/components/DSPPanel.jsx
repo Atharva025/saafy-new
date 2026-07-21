@@ -26,10 +26,18 @@ export default function DSPPanel() {
     } = usePlayer()
 
     const frequencies = ['60Hz', '230Hz', '910Hz', '4kHz', '14kHz']
+    const bandLabels = {
+        '60Hz': 'Sub-Bass',
+        '230Hz': 'Bass Body',
+        '910Hz': 'Vocal Mid',
+        '4kHz': 'Presence',
+        '14kHz': 'Air'
+    }
     const reverbTypes = ['Cozy Room', 'Concert Hall', 'Cathedral', 'Deep Cave']
     const basePresets = ['Flat', 'Bass Boost', 'Vocal Boost', 'Acoustic', 'Treble Boost']
     const presets = [...basePresets, ...customEqPresets.map(p => p.name)]
     const [customPresetName, setCustomPresetName] = useState('')
+    const [hoveredSliderIndex, setHoveredSliderIndex] = useState(null)
 
     const glassPanelStyle = {
         background: 'rgba(0,0,0,0.3)',
@@ -124,28 +132,37 @@ export default function DSPPanel() {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    height: '140px',
-                    padding: '8px 4px 0',
+                    height: isMobile ? '180px' : '155px',
+                    padding: '12px 4px 10px',
                     background: 'rgba(0, 0, 0, 0.15)',
                     borderRadius: '12px',
                     border: '1px solid rgba(0,0,0,0.2)'
                 }}>
                     {frequencies.map((freq, index) => {
                         const gain = eqGains[index] || 0;
+                        const isHovered = hoveredSliderIndex === index;
                         return (
-                            <div key={freq} style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                height: '100%',
-                                flex: 1,
-                            }}>
+                            <div 
+                                key={freq} 
+                                onMouseEnter={() => setHoveredSliderIndex(index)}
+                                onMouseLeave={() => setHoveredSliderIndex(null)}
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    height: '100%',
+                                    flex: 1,
+                                    cursor: 'ns-resize'
+                                }}
+                            >
                                 {/* Slider value display */}
                                 <span style={{
                                     fontSize: '10px',
-                                    color: 'rgba(255,255,255,0.4)',
+                                    color: isHovered ? 'var(--color-accent)' : 'rgba(255,255,255,0.4)',
                                     fontFamily: fonts?.mono,
-                                    marginBottom: '4px'
+                                    marginBottom: '4px',
+                                    fontWeight: isHovered ? '700' : '400',
+                                    transition: 'color 0.2s ease'
                                 }}>
                                     {gain > 0 ? `+${gain}` : gain}dB
                                 </span>
@@ -179,8 +196,9 @@ export default function DSPPanel() {
                                         height: `${((gain + 12) / 24) * 100}%`,
                                         background: 'var(--color-accent)',
                                         borderRadius: '2px',
-                                        boxShadow: '0 0 6px var(--color-accent)',
-                                        pointerEvents: 'none'
+                                        boxShadow: isHovered ? '0 0 10px var(--color-accent)' : '0 0 6px var(--color-accent)',
+                                        pointerEvents: 'none',
+                                        transition: 'box-shadow 0.2s ease'
                                     }} />
 
                                     {/* Range Input element overlayed vertically */}
@@ -210,26 +228,48 @@ export default function DSPPanel() {
                                         height: '14px',
                                         borderRadius: '4px',
                                         background: 'linear-gradient(135deg, #4d4d4d 0%, #262626 100%)',
-                                        border: '1px solid rgba(255,255,255,0.15)',
-                                        boxShadow: '0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2)',
+                                        border: isHovered ? '1px solid var(--color-accent)' : '1px solid rgba(255,255,255,0.15)',
+                                        boxShadow: isHovered 
+                                            ? '0 0 8px var(--color-accent), 0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2)' 
+                                            : '0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2)',
                                         pointerEvents: 'none',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        justifyContent: 'center'
+                                        justifyContent: 'center',
+                                        transition: 'all 0.2s ease'
                                     }}>
                                         {/* Center Indicator Notch */}
-                                        <div style={{ width: '8px', height: '2px', background: 'var(--color-accent)', opacity: 0.8 }} />
+                                        <div style={{ 
+                                            width: '8px', 
+                                            height: '2px', 
+                                            background: 'var(--color-accent)', 
+                                            opacity: isHovered ? 1 : 0.8,
+                                            boxShadow: isHovered ? '0 0 4px var(--color-accent)' : 'none',
+                                            transition: 'all 0.2s ease'
+                                        }} />
                                     </div>
                                 </div>
 
                                 <span style={{
                                     fontSize: '11px',
-                                    fontWeight: 600,
-                                    color: 'rgba(255,255,255,0.6)',
+                                    fontWeight: 700,
+                                    color: isHovered ? '#fff' : 'rgba(255,255,255,0.6)',
                                     marginTop: '8px',
-                                    fontFamily: fonts?.primary
+                                    fontFamily: fonts?.primary,
+                                    transition: 'color 0.2s ease'
                                 }}>
                                     {freq}
+                                </span>
+                                <span style={{
+                                    fontSize: '8px',
+                                    fontWeight: 600,
+                                    color: isHovered ? 'var(--color-accent)' : 'rgba(255,255,255,0.3)',
+                                    marginTop: '2px',
+                                    fontFamily: fonts?.primary,
+                                    transition: 'color 0.2s ease',
+                                    textAlign: 'center'
+                                }}>
+                                    {bandLabels[freq]}
                                 </span>
                             </div>
                         )

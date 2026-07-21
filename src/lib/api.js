@@ -16,6 +16,45 @@ import {
     securityLogger,
     SECURITY_CONFIG
 } from './security'
+import { encryptedGetItem, encryptedSetItem } from './encryption'
+
+function getAuthHeaders() {
+    const user = encryptedGetItem('saafy_user', null)
+    if (user && user.accessToken) {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${user.accessToken}`
+        }
+    }
+    return {
+        'Content-Type': 'application/json'
+    }
+}
+
+const authenticatedFetch = async (url, options = {}) => {
+    let headers = getAuthHeaders()
+    let response = await fetch(url, { ...options, headers: { ...headers, ...options.headers } })
+    
+    if (response.status === 401) {
+        try {
+            const refreshRes = await fetch('/api/users/refresh', { method: 'POST' })
+            const data = await refreshRes.json()
+            if (data.success && data.accessToken) {
+                const user = encryptedGetItem('saafy_user', null)
+                if (user) {
+                    user.accessToken = data.accessToken
+                    encryptedSetItem('saafy_user', user)
+                }
+                headers = getAuthHeaders()
+                response = await fetch(url, { ...options, headers: { ...headers, ...options.headers } })
+            }
+        } catch (refreshErr) {
+            console.error('Token refresh failed:', refreshErr)
+        }
+    }
+    
+    return response
+}
 
 const BASE_URL = import.meta.env.VITE_SAAFY_API_URL || 'https://saafy-api.atharva070720.workers.dev'
 
@@ -195,7 +234,8 @@ const apiCall = async (endpoint, options = {}) => {
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), 15000) // 15s timeout
 
-        const response = await fetch(`${BASE_URL}${endpoint}`, {
+        const proxyUrl = `/api/saavn/proxy?path=${encodeURIComponent(endpoint)}`
+        const response = await fetch(proxyUrl, {
             signal: controller.signal,
             headers: {
                 'Accept': 'application/json'
@@ -766,11 +806,8 @@ export const getRateLimitStatus = () => apiRateLimiter.getStatus()
  */
 export const syncSession = async (userId, currentSong, progressSeconds, isPlaying, queue) => {
     try {
-        const response = await fetch('/api/sessions/sync', {
+        const response = await authenticatedFetch('/api/sessions/sync', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, currentSong, progressSeconds, isPlaying, queue })
         })
         return await response.json()
@@ -785,7 +822,7 @@ export const syncSession = async (userId, currentSong, progressSeconds, isPlayin
  */
 export const getActiveSession = async (userId) => {
     try {
-        const response = await fetch(`/api/sessions/status?userId=${userId}`)
+        const response = await authenticatedFetch(`/api/sessions/status?userId=${userId}`)
         return await response.json()
     } catch (error) {
         console.error('Error getting session status:', error)
@@ -798,11 +835,8 @@ export const getActiveSession = async (userId) => {
  */
 export const addCollaborator = async (playlistId, ownerId, collaboratorName) => {
     try {
-        const response = await fetch('/api/playlists/add-collaborator', {
+        const response = await authenticatedFetch('/api/playlists/add-collaborator', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId: ownerId, playlistId, collaboratorName })
         })
         return await response.json()
@@ -817,11 +851,8 @@ export const addCollaborator = async (playlistId, ownerId, collaboratorName) => 
  */
 export const removeCollaborator = async (playlistId, ownerId, collaboratorId) => {
     try {
-        const response = await fetch('/api/playlists/remove-collaborator', {
+        const response = await authenticatedFetch('/api/playlists/remove-collaborator', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId: ownerId, playlistId, collaboratorId })
         })
         return await response.json()
@@ -836,11 +867,8 @@ export const removeCollaborator = async (playlistId, ownerId, collaboratorId) =>
  */
 export const trackPlay = async (userId, songId, songName, artistName, duration, song) => {
     try {
-        const response = await fetch('/api/analytics/track', {
+        const response = await authenticatedFetch('/api/analytics/track', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, songId, songName, artistName, duration, song })
         })
         return await response.json()
@@ -855,7 +883,7 @@ export const trackPlay = async (userId, songId, songName, artistName, duration, 
  */
 export const getListeningAnalytics = async (userId, timeRange = 'all') => {
     try {
-        const response = await fetch(`/api/analytics/summary?userId=${userId}&timeRange=${timeRange}`)
+        const response = await authenticatedFetch(`/api/analytics/summary?userId=${userId}&timeRange=${timeRange}`)
         return await response.json()
     } catch (error) {
         console.error('Error getting analytics summary:', error)
@@ -868,11 +896,8 @@ export const getListeningAnalytics = async (userId, timeRange = 'all') => {
  */
 export const addFavorite = async (userId, song) => {
     try {
-        const response = await fetch('/api/users/favorites/add', {
+        const response = await authenticatedFetch('/api/users/favorites/add', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, song })
         })
         return await response.json()
@@ -887,11 +912,8 @@ export const addFavorite = async (userId, song) => {
  */
 export const removeFavorite = async (userId, songId) => {
     try {
-        const response = await fetch('/api/users/favorites/remove', {
+        const response = await authenticatedFetch('/api/users/favorites/remove', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, songId })
         })
         return await response.json()
@@ -906,7 +928,7 @@ export const removeFavorite = async (userId, songId) => {
  */
 export const getFavorites = async (userId) => {
     try {
-        const response = await fetch(`/api/users/favorites?userId=${userId}`)
+        const response = await authenticatedFetch(`/api/users/favorites?userId=${userId}`)
         return await response.json()
     } catch (error) {
         console.error('Error fetching favorites:', error)
@@ -919,11 +941,8 @@ export const getFavorites = async (userId) => {
  */
 export const updateUserProfile = async (userId, { displayName, bio, avatarColor }) => {
     try {
-        const response = await fetch('/api/users/update-profile', {
+        const response = await authenticatedFetch('/api/users/update-profile', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, displayName, bio, avatarColor })
         })
         return await response.json()
@@ -938,11 +957,8 @@ export const updateUserProfile = async (userId, { displayName, bio, avatarColor 
  */
 export const syncCloudSettings = async (userId, settings, customEqPresets) => {
     try {
-        const response = await fetch('/api/users/settings/sync', {
+        const response = await authenticatedFetch('/api/users/settings/sync', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
             body: JSON.stringify({ userId, settings, customEqPresets })
         })
         return await response.json()
@@ -957,7 +973,7 @@ export const syncCloudSettings = async (userId, settings, customEqPresets) => {
  */
 export const getCloudSettings = async (userId) => {
     try {
-        const response = await fetch(`/api/users/settings?userId=${userId}`)
+        const response = await authenticatedFetch(`/api/users/settings?userId=${userId}`)
         return await response.json()
     } catch (error) {
         console.error('Error fetching cloud settings:', error)
@@ -970,7 +986,7 @@ export const getCloudSettings = async (userId) => {
  */
 export const getListeningHistoryFromDb = async (userId) => {
     try {
-        const response = await fetch(`/api/analytics/history?userId=${userId}`)
+        const response = await authenticatedFetch(`/api/analytics/history?userId=${userId}`)
         return await response.json()
     } catch (error) {
         console.error('Error fetching listening history from db:', error)

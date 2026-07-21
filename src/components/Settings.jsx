@@ -491,6 +491,8 @@ export default function Settings() {
                         {[
                             { key: 'dynamicAccent', label: 'Dynamic theme matching (extract color from album art)' },
                             { key: 'smartAutoplay', label: 'AI Smart Autoplay (extends queue automatically)' },
+                            { key: 'loudnessNormalization', label: 'Loudness Normalization (equalizes track volume)' },
+                            { key: 'songRadioAutoplay', label: 'Start Song Radio (auto-extend queue with artist/song suggestions)' },
                         ].map(({ key, label }) => (
                             <label key={key} style={{
                                 display: 'flex',

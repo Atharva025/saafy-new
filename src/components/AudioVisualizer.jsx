@@ -14,8 +14,8 @@ export default function AudioVisualizer({ compact = false }) {
         if (!analyserNode) return
 
         try {
-            analyserNode.fftSize = compact ? 64 : 128
-            const bufferLength = analyserNode.frequencyBinCount
+            analyserNode.fftSize = compact ? 128 : 256
+            const bufferLength = analyserNode.fftSize
             dataArrayRef.current = new Uint8Array(bufferLength)
         } catch (err) {
             console.warn('AudioVisualizer initialization error:', err)
@@ -38,27 +38,27 @@ export default function AudioVisualizer({ compact = false }) {
         const draw = () => {
             animationRef.current = requestAnimationFrame(draw)
 
-            analyzer.getByteFrequencyData(dataArray)
-
-            // Calculate average audio level to detect if there's actual sound
-            let sum = 0
-            for (let i = 0; i < dataArray.length; i++) {
-                sum += dataArray[i]
-            }
-            const average = sum / dataArray.length
-            const SILENCE_THRESHOLD = 10 // Threshold below which we consider it silence
-
-            ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-            const barCount = compact ? 12 : 24
-            const gap = compact ? 2 : 3
-
-            // Apply a subtle dynamic neon glow based on overall amplitude
-            const glowStrength = Math.min(12, average / 8)
-            ctx.shadowBlur = glowStrength
-            ctx.shadowColor = colors.accent
-
             if (mode === 'bars') {
+                analyzer.getByteFrequencyData(dataArray)
+
+                // Calculate average audio level to detect if there's actual sound
+                let sum = 0
+                for (let i = 0; i < dataArray.length; i++) {
+                    sum += dataArray[i]
+                }
+                const average = sum / dataArray.length
+                const SILENCE_THRESHOLD = 10 // Threshold below which we consider it silence
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+                const barCount = compact ? 12 : 24
+                const gap = compact ? 2 : 3
+
+                // Apply a subtle dynamic neon glow based on overall amplitude
+                const glowStrength = Math.min(12, average / 8)
+                ctx.shadowBlur = glowStrength
+                ctx.shadowColor = colors.accent
+
                 const barWidth = canvas.width / barCount
                 for (let i = 0; i < barCount; i++) {
                     const dataIndex = Math.floor((i / barCount) * dataArray.length)
@@ -92,36 +92,54 @@ export default function AudioVisualizer({ compact = false }) {
                     ctx.fill()
                 }
             } else {
-                // Glow wave curve drawing using cubic splines (Bezier curve)
+                analyzer.getByteTimeDomainData(dataArray)
+
+                // Calculate average audio level (deviation from center 128)
+                let amplitudeSum = 0
+                for (let i = 0; i < dataArray.length; i++) {
+                    amplitudeSum += Math.abs(dataArray[i] - 128)
+                }
+                const average = amplitudeSum / dataArray.length
+                const SILENCE_THRESHOLD = 1.5
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+                const pointsCount = compact ? 24 : 48
+                const sliceWidth = canvas.width / (pointsCount - 1)
+
+                // Subtle dynamic neon glow based on amplitude
+                const glowStrength = Math.min(15, average * 1.5)
+                ctx.shadowBlur = glowStrength
+                ctx.shadowColor = colors.accent
+
                 ctx.beginPath()
                 ctx.lineWidth = compact ? 2 : 3
                 ctx.strokeStyle = colors.accent
 
-                const sliceWidth = canvas.width / (barCount - 1)
+                const centerY = canvas.height / 2
 
-                for (let i = 0; i < barCount; i++) {
-                    const dataIndex = Math.floor((i / barCount) * dataArray.length)
-                    let value = dataArray[dataIndex] / 255
+                for (let i = 0; i < pointsCount; i++) {
+                    const dataIndex = Math.floor((i / pointsCount) * dataArray.length)
+                    // Normalize to -1 to 1
+                    let value = (dataArray[dataIndex] - 128) / 128
 
                     if (average < SILENCE_THRESHOLD) {
-                        value = 0.02
+                        value = 0 // perfectly flat line during silence
                     }
 
-                    // Dynamic wave scaling
-                    const waveHeight = value * canvas.height * 0.72
+                    // Scale the wave to stay within margins
+                    const waveOffset = value * (canvas.height * 0.4)
                     const x = i * sliceWidth
-                    // Center the wave line vertically or bottom aligned
-                    const y = canvas.height - 4 - waveHeight
+                    const y = centerY + waveOffset
 
                     if (i === 0) {
                         ctx.moveTo(x, y)
                     } else {
                         const prevX = (i - 1) * sliceWidth
-                        const prevDataIndex = Math.floor(((i - 1) / barCount) * dataArray.length)
-                        const prevValue = average < SILENCE_THRESHOLD ? 0.02 : dataArray[prevDataIndex] / 255
-                        const prevY = canvas.height - 4 - (prevValue * canvas.height * 0.72)
+                        const prevDataIndex = Math.floor(((i - 1) / pointsCount) * dataArray.length)
+                        const prevValue = average < SILENCE_THRESHOLD ? 0 : (dataArray[prevDataIndex] - 128) / 128
+                        const prevY = centerY + prevValue * (canvas.height * 0.4)
 
-                        // Smooth bezier control points
                         const cpX1 = prevX + sliceWidth / 2
                         const cpY1 = prevY
                         const cpX2 = prevX + sliceWidth / 2
@@ -133,12 +151,12 @@ export default function AudioVisualizer({ compact = false }) {
 
                 ctx.stroke()
 
-                // Glow fill underneath Bezier path
+                // Glow fill underneath Bezier path to bottom of canvas
                 ctx.lineTo(canvas.width, canvas.height)
                 ctx.lineTo(0, canvas.height)
                 ctx.closePath()
                 const fillGrad = ctx.createLinearGradient(0, 0, 0, canvas.height)
-                fillGrad.addColorStop(0, `${colors.accent}35`)
+                fillGrad.addColorStop(0, `${colors.accent}20`)
                 fillGrad.addColorStop(1, 'transparent')
                 ctx.fillStyle = fillGrad
                 ctx.fill()
