@@ -10,9 +10,9 @@ function ShimmerOverlay({ isDark }) {
                 width: '200%',
                 height: '100%',
                 background: isDark
-                    ? 'linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.02) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.02) 75%, rgba(255, 255, 255, 0) 100%)'
-                    : 'linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 248, 230, 0.20) 25%, rgba(255, 248, 230, 0.50) 50%, rgba(255, 248, 230, 0.20) 75%, rgba(255, 255, 255, 0) 100%)',
-                animation: 'shimmerSweep 1.6s infinite cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+                    ? 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.03) 75%, rgba(255,255,255,0) 100%)'
+                    : 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,248,230,0.25) 25%, rgba(255,248,230,0.65) 50%, rgba(255,248,230,0.25) 75%, rgba(255,255,255,0) 100%)',
+                animation: 'shimmerSweep 1.5s infinite cubic-bezier(0.25, 0.46, 0.45, 0.94)',
                 pointerEvents: 'none',
                 zIndex: 2,
             }}
@@ -32,11 +32,12 @@ export default function SkeletonLoader({ type = 'card', count = 1 }) {
                         className="ske-card ske-textured"
                         style={{
                             width: 'clamp(140px, 35vw, 160px)',
-                            borderRadius: '14px',
+                            borderRadius: '16px',
                             overflow: 'hidden',
                             position: 'relative',
                             border: `1px solid var(--color-border)`,
                             background: 'var(--color-paper-dark)',
+                            boxShadow: isDark ? '0 4px 16px rgba(0,0,0,0.3)' : '0 4px 14px rgba(26,22,20,0.08)',
                         }}
                     >
                         {/* Image well */}
@@ -107,11 +108,14 @@ export default function SkeletonLoader({ type = 'card', count = 1 }) {
                             display: 'flex',
                             alignItems: 'center',
                             gap: '12px',
-                            padding: '12px',
-                            borderRadius: '10px',
-                            marginBottom: '8px',
+                            padding: '10px 12px',
+                            borderRadius: '12px',
+                            marginBottom: '6px',
                             border: `1px solid var(--color-border)`,
                             background: 'var(--color-paper-dark)',
+                            position: 'relative',
+                            overflow: 'hidden',
+                            boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.2)' : '0 2px 6px rgba(26,22,20,0.06)',
                         }}
                     >
                         {/* Image well */}
@@ -197,11 +201,14 @@ export default function SkeletonLoader({ type = 'card', count = 1 }) {
                     alignItems: 'center',
                     gap: '16px',
                     padding: '16px',
-                    borderRadius: '16px',
-                    border: `1px solid var(--color-border)`,
+                    borderRadius: '18px',
+                    border: isDark ? '1px solid rgba(255,255,255,0.1)' : `1px solid var(--color-border)`,
                     background: 'var(--color-overlay-deep)',
-                    backdropFilter: 'blur(20px)',
-                    WebkitBackdropFilter: 'blur(20px)',
+                    backdropFilter: 'blur(28px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+                    boxShadow: isDark
+                        ? '0 16px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)'
+                        : '0 12px 40px rgba(26,22,20,0.12), inset 0 1px 0 rgba(255,255,255,0.9)',
                 }}
             >
                 {/* Album art well */}

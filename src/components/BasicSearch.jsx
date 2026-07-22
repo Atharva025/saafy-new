@@ -316,30 +316,30 @@ export default function BasicSearch({ onSelectSong, setSearchResults, setIsSearc
                 style={{
                     position: 'relative',
                     background: isExpanded
-                        ? (isDark ? 'rgba(26, 22, 20, 0.85)' : 'rgba(253, 251, 249, 0.85)')
+                        ? (isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)')
                         : (isDark ? 'rgba(37, 34, 32, 0.35)' : 'rgba(245, 242, 235, 0.4)'),
-                    backdropFilter: isExpanded ? 'blur(24px) saturate(180%)' : 'none',
-                    WebkitBackdropFilter: isExpanded ? 'blur(24px) saturate(180%)' : 'none',
-                    borderRadius: isExpanded ? '16px' : '12px',
+                    backdropFilter: isExpanded ? 'blur(32px) saturate(200%)' : 'none',
+                    WebkitBackdropFilter: isExpanded ? 'blur(32px) saturate(200%)' : 'none',
+                    borderRadius: isExpanded ? '18px' : '13px',
                     border: isExpanded
                         ? (isFocused
-                            ? `1px solid ${colors.accent}`
-                            : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)'))
+                            ? `1.5px solid ${colors.accent}`
+                            : (isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(255,255,255,0.88)'))
                         : (isFocused
-                            ? `1px solid ${colors.accent}`
+                            ? `1.5px solid ${colors.accent}`
                             : isHovered
                                 ? `1px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)'}`
-                                : `1px solid ${isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'}`),
+                                : `1px solid ${isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)'}`),
                     boxShadow: isExpanded
                         ? (isFocused
                             ? (isDark 
-                                ? `0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 3px ${colors.accent}24, inset 0 1px 0 rgba(255, 255, 255, 0.08)` 
-                                : `0 20px 50px rgba(26, 22, 20, 0.09), 0 0 0 3px ${colors.accent}18, inset 0 1px 0 rgba(255, 255, 255, 0.5)`)
+                                ? `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 4px ${colors.accent}20, inset 0 1px 0 rgba(255, 255, 255, 0.1)` 
+                                : `0 22px 56px rgba(26, 22, 20, 0.12), 0 0 0 4px ${colors.accent}18, inset 0 1px 0 rgba(255, 255, 255, 0.9)`)
                             : (isDark 
-                                ? '0 20px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08)' 
-                                : '0 20px 40px rgba(26, 22, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.4)'))
+                                ? '0 24px 52px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1)' 
+                                : '0 22px 48px rgba(26, 22, 20, 0.1), inset 0 1px 0 rgba(255,255,255,0.95)'))
                         : (isFocused
-                            ? (isDark ? `0 0 0 3px ${colors.accent}24, inset 1.5px 2px 4px rgba(0, 0, 0, 0.45)` : `0 0 0 3px ${colors.accent}18, inset 1.5px 2px 4px rgba(26, 22, 20, 0.08)`)
+                            ? (isDark ? `0 0 0 3px ${colors.accent}22, inset 1.5px 2px 4px rgba(0, 0, 0, 0.45)` : `0 0 0 3px ${colors.accent}18, inset 1.5px 2px 4px rgba(26, 22, 20, 0.08)`)
                             : (isDark 
                                 ? 'inset 1.5px 2px 4px rgba(0, 0, 0, 0.45), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.03)' 
                                 : 'inset 1.5px 2px 4px rgba(26, 22, 20, 0.08), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.8)')),

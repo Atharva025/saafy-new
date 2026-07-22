@@ -113,28 +113,29 @@ export default function UserProfileDropdown({
         <>
           <div style={{
             position: 'absolute',
-            top: 'calc(100% + 8px)',
+            top: 'calc(100% + 10px)',
             right: isMobile ? 'auto' : 0,
             left: isMobile ? 0 : 'auto',
-            width: isMobile ? '200px' : '240px',
+            width: isMobile ? '200px' : '248px',
             background: isDark
-              ? 'linear-gradient(135deg, rgba(26, 22, 20, 0.90) 0%, rgba(37, 34, 32, 0.90) 100%)'
-              : 'linear-gradient(135deg, rgba(253, 251, 249, 0.92) 0%, rgba(245, 242, 235, 0.92) 100%)',
-            backdropFilter: 'blur(20px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-            borderRadius: isMobile ? '14px' : '12px',
-            border: `1px solid ${colors.rule}`,
+              ? 'rgba(20, 17, 15, 0.96)'
+              : 'rgba(255, 253, 250, 0.98)',
+            backdropFilter: 'blur(32px) saturate(200%)',
+            WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+            borderRadius: isMobile ? '16px' : '16px',
+            border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(255,255,255,0.9)',
             boxShadow: isDark
-              ? '0 16px 48px rgba(0,0,0,0.45), 0 8px 20px rgba(0,0,0,0.3), inset 1px 1px 0 rgba(255,255,255,0.05)'
-              : '0 16px 48px rgba(26,22,20,0.15), 0 8px 20px rgba(26,22,20,0.08), inset 1px 1px 0 rgba(255,255,255,0.60)',
+              ? '0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)'
+              : '0 20px 56px rgba(26,22,20,0.18), 0 8px 24px rgba(26,22,20,0.1), inset 0 1px 0 #ffffff',
             overflow: 'hidden',
             zIndex: isMobile ? 300 : 100,
-            animation: 'profileDropdownSlide 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both',
+            animation: 'profileDropdownSlide 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both',
             transformOrigin: isMobile ? 'top left' : 'top right',
           }}>
             <div style={{
-              padding: isMobile ? '12px 14px' : '14px',
-              borderBottom: `1px solid ${colors.rule}`,
+              padding: isMobile ? '12px 14px' : '14px 16px',
+              borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${colors.rule}`,
+              background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
             }}>
               <div style={{
                 fontFamily: fonts.primary,
@@ -332,7 +333,11 @@ export default function UserProfileDropdown({
               </button>
 
               {/* Divider */}
-              <div style={{ height: '1px', background: colors.rule, margin: '4px 0' }} />
+              <div style={{
+                height: '1px',
+                background: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
+                margin: '4px 6px',
+              }} />
 
               {/* Sign Out Button */}
               <button
@@ -343,7 +348,7 @@ export default function UserProfileDropdown({
                   alignItems: 'center',
                   gap: '10px',
                   padding: isMobile ? '9px 10px' : '10px 12px',
-                  borderRadius: '8px',
+                  borderRadius: '10px',
                   border: 'none',
                   background: 'transparent',
                   color: '#EF4444',
@@ -355,12 +360,14 @@ export default function UserProfileDropdown({
                   transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.10)'
-                  e.currentTarget.style.transform = 'scale(1.02) translateX(2px)'
+                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)'
+                  e.currentTarget.style.transform = 'scale(1.02) translateX(3px)'
+                  e.currentTarget.style.boxShadow = 'inset 0 1px 0 rgba(239,68,68,0.08)'
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.background = 'transparent'
                   e.currentTarget.style.transform = 'scale(1) translateX(0)'
+                  e.currentTarget.style.boxShadow = 'none'
                 }}
               >
                 <LogOut size={isMobile ? 13 : 14} />

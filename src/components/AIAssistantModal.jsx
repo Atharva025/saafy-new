@@ -234,10 +234,18 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                 style={{
                     width: '100%',
                     maxWidth: isMobile ? '96vw' : '540px',
-                    background: 'linear-gradient(135deg, rgba(30, 25, 23, 0.85) 0%, rgba(15, 12, 10, 0.95) 100%)',
-                    borderRadius: '24px',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    boxShadow: '0 24px 64px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.06)',
+                    background: isDark
+                        ? 'linear-gradient(145deg, rgba(24, 20, 18, 0.94) 0%, rgba(12, 10, 8, 0.97) 100%)'
+                        : 'linear-gradient(145deg, rgba(255,253,250,0.97) 0%, rgba(250,246,240,0.98) 100%)',
+                    borderRadius: '26px',
+                    border: isDark
+                        ? '1px solid rgba(255, 255, 255, 0.12)'
+                        : '1px solid rgba(255, 255, 255, 0.88)',
+                    backdropFilter: 'blur(32px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+                    boxShadow: isDark
+                        ? '0 32px 80px rgba(0,0,0,0.7), 0 10px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
+                        : '0 24px 64px rgba(26,22,20,0.15), 0 8px 28px rgba(26,22,20,0.08), inset 0 1px 0 #ffffff',
                     overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
@@ -250,18 +258,20 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: isMobile ? '16px' : '20px 24px 16px',
-                    borderBottom: '1px solid rgba(255,255,255,0.05)'
+                    borderBottom: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid rgba(0,0,0,0.06)',
+                    background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <div style={{
-                            width: '32px',
-                            height: '32px',
+                            width: '36px',
+                            height: '36px',
                             borderRadius: '50%',
                             background: 'linear-gradient(145deg, var(--color-accent) 0%, #ff9575 100%)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            boxShadow: '0 0 15px rgba(224, 115, 86, 0.4)'
+                            boxShadow: '0 0 20px rgba(224, 115, 86, 0.5), inset 0 1px 0 rgba(255,255,255,0.3)',
+                            flexShrink: 0,
                         }}>
                             <Sparkles size={16} color="#000" />
                         </div>
@@ -285,25 +295,28 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                     <button
                         onClick={onClose}
                         style={{
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.05)',
+                            background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
+                            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
                             borderRadius: '50%',
-                            width: '28px',
-                            height: '28px',
+                            width: '32px',
+                            height: '32px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            color: 'rgba(255,255,255,0.5)',
-                            transition: 'all 0.2s'
+                            color: isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.4)',
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            backdropFilter: 'blur(8px)',
                         }}
                         onMouseEnter={(e) => {
-                            e.currentTarget.style.color = '#fff'
-                            e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
+                            e.currentTarget.style.color = isDark ? '#fff' : '#000'
+                            e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'
+                            e.currentTarget.style.transform = 'scale(1.1)'
                         }}
                         onMouseLeave={(e) => {
-                            e.currentTarget.style.color = 'rgba(255,255,255,0.5)'
-                            e.currentTarget.style.background = 'rgba(255,255,255,0.03)'
+                            e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.4)'
+                            e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'
+                            e.currentTarget.style.transform = 'scale(1)'
                         }}
                     >
                         <X size={14} />
@@ -329,12 +342,14 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                 <div style={{
                                     display: 'flex',
                                     gap: '8px',
-                                    background: 'rgba(0,0,0,0.3)',
-                                    border: '1px solid rgba(255,255,255,0.08)',
+                                    background: isDark ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.04)',
+                                    border: isDark ? '1px solid rgba(255,255,255,0.09)' : '1px solid rgba(0,0,0,0.08)',
                                     borderRadius: '16px',
-                                    padding: '6px 6px 6px 12px',
+                                    padding: '6px 6px 6px 14px',
                                     alignItems: 'center',
-                                    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)'
+                                    boxShadow: isDark
+                                        ? 'inset 0 2px 6px rgba(0,0,0,0.6), inset 0 -1px 0 rgba(255,255,255,0.03)'
+                                        : 'inset 0 2px 4px rgba(0,0,0,0.04)',
                                 }}>
                                     <input
                                         type="text"
@@ -358,17 +373,17 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                         style={{
                                             border: 'none',
                                             background: 'linear-gradient(135deg, var(--color-accent) 0%, #ff9575 100%)',
-                                            color: '#000',
-                                            padding: '8px 16px',
-                                            borderRadius: '12px',
+                                            color: '#fff',
+                                            padding: '10px 24px',
+                                            borderRadius: '13px',
                                             fontWeight: 700,
-                                            fontSize: '12px',
-                                            cursor: prompt.trim() ? 'pointer' : 'default',
-                                            opacity: prompt.trim() ? 1 : 0.4,
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
                                             display: 'flex',
                                             alignItems: 'center',
                                             gap: '6px',
-                                            transition: 'transform 0.1s'
+                                            boxShadow: '0 6px 20px rgba(224, 115, 86, 0.35), inset 0 1px 0 rgba(255,255,255,0.25)',
+                                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)'
                                         }}
                                         onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.96)'}
                                         onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
@@ -492,11 +507,17 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                                     display: 'flex',
                                                     alignItems: 'center',
                                                     gap: '12px',
-                                                    padding: '8px 12px',
-                                                    background: isHovered ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)',
-                                                    border: isHovered ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,255,255,0.04)',
-                                                    borderRadius: '10px',
-                                                    transition: 'all 0.15s ease'
+                                                    padding: '9px 12px',
+                                                    background: isHovered
+                                                        ? 'rgba(255,255,255,0.07)'
+                                                        : 'rgba(255,255,255,0.025)',
+                                                    border: isHovered
+                                                        ? '1px solid rgba(255,255,255,0.1)'
+                                                        : '1px solid rgba(255,255,255,0.04)',
+                                                    borderRadius: '12px',
+                                                    transition: 'all 0.18s cubic-bezier(0.16,1,0.3,1)',
+                                                    transform: isHovered ? 'translateY(-1px)' : 'none',
+                                                    boxShadow: isHovered ? '0 4px 12px rgba(0,0,0,0.2)' : 'none',
                                                 }}
                                             >
                                                 <span style={{ fontSize: '11px', color: isHovered ? 'var(--color-accent)' : 'rgba(255,255,255,0.2)', width: '16px', fontFamily: fonts?.mono, transition: 'color 0.15s' }}>
@@ -633,8 +654,14 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                     gap: '6px',
                                     transition: 'all 0.2s'
                                 }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-                                onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.08)'
+                                    e.currentTarget.style.transform = 'translateY(-2px)'
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'
+                                    e.currentTarget.style.transform = 'translateY(0)'
+                                }}
                             >
                                 <Plus size={14} />
                                 Add to Queue
@@ -657,8 +684,14 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                                     boxShadow: '0 4px 15px rgba(224, 115, 86, 0.25)',
                                     transition: 'all 0.2s'
                                 }}
-                                onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 6px 20px rgba(224, 115, 86, 0.4)'}
-                                onMouseLeave={(e) => e.currentTarget.style.boxShadow = '0 4px 15px rgba(224, 115, 86, 0.25)'}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(224, 115, 86, 0.5), inset 0 1px 0 rgba(255,255,255,0.3)'
+                                    e.currentTarget.style.transform = 'translateY(-2px)'
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(224, 115, 86, 0.35), inset 0 1px 0 rgba(255,255,255,0.25)'
+                                    e.currentTarget.style.transform = 'translateY(0)'
+                                }}
                             >
                                 <Play size={14} fill="#000" />
                                 Play Vibe Playlist
@@ -668,14 +701,19 @@ export default function AIAssistantModal({ isOpen, onClose }) {
                         <button
                             onClick={onClose}
                             style={{
-                                background: 'rgba(255,255,255,0.03)',
-                                border: '1px solid rgba(255,255,255,0.05)',
-                                color: 'rgba(255,255,255,0.6)',
+                                background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                                border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(0,0,0,0.08)',
+                                color: isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.75)',
                                 padding: '10px 20px',
-                                borderRadius: '12px',
+                                borderRadius: '13px',
                                 fontWeight: 600,
                                 fontSize: '13px',
-                                cursor: 'pointer'
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                                backdropFilter: 'blur(8px)'
                             }}
                         >
                             Close

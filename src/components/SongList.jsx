@@ -73,8 +73,8 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                     : `1px solid ${colors.accent}22`
 
                 const activeBorderLeft = isCurrentSong
-                    ? `3px solid ${activeColor ? activeColor.rgb : colors.accent}`
-                    : '3px solid transparent'
+                    ? `4px solid ${activeColor ? activeColor.rgb : colors.accent}`
+                    : '4px solid transparent'
 
                 return (
                     <div
@@ -88,25 +88,25 @@ export default function SongList({ songs, onPlaySong, onAddToQueue, onEditLocalS
                             display: 'flex',
                             alignItems: 'center',
                             gap: 'clamp(12px, 3vw, 16px)',
-                            padding: 'clamp(12px, 3vw, 16px)',
+                            padding: 'clamp(12px, 3vw, 15px)',
                             cursor: 'pointer',
                             background: isCurrentSong
                                 ? activeBg
-                                : hoveredIndex === index ? colors.paperDark : 'transparent',
+                                : hoveredIndex === index ? (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.025)') : 'transparent',
                             backgroundImage: (isCurrentSong || hoveredIndex === index) ? 'var(--background-image-ske-surface)' : 'none',
-                            borderRadius: 'clamp(8px, 2vw, 10px)',
+                            borderRadius: 'clamp(10px, 2vw, 13px)',
                             border: isCurrentSong ? activeBorder : '1px solid transparent',
                             borderLeft: activeBorderLeft,
                             boxShadow: isCurrentSong
-                                ? `0 12px 28px ${activeColor ? activeColor.rgba(isDark ? 0.22 : 0.14) : `${colors.accent}18`}, inset 1px 1px 0 rgba(255,255,255,${isDark ? 0.05 : 0.60})`
+                                ? `0 14px 32px ${activeColor ? activeColor.rgba(isDark ? 0.26 : 0.16) : `${colors.accent}20`}, inset 0 1px 0 rgba(255,255,255,${isDark ? 0.07 : 0.70})`
                                 : hoveredIndex === index
-                                    ? `0 6px 16px ${isDark ? 'rgba(0,0,0,0.25)' : 'rgba(196,92,62,0.06)'}, 1px 2px 6px var(--ske-shadow), -1px -1px 4px var(--ske-highlight), inset 0 1px 0 var(--ske-inner-highlight)`
+                                    ? `0 6px 18px ${isDark ? 'rgba(0,0,0,0.28)' : 'rgba(196,92,62,0.07)'}, inset 0 1px 0 rgba(255,255,255,${isDark ? 0.05 : 0.60})`
                                     : 'none',
-                            backdropFilter: isCurrentSong ? 'blur(12px) saturate(140%)' : 'none',
-                            WebkitBackdropFilter: isCurrentSong ? 'blur(12px) saturate(140%)' : 'none',
+                            backdropFilter: isCurrentSong ? 'blur(16px) saturate(180%)' : 'none',
+                            WebkitBackdropFilter: isCurrentSong ? 'blur(16px) saturate(180%)' : 'none',
                             opacity: isCurrentSong ? 1 : hoveredIndex === index ? 1 : isPlaying && currentSong ? 0.65 : 1,
-                            transition: 'background 0.2s ease, box-shadow 250ms ease-out, border 0.25s ease, opacity 0.25s ease, transform 300ms var(--ease-spring)',
-                            transform: hoveredIndex === index && !isCurrentSong ? 'translateY(-2px) translateX(2px)' : 'none',
+                            transition: 'background 0.18s ease, box-shadow 220ms ease-out, border 0.22s ease, opacity 0.22s ease, transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            transform: hoveredIndex === index && !isCurrentSong ? 'translateY(-2px) translateX(3px)' : 'none',
                             marginBottom: '4px',
                             position: 'relative',
                         }}

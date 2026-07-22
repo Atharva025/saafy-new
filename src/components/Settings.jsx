@@ -209,10 +209,13 @@ export default function Settings() {
 
     /* â”€â”€ Shared style helpers (Simplified to layout-only props) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     const cardStyle = {
-        background: colors.paperDark,
-        padding: '20px',
-        borderRadius: '16px',
-        border: `1px solid ${isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.80)'}`,
+        background: isDark ? 'rgba(32, 28, 24, 0.65)' : 'rgba(255, 255, 255, 0.75)',
+        backdropFilter: 'blur(20px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        padding: '24px',
+        borderRadius: '18px',
+        border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)'}`,
+        boxShadow: isDark ? '0 12px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.12)' : '0 10px 28px rgba(26, 22, 20, 0.07), inset 0 1.5px 0 #ffffff',
     }
 
     const inputStyle = {

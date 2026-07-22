@@ -139,26 +139,31 @@ export default function CategoryRibbon({
       position: absolute !important;
       top: 50% !important;
       transform: translateY(-50%) !important;
-      width: 30px !important;
-      height: 30px !important;
+      width: 34px !important;
+      height: 34px !important;
       border-radius: 50% !important;
-      background: ${isDark ? 'rgba(32, 28, 25, 0.85)' : 'rgba(255, 255, 255, 0.85)'} !important;
-      backdrop-filter: blur(10px) !important;
-      -webkit-backdrop-filter: blur(10px) !important;
-      border: 1px solid ${colors.rule} !important;
+      background: ${isDark ? 'rgba(28, 24, 22, 0.92)' : 'rgba(255, 255, 255, 0.94)'} !important;
+      backdrop-filter: blur(16px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+      border: 1px solid ${isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.9)'} !important;
       color: ${colors.ink} !important;
       display: flex !important;
       align-items: center !important;
       justify-content: center !important;
       cursor: pointer !important;
       z-index: 20 !important;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
-      transition: all 0.22s var(--ease-spring) !important;
+      box-shadow: ${isDark
+        ? '0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)'
+        : '0 6px 18px rgba(26,22,20,0.15), inset 0 1px 0 #ffffff'} !important;
+      transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
     }
     .ribbon-scroll-btn:hover {
-      background: ${colors.paper} !important;
-      transform: translateY(-50%) scale(1.08) !important;
+      background: ${isDark ? 'rgba(35, 30, 28, 0.98)' : 'rgba(255,255,255,1)'} !important;
+      transform: translateY(-50%) scale(1.12) !important;
       color: ${colors.accent} !important;
+      box-shadow: ${isDark
+        ? `0 8px 24px rgba(0,0,0,0.5), 0 0 16px ${colors.accent}22, inset 0 1px 0 rgba(255,255,255,0.15)`
+        : `0 8px 22px rgba(26,22,20,0.18), 0 0 12px ${colors.accent}18, inset 0 1px 0 #ffffff`} !important;
     }
     .ribbon-scroll-btn.left { left: -6px !important; }
     .ribbon-scroll-btn.right { right: -6px !important; }
@@ -285,15 +290,23 @@ export default function CategoryRibbon({
       justify-content: center;
       gap: 8px;
       padding: 16px 10px;
-      border-radius: 16px;
-      background: ${isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'};
-      border: 1px solid ${colors.rule};
+      border-radius: 18px;
+      background: ${isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'};
+      border: 1px solid ${isDark ? 'rgba(255,255,255,0.09)' : colors.rule};
       cursor: pointer;
-      transition: all 0.22s var(--ease-spring);
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .category-drawer-card:hover {
+      transform: translateY(-3px) scale(1.03);
+      border-color: var(--card-active-color, ${colors.accent}) !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
     }
     .category-drawer-card.active {
       background: var(--card-active-glow) !important;
       border-color: var(--card-active-color) !important;
+      box-shadow: 0 0 0 2px var(--card-active-color) !important;
     }
   `
 
@@ -323,10 +336,10 @@ export default function CategoryRibbon({
             className="genre-sliding-indicator"
             style={{
               background: item.color,
-              backgroundImage: 'linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(0, 0, 0, 0.15) 100%)',
-              boxShadow: `0 4px 14px ${item.color}45, inset 0 1px 0 rgba(255, 255, 255, 0.22)`
+              backgroundImage: 'linear-gradient(145deg, rgba(255, 255, 255, 0.28) 0%, rgba(0, 0, 0, 0.12) 100%)',
+              boxShadow: `0 4px 18px ${item.color}55, 0 0 0 1px ${item.color}44, inset 0 1.5px 0 rgba(255, 255, 255, 0.32)`
             }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 28 }}
           />
         )}
         <motion.div

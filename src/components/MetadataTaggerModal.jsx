@@ -1,4 +1,4 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
@@ -162,10 +162,12 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
                 style={{
                     width: '100%',
                     maxWidth: isMobile ? '96vw' : '560px',
-                    background: colors.paper,
-                    borderRadius: '24px',
-                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)'}`,
-                    boxShadow: '0 24px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)',
+                    background: isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+                    backdropFilter: 'blur(32px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+                    borderRadius: '26px',
+                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)'}`,
+                    boxShadow: isDark ? '0 32px 80px rgba(0,0,0,0.7), 0 10px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)' : '0 24px 64px rgba(26,22,20,0.15), 0 8px 28px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
                     overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
@@ -200,15 +202,24 @@ export default function MetadataTaggerModal({ isOpen, song, onClose, onSaveSucce
                         onClick={onClose}
                         style={{
                             border: 'none',
-                            background: 'rgba(0,0,0,0.05)',
+                            background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
                             borderRadius: '50%',
-                            width: '28px',
-                            height: '28px',
+                            width: '32px',
+                            height: '32px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
                             color: colors.inkMuted,
+                            transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'scale(1.1)'
+                            e.currentTarget.style.color = colors.ink
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'scale(1)'
+                            e.currentTarget.style.color = colors.inkMuted
                         }}
                     >
                         <X size={14} />

@@ -1,4 +1,4 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
@@ -85,21 +85,21 @@ export default function SpotifyImportModal({ isOpen, onClose, currentUser, impor
 
   const buttonStyle = {
     padding: '12px 24px',
-    borderRadius: '12px',
+    borderRadius: '13px',
     border: 'none',
-    background: '#1DB954', // Spotify brand green
+    background: 'linear-gradient(135deg, #1DB954 0%, #159643 100%)',
     color: '#fff',
     fontFamily: fonts.primary,
     fontWeight: 700,
     fontSize: '0.9rem',
     cursor: isLoading ? 'not-allowed' : 'pointer',
     opacity: (!url.trim() || isLoading) ? 0.6 : 1,
-    boxShadow: '0 4px 14px rgba(29, 185, 84, 0.25)',
+    boxShadow: '0 6px 20px rgba(29, 185, 84, 0.35), inset 0 1px 0 rgba(255,255,255,0.3)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '8px',
-    transition: 'all 0.2s',
+    transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
   }
 
   return (
@@ -137,15 +137,16 @@ export default function SpotifyImportModal({ isOpen, onClose, currentUser, impor
           position: 'relative',
           width: '100%',
           maxWidth: isMobile ? '96vw' : '480px',
-          background: isDark ? 'rgba(26, 22, 20, 0.88)' : 'rgba(255, 254, 252, 0.92)',
-          backdropFilter: 'blur(10px)',
-          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
-          borderRadius: '24px',
+          background: isDark ? 'rgba(22, 18, 16, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+          backdropFilter: 'blur(32px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.9)'}`,
+          borderRadius: '26px',
           boxShadow: isDark 
-            ? '0 24px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.05)'
-            : '0 24px 80px rgba(26, 22, 20, 0.15)',
+            ? '0 32px 80px rgba(0, 0, 0, 0.7), 0 10px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
+            : '0 24px 64px rgba(26, 22, 20, 0.15), 0 8px 28px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
           overflow: 'hidden',
-          padding: isMobile ? '20px 16px' : '32px',
+          padding: isMobile ? '24px 18px' : '34px',
         }}
       >
         {/* Glow ambient background accent (Spotify Green) */}

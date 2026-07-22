@@ -119,7 +119,7 @@ export default function BasicPlayer({ isHidden }) {
 
     return (
         <div
-            className="player-bar-wrapper fixed bottom-[calc(10px+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 -translate-x-1/2 z-[100] w-[calc(100vw-16px)] md:w-[min(94vw,680px)] max-w-[680px]"
+            className="player-bar-wrapper fixed bottom-5 md:bottom-8 left-1/2 -translate-x-1/2 z-[100] w-[calc(100vw-32px)] md:w-[min(90vw,600px)] max-w-[600px]"
             style={{
                 display: isHidden ? 'none' : 'block',
             }}
@@ -135,7 +135,7 @@ export default function BasicPlayer({ isHidden }) {
                     background: isDark ? 'rgba(28, 24, 22, 0.96)' : 'rgba(255, 255, 255, 0.97)',
                     backdropFilter: 'blur(16px)',
                     WebkitBackdropFilter: 'blur(16px)',
-                    borderRadius: 'clamp(14px, 3vw, 18px)',
+                    borderRadius: '18px',
                     border: `1.5px solid ${accentColor}`,
                     display: 'flex',
                     alignItems: 'center',
@@ -193,26 +193,26 @@ export default function BasicPlayer({ isHidden }) {
                 </div>
             )}
 
-            {/* ── Main Glassmorphic Player Card Container ── */}
+            {/* ── Main Floating Glassmorphic Capsule Player Card ── */}
             <div
                 className="ske-textured ske-float"
                 style={{
                     background: isDark
-                        ? 'radial-gradient(120% 120% at 50% 0%, rgba(32, 26, 22, 0.78) 0%, rgba(18, 14, 12, 0.84) 100%)'
-                        : 'radial-gradient(120% 120% at 50% 0%, rgba(255, 255, 255, 0.82) 0%, rgba(248, 244, 238, 0.74) 100%)',
-                    backdropFilter: 'blur(32px) saturate(210%) brightness(1.08)',
-                    WebkitBackdropFilter: 'blur(32px) saturate(210%) brightness(1.08)',
-                    borderRadius: 'clamp(16px, 3vw, 22px)',
+                        ? 'radial-gradient(120% 120% at 50% 0%, rgba(32, 26, 22, 0.88) 0%, rgba(18, 14, 12, 0.92) 100%)'
+                        : 'radial-gradient(120% 120% at 50% 0%, rgba(255, 255, 255, 0.92) 0%, rgba(248, 244, 238, 0.86) 100%)',
+                    backdropFilter: 'blur(36px) saturate(210%) brightness(1.08)',
+                    WebkitBackdropFilter: 'blur(36px) saturate(210%) brightness(1.08)',
+                    borderRadius: '18px',
                     border: isDark
-                        ? '1px solid rgba(255, 255, 255, 0.14)'
-                        : '1px solid rgba(255, 255, 255, 0.85)',
+                        ? '1px solid rgba(255, 255, 255, 0.16)'
+                        : '1px solid rgba(255, 255, 255, 0.9)',
                     boxShadow: isDark
-                        ? `0 24px 64px rgba(0, 0, 0, 0.58), 0 0 50px ${accentColor}28, inset 0 1px 0 rgba(255, 255, 255, 0.2)`
-                        : `0 18px 50px rgba(26, 22, 20, 0.12), 0 0 45px ${accentColor}22, inset 0 1.5px 0 #ffffff, inset 0 -1px 0 rgba(0, 0, 0, 0.04)`,
+                        ? `0 24px 64px rgba(0, 0, 0, 0.65), 0 0 50px ${accentColor}30, inset 0 1px 0 rgba(255, 255, 255, 0.25)`
+                        : `0 20px 56px rgba(26, 22, 20, 0.16), 0 0 45px ${accentColor}25, inset 0 1.5px 0 #ffffff, inset 0 -1px 0 rgba(0, 0, 0, 0.04)`,
                     overflow: 'hidden',
                     position: 'relative',
                     transition: 'box-shadow 350ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.3s ease, transform 350ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                    transform: isHovered ? 'translateY(-3px) scale(1.01)' : 'translateY(0) scale(1)',
+                    transform: isHovered ? 'translateY(-4px) scale(1.012)' : 'translateY(0) scale(1)',
                 }}
             >
                 {/* Dynamic Album Art Blurred Backplate Reflection */}
@@ -390,7 +390,7 @@ export default function BasicPlayer({ isHidden }) {
                             display: 'flex',
                             alignItems: 'center',
                             gap: 'clamp(8px, 2vw, 14px)',
-                            padding: 'clamp(10px, 2.5vw, 12px) clamp(12px, 3vw, 18px)',
+                            padding: '10px 16px 8px 16px',
                             flexWrap: 'nowrap',
                         }}>
                             {/* Album Art */}
@@ -400,9 +400,9 @@ export default function BasicPlayer({ isHidden }) {
                                 onMouseLeave={() => setArtHovered(false)}
                                 className="ske-art"
                                 style={{
-                                    width: 'clamp(40px, 9vw, 48px)',
-                                    height: 'clamp(40px, 9vw, 48px)',
-                                    borderRadius: 'clamp(6px, 2vw, 8px)',
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '6px',
                                     overflow: 'hidden',
                                     flexShrink: 0,
                                     background: colors.paperDark,
@@ -534,7 +534,7 @@ export default function BasicPlayer({ isHidden }) {
                                     song={currentSong}
                                     likedSongIds={likedSongIds}
                                     toggleLikeSong={toggleLikeSong}
-                                    size={20}
+                                    size={16}
                                     style={{ marginLeft: '4px' }}
                                 />
                             )}
@@ -568,8 +568,8 @@ export default function BasicPlayer({ isHidden }) {
                                     disabled={!currentSong}
                                     className="ske-raised ske-spring-btn"
                                     style={{
-                                        width: '38px',
-                                        height: '38px',
+                                        width: '36px',
+                                        height: '36px',
                                         borderRadius: '50%',
                                         background: isPlaying ? accentColor : 'var(--color-paper-dark)',
                                         color: isPlaying ? 'var(--color-paper)' : 'var(--color-ink)',
@@ -586,9 +586,9 @@ export default function BasicPlayer({ isHidden }) {
                                     title={isPlaying ? "Pause" : "Play"}
                                 >
                                     {isPlaying ? (
-                                        <Pause size={16} fill="currentColor" color="currentColor" />
+                                        <Pause size={14} fill="currentColor" color="currentColor" />
                                     ) : (
-                                        <Play size={16} fill="currentColor" color="currentColor" style={{ marginLeft: '2px' }} />
+                                        <Play size={14} fill="currentColor" color="currentColor" style={{ marginLeft: '1.5px' }} />
                                     )}
                                 </button>
 
@@ -739,7 +739,7 @@ export default function BasicPlayer({ isHidden }) {
 
                         {/* Progress Bar Row Below (Preserved User's Loved Layout Structure) */}
                         {currentSong && (
-                            <div style={{ padding: '4px 20px 14px 20px' }}>
+                            <div style={{ padding: '4px 16px 10px 16px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <span style={{
                                         fontFamily: fonts.mono,

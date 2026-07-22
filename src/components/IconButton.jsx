@@ -23,13 +23,15 @@ export default function IconButton({
     border: isActive
       ? `1px solid ${colors.accent}`
       : `1px solid transparent`,
-    boxShadow: isActive ? 'var(--shadow-ske-inset-sm)' : 'none',
+    boxShadow: isActive
+      ? `0 0 0 2px ${colors.accent}33, var(--shadow-ske-inset-sm)`
+      : 'none',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     color: isActive ? colors.accent : colors.ink,
-    transition: 'all 200ms cubic-bezier(0.16, 1, 0.3, 1)',
+    transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
     position: 'relative',
     ...style
   }
@@ -43,14 +45,20 @@ export default function IconButton({
       aria-label={ariaLabel || title}
       onMouseEnter={(e) => {
         if (!isActive && !style.background) {
-          e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)'
+          e.currentTarget.style.background = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)'
+          e.currentTarget.style.backdropFilter = 'blur(8px)'
+          e.currentTarget.style.border = isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.06)'
         }
-        e.currentTarget.style.transform = 'scale(1.05)'
+        e.currentTarget.style.transform = 'scale(1.08)'
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = defaultStyle.background
+        e.currentTarget.style.backdropFilter = 'none'
+        e.currentTarget.style.border = defaultStyle.border
         e.currentTarget.style.transform = 'none'
       }}
+      onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.94)' }}
+      onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1.08)' }}
     >
       {children}
       {badge !== null && badge !== undefined && (
@@ -61,8 +69,8 @@ export default function IconButton({
           minWidth: '18px',
           height: '18px',
           borderRadius: '10px',
-          background: colors.accent,
-          color: colors.paper,
+          background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
+          color: '#fff',
           fontSize: '0.65rem',
           fontFamily: fonts.mono,
           fontWeight: 700,
@@ -70,6 +78,8 @@ export default function IconButton({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '0 4px',
+          boxShadow: `0 0 10px ${colors.accent}88, 0 2px 6px rgba(0,0,0,0.3)`,
+          border: '1.5px solid rgba(255,255,255,0.25)',
         }}>
           {badge}
         </div>

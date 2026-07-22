@@ -40,25 +40,28 @@ export default function DSPPanel() {
     const [hoveredSliderIndex, setHoveredSliderIndex] = useState(null)
 
     const glassPanelStyle = {
-        background: 'rgba(0,0,0,0.3)',
-        backdropFilter: 'blur(12px)',
-        border: '1px solid rgba(255,255,255,0.06)',
-        borderRadius: '16px',
-        padding: '16px',
-        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.05), 0 8px 32px rgba(0,0,0,0.4)',
+        background: isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+        backdropFilter: 'blur(32px) saturate(200%)',
+        WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+        border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(255, 255, 255, 0.9)',
+        borderRadius: '20px',
+        padding: '20px',
+        boxShadow: isDark
+            ? '0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)'
+            : '0 20px 56px rgba(26,22,20,0.15), 0 6px 20px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
     }
 
     const dropdownStyle = {
         padding: isMobile ? '10px 12px' : '8px 12px',
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        color: '#fff',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        borderRadius: '10px',
-        // 16px prevents iOS auto-zoom on focus
+        backgroundColor: isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0,0,0,0.05)',
+        color: isDark ? '#fff' : colors.ink,
+        border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(0, 0, 0, 0.1)',
+        borderRadius: '12px',
         fontSize: isMobile ? '16px' : '13px',
         fontFamily: fonts?.primary || 'sans-serif',
         cursor: 'pointer',
         outline: 'none',
+        transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
     }
 
     return (

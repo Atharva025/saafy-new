@@ -35,20 +35,20 @@ export default function MiniPlayer({ onExpand }) {
                 bottom: '16px',
                 right: '16px',
                 zIndex: 150,
-                width: '280px',
+                width: '288px',
                 background: isDark
-                    ? 'linear-gradient(135deg, rgba(26, 22, 20, 0.88) 0%, rgba(37, 34, 32, 0.88) 100%)'
-                    : 'linear-gradient(135deg, rgba(253, 251, 249, 0.90) 0%, rgba(245, 242, 235, 0.90) 100%)',
-                borderRadius: '16px',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.80)'}`,
-                backdropFilter: 'blur(24px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-                boxShadow: isHovered 
-                    ? `0 16px 36px ${colors.accent}20, var(--shadow-ske-lg)` 
-                    : 'var(--shadow-ske-md)',
-                overflow: 'visible', // allow progress thumb to overflow slightly for polish
-                transition: 'all 400ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                transform: isHovered ? 'translateY(-6px) scale(1.03)' : 'translateY(0) scale(1)',
+                    ? 'linear-gradient(145deg, rgba(22, 18, 16, 0.94) 0%, rgba(32, 28, 26, 0.94) 100%)'
+                    : 'linear-gradient(145deg, rgba(255, 253, 250, 0.97) 0%, rgba(245, 242, 235, 0.97) 100%)',
+                borderRadius: '18px',
+                border: `1px solid ${isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.92)'}`,
+                backdropFilter: 'blur(32px) saturate(200%)',
+                WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+                boxShadow: isHovered
+                    ? `0 24px 56px rgba(0,0,0,0.45), 0 8px 24px ${colors.accent}25, inset 0 1px 0 rgba(255,255,255,0.18)`
+                    : `0 12px 36px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.14)`,
+                overflow: 'visible',
+                transition: 'all 350ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                transform: isHovered ? 'translateY(-8px) scale(1.04)' : 'translateY(0) scale(1)',
                 cursor: 'pointer',
             }}
             onClick={onExpand}
@@ -57,10 +57,11 @@ export default function MiniPlayer({ onExpand }) {
             <div 
                 className="ske-recessed"
                 style={{
-                    height: isHovered ? '5px' : '4px',
-                    background: colors.paperDark,
+                    height: isHovered ? '5px' : '3px',
+                    background: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
                     position: 'relative',
-                    borderRadius: '16px 16px 0 0',
+                    borderRadius: '18px 18px 0 0',
+                    overflow: 'hidden',
                     transition: 'height 200ms ease',
                 }}
             >
@@ -70,8 +71,9 @@ export default function MiniPlayer({ onExpand }) {
                     top: 0,
                     height: '100%',
                     width: `${progressPercent}%`,
-                    background: `linear-gradient(90deg, ${colors.accent} 0%, ${colors.accent}bb 100%)`,
+                    background: `linear-gradient(90deg, ${colors.accent}bb 0%, ${colors.accent} 60%, ${colors.accent}dd 100%)`,
                     transition: 'width 0.1s linear',
+                    borderRadius: '18px',
                 }} />
                 
                 <div style={{
@@ -79,12 +81,12 @@ export default function MiniPlayer({ onExpand }) {
                     top: '50%',
                     left: `${progressPercent}%`,
                     transform: 'translate(-50%, -50%)' + (isHovered ? ' scale(1)' : ' scale(0)'),
-                    width: '8px',
-                    height: '8px',
+                    width: '10px',
+                    height: '10px',
                     borderRadius: '50%',
-                    background: 'var(--color-paper-dark)',
-                    border: `1.5px solid ${colors.accent}`,
-                    boxShadow: `0 1px 3px rgba(0,0,0,0.15)`,
+                    background: '#fff',
+                    border: `2px solid ${colors.accent}`,
+                    boxShadow: `0 0 8px ${colors.accent}88, 0 1px 4px rgba(0,0,0,0.3)`,
                     transition: 'transform 200ms var(--ease-spring)',
                 }} />
             </div>
@@ -101,11 +103,14 @@ export default function MiniPlayer({ onExpand }) {
                     style={{
                         width: '48px',
                         height: '48px',
-                        borderRadius: '8px',
+                        borderRadius: '10px',
                         overflow: 'hidden',
                         flexShrink: 0,
                         background: colors.paperDark,
                         position: 'relative',
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+                        transform: isHovered ? 'scale(1.04)' : 'scale(1)',
+                        transition: 'transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                     }}
                 >
                     {imageUrl && (
@@ -203,8 +208,15 @@ export default function MiniPlayer({ onExpand }) {
                             justifyContent: 'center',
                             transition: 'transform 0.15s var(--ease-premium)',
                         }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'scale(1.12)'
+                            e.currentTarget.style.boxShadow = `0 0 16px ${colors.accent}66`
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'scale(1)'
+                            e.currentTarget.style.boxShadow = 'none'
+                        }}
+                        onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.92)' }}
                     >
                         {isPlaying ? (
                             <svg width="12" height="12" viewBox="0 0 24 24" fill={colors.paper}>
@@ -237,8 +249,15 @@ export default function MiniPlayer({ onExpand }) {
                             color: colors.ink,
                             transition: 'transform 0.15s var(--ease-premium)',
                         }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'scale(1.12)'
+                            e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)'
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'scale(1)'
+                            e.currentTarget.style.background = colors.paperDark
+                        }}
+                        onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.92)' }}
                     >
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M6 4l12 8-12 8V4zm12 0v16h2V4h-2z" />

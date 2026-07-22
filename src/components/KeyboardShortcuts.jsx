@@ -139,12 +139,16 @@ export default function KeyboardShortcuts() {
                 <div
                     className="ske-float ske-textured"
                     style={{
-                        background: isDark ? 'rgba(26, 22, 20, 0.94)' : 'rgba(250, 247, 242, 0.94)',
-                        backdropFilter: 'blur(16px)',
-                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)'}`,
-                        borderRadius: '14px',
-                        padding: '16px 20px',
-                        minWidth: '260px',
+                        background: isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+                        backdropFilter: 'blur(32px) saturate(200%)',
+                        WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.92)'}`,
+                        borderRadius: '18px',
+                        padding: '18px 22px',
+                        minWidth: '268px',
+                        boxShadow: isDark 
+                            ? '0 24px 56px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.12)' 
+                            : '0 20px 48px rgba(26,22,20,0.15), 0 6px 20px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
                     }}
                 >
                     <div
@@ -269,19 +273,23 @@ export default function KeyboardShortcuts() {
                         width: '40px',
                         height: '40px',
                         borderRadius: '12px',
-                        background: colors.paperDark,
-                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.70)'}`,
+                        background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         cursor: 'pointer',
                         color: colors.inkMuted,
+                        backdropFilter: 'blur(12px)',
+                        transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
                     }}
                     onMouseEnter={(e) => {
                         e.currentTarget.style.color = colors.accent
+                        e.currentTarget.style.transform = 'scale(1.1)'
                     }}
                     onMouseLeave={(e) => {
                         e.currentTarget.style.color = colors.inkMuted
+                        e.currentTarget.style.transform = 'scale(1)'
                     }}
                     title="Keyboard shortcuts"
                 >

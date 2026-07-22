@@ -7,14 +7,14 @@ const ROSE = '#F43F6A'
 const ROSE_DIM = 'rgba(244, 63, 106, 0.18)'
 
 // 6 orbital dots that bloom outward and fade — evenly spaced
-const ORB_DOTS = Array.from({ length: 6 }).map((_, i) => {
-  const angle = (i / 6) * 2 * Math.PI - Math.PI / 2
-  const dist = 18
+const ORB_DOTS = Array.from({ length: 8 }).map((_, i) => {
+  const angle = (i / 8) * 2 * Math.PI - Math.PI / 2
+  const dist = 20
   return {
     id: i,
     x: Math.cos(angle) * dist,
     y: Math.sin(angle) * dist,
-    delay: i * 0.022,
+    delay: i * 0.018,
   }
 })
 
@@ -66,6 +66,28 @@ export default function AnimatedLikeButton({
               height: size,
               borderRadius: '50%',
               background: `radial-gradient(circle, ${ROSE}55 0%, transparent 70%)`,
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ── Second outer glow ring for depth ── */}
+      <AnimatePresence>
+        {burst && (
+          <motion.div
+            key="bloom2"
+            initial={{ scale: 0.8, opacity: 0.5 }}
+            animate={{ scale: 4.0, opacity: 0 }}
+            exit={{}}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1], delay: 0.04 }}
+            style={{
+              position: 'absolute',
+              width: size,
+              height: size,
+              borderRadius: '50%',
+              background: `radial-gradient(circle, ${ROSE}30 0%, transparent 70%)`,
               pointerEvents: 'none',
               zIndex: 1,
             }}
@@ -141,19 +163,19 @@ export default function AnimatedLikeButton({
           border: 'none',
           cursor: song ? 'pointer' : 'default',
           padding: 6,
+          borderRadius: '50%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           outline: 'none',
           position: 'relative',
           zIndex: 4,
-          // Subtle glow for liked state
           filter: isLiked
             ? isDark
-              ? 'drop-shadow(0 0 6px rgba(244, 63, 106, 0.5))'
-              : 'drop-shadow(0 0 4px rgba(244, 63, 106, 0.35))'
+              ? 'drop-shadow(0 0 8px rgba(244, 63, 106, 0.65))'
+              : 'drop-shadow(0 0 5px rgba(244, 63, 106, 0.45))'
             : 'none',
-          transition: 'filter 0.25s ease',
+          transition: 'filter 0.25s ease, background 0.2s ease',
         }}
         title={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
       >

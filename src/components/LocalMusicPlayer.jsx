@@ -1,4 +1,4 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useEffect } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
@@ -224,7 +224,7 @@ export default function LocalMusicPlayer() {
                                 background: isScanning ? colors.paperDarker : `linear-gradient(145deg, ${colors.accent} 0%, ${isDark ? '#F0956C' : '#A84030'} 100%)`,
                                 color: '#FFFFFF',
                                 border: '1px solid rgba(255,255,255,0.22)',
-                                borderRadius: '8px',
+                                borderRadius: '12px',
                                 cursor: isScanning ? 'not-allowed' : 'pointer',
                                 fontSize: '14px',
                                 fontWeight: '600',

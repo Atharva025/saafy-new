@@ -96,16 +96,16 @@ export default function QueuePanel({ isOpen, onClose }) {
                 maxWidth: isMobile ? '100%' : '390px',
                 maxHeight: isMobile ? 'calc(100dvh - 80px)' : 'calc(100vh - 120px)',
                 background: isDark
-                    ? 'linear-gradient(135deg, rgba(26, 22, 20, 0.90) 0%, rgba(37, 34, 32, 0.90) 100%)'
-                    : 'linear-gradient(135deg, rgba(253, 251, 249, 0.92) 0%, rgba(245, 242, 235, 0.92) 100%)',
-                backdropFilter: 'blur(24px) saturate(185%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(185%)',
+                    ? 'rgba(18, 15, 13, 0.96)'
+                    : 'rgba(255, 253, 250, 0.98)',
+                backdropFilter: 'blur(36px) saturate(210%)',
+                WebkitBackdropFilter: 'blur(36px) saturate(210%)',
                 backgroundImage: 'var(--background-image-ske-surface)',
-                borderRadius: isMobile ? '24px 24px 0 0' : '18px',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.80)'}`,
+                borderRadius: isMobile ? '24px 24px 0 0' : '20px',
+                border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(255,255,255,0.92)',
                 boxShadow: isDark
-                    ? `8px 10px 32px var(--ske-shadow), -4px -4px 16px var(--ske-highlight), inset 0 1px 1px var(--ske-inner-highlight), inset 0 -1px 2px var(--ske-inner-shadow), 0 -8px 32px rgba(0,0,0,0.5)`
-                    : `6px 8px 24px var(--ske-shadow), -4px -4px 14px var(--ske-highlight), inset 0 1px 1px var(--ske-inner-highlight), inset 0 -1px 2px var(--ske-inner-shadow), 0 -8px 32px rgba(26,22,20,0.15)`,
+                    ? '0 32px 80px rgba(0,0,0,0.65), 0 12px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
+                    : '0 24px 64px rgba(26,22,20,0.2), 0 8px 30px rgba(26,22,20,0.12), inset 0 1px 0 #ffffff',
                 zIndex: 150,
                 display: 'flex',
                 flexDirection: 'column',
@@ -168,26 +168,29 @@ export default function QueuePanel({ isOpen, onClose }) {
                                 }}
                                 style={{
                                     border: 'none',
-                                    background: isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)',
+                                    background: isDark ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.08)',
                                     color: '#EF4444',
                                     fontSize: '0.72rem',
                                     fontWeight: 700,
                                     fontFamily: fonts.mono,
-                                    padding: '6px 12px',
-                                    borderRadius: '6px',
+                                    padding: '7px 13px',
+                                    borderRadius: '10px',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '4px',
-                                    transition: 'all 0.15s ease',
+                                    transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                                    boxShadow: 'none',
                                 }}
                                 onMouseEnter={(e) => {
-                                    e.currentTarget.style.background = 'rgba(239, 68, 68, 0.25)'
-                                    e.currentTarget.style.transform = 'scale(1.02)'
+                                    e.currentTarget.style.background = 'rgba(239, 68, 68, 0.22)'
+                                    e.currentTarget.style.transform = 'scale(1.05)'
+                                    e.currentTarget.style.boxShadow = '0 0 12px rgba(239,68,68,0.2)'
                                 }}
                                 onMouseLeave={(e) => {
-                                    e.currentTarget.style.background = isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)'
+                                    e.currentTarget.style.background = isDark ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.08)'
                                     e.currentTarget.style.transform = 'scale(1)'
+                                    e.currentTarget.style.boxShadow = 'none'
                                 }}
                                 title="Clear all tracks from queue"
                             >
@@ -235,11 +238,11 @@ export default function QueuePanel({ isOpen, onClose }) {
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '10px',
-                                padding: '10px 12px',
-                                borderRadius: '12px',
-                                background: isDark ? 'rgba(224,115,86,0.06)' : 'rgba(196,92,62,0.04)',
-                                border: `1px solid ${isDark ? 'rgba(224,115,86,0.22)' : 'rgba(196,92,62,0.14)'}`,
-                                boxShadow: `inset 1px 2px 4px var(--ske-inner-shadow), 0 2px 8px rgba(0,0,0,0.05)`,
+                                padding: '12px 14px',
+                                borderRadius: '14px',
+                                background: isDark ? 'rgba(224,115,86,0.08)' : 'rgba(196,92,62,0.05)',
+                                border: `1.5px solid ${isDark ? 'rgba(224,115,86,0.28)' : 'rgba(196,92,62,0.18)'}`,
+                                boxShadow: `0 4px 16px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.06)`,
                             }}>
                                 {/* Album Art */}
                                 <div style={{

@@ -1,4 +1,4 @@
-﻿import { useResponsive } from '@/hooks/useResponsive'
+import { useResponsive } from '@/hooks/useResponsive'
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '@/context/ThemeContext'
@@ -91,9 +91,9 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
   const inputStyle = {
     width: '100%',
     padding: '12px 16px',
-    borderRadius: '10px',
-    background: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.02)',
-    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
+    borderRadius: '12px',
+    background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.025)',
+    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
     fontFamily: fonts.primary,
     fontSize: '0.9rem',
     color: colors.ink,
@@ -103,7 +103,7 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
 
   const buttonStyle = {
     padding: '12px 24px',
-    borderRadius: '12px',
+    borderRadius: '13px',
     border: 'none',
     background: `linear-gradient(135deg, ${colors.accent} 0%, ${isDark ? '#e07356' : '#c45c3e'} 100%)`,
     color: '#fff',
@@ -112,12 +112,12 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
     fontSize: '0.9rem',
     cursor: isLoading ? 'not-allowed' : 'pointer',
     opacity: (!name.trim() || isLoading) ? 0.6 : 1,
-    boxShadow: `0 4px 14px ${colors.accent}25`,
+    boxShadow: `0 6px 20px ${colors.accent}35, inset 0 1px 0 rgba(255,255,255,0.25)`,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '8px',
-    transition: 'all 0.2s',
+    transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
   }
 
   return (
@@ -155,15 +155,16 @@ export default function CreatePlaylistModal({ isOpen, onClose, currentUser, crea
           position: 'relative',
           width: '100%',
           maxWidth: '520px',
-          background: isDark ? 'rgba(26, 22, 20, 0.88)' : 'rgba(255, 254, 252, 0.92)',
-          backdropFilter: 'blur(10px)',
-          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
-          borderRadius: '24px',
+          background: isDark ? 'rgba(22, 18, 16, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+          backdropFilter: 'blur(32px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+          border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.9)'}`,
+          borderRadius: '26px',
           boxShadow: isDark 
-            ? '0 24px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.05)'
-            : '0 24px 80px rgba(26, 22, 20, 0.15)',
+            ? '0 32px 80px rgba(0, 0, 0, 0.7), 0 10px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)'
+            : '0 24px 64px rgba(26, 22, 20, 0.15), 0 8px 28px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
           overflow: 'hidden',
-          padding: isMobile ? '20px 16px' : '32px',
+          padding: isMobile ? '24px 18px' : '34px',
         }}
       >
         {/* Glow ambient background accent */}

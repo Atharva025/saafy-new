@@ -78,7 +78,7 @@ function Input({ id, label, type = 'text', value, onChange, accent, colors, font
   return (
     <div style={{ position: 'relative', marginBottom: 16 }}>
       <motion.div
-        animate={{ boxShadow: focused ? `0 0 0 2px ${accent}44, 0 4px 16px ${accent}20` : 'none' }}
+        animate={{ boxShadow: focused ? `0 0 0 3px ${accent}28, 0 6px 20px ${accent}18` : 'none' }}
         transition={{ duration: 0.18 }}
         style={{
           position: 'relative',
@@ -87,12 +87,13 @@ function Input({ id, label, type = 'text', value, onChange, accent, colors, font
           display: 'flex',
           alignItems: 'center',
           borderRadius: 14,
-          border: `1.5px solid ${focused ? accent : isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,
+          border: `1.5px solid ${focused ? accent : isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
           background: focused
-            ? (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,1)')
-            : (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'),
+            ? (isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,1)')
+            : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.025)'),
           transition: 'border-color 0.18s ease, background 0.18s ease',
           boxSizing: 'border-box',
+          backdropFilter: focused ? 'blur(8px)' : 'none',
         }}
       >
         {Icon && (
@@ -484,12 +485,12 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
     .auth-left-footer { display: flex; flex-direction: column; gap: 22px; }
 
     .auth-glass-card {
-      background: ${isDark ? 'rgba(14,12,11,0.52)' : 'rgba(255,255,255,0.28)'};
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 1px solid ${isDark ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.55)'};
+      background: ${isDark ? 'rgba(14,12,11,0.55)' : 'rgba(255,255,255,0.32)'};
+      backdrop-filter: blur(40px) saturate(190%);
+      -webkit-backdrop-filter: blur(40px) saturate(190%);
+      border: 1px solid ${isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.65)'};
       border-radius: 22px; padding: 24px 28px; width: fit-content; max-width: 88%;
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.32), inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0,0,0,0.15);
     }
     .auth-tagline {
       font-family: ${fonts.display};
@@ -566,19 +567,19 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
       border: 1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)'};
       color: ${isDark ? 'rgba(255,255,255,0.82)' : colors.ink};
       display: flex; align-items: center; justify-content: center; cursor: pointer;
-      backdrop-filter: blur(12px); transition: all 0.15s;
+      backdrop-filter: blur(12px); transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .auth-close:hover { background: ${isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.1)'}; transform: scale(1.08); }
+    .auth-close:hover { background: ${isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.1)'}; transform: scale(1.12); }
     .auth-card {
       width: 100%; max-width: 415px; position: relative; z-index: 2;
-      border-radius: 26px; padding: 32px 30px;
-      background: ${isDark ? 'rgba(30,26,23,0.88)' : 'rgba(255,255,255,0.94)'};
-      backdrop-filter: blur(24px) saturate(140%);
-      -webkit-backdrop-filter: blur(24px) saturate(140%);
-      border: 1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)'};
+      border-radius: 28px; padding: 34px 32px;
+      background: ${isDark ? 'rgba(24, 20, 18, 0.92)' : 'rgba(255, 253, 250, 0.96)'};
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+      border: 1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.9)'};
       box-shadow: ${isDark
-        ? '0 24px 64px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.07)'
-        : '0 20px 56px rgba(26,22,20,0.09), inset 0 1px 0 rgba(255,255,255,1)'};
+        ? '0 32px 80px rgba(0,0,0,0.65), 0 12px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.1)'
+        : '0 24px 64px rgba(26,22,20,0.12), 0 8px 28px rgba(26,22,20,0.08), inset 0 1px 0 #ffffff'};
     }
     @media (max-width: 480px) { .auth-card { padding: 26px 20px; border-radius: 22px; } }
 
@@ -607,9 +608,10 @@ export default function UserAuthModal({ isOpen, onClose, onLoginSuccess }) {
 
     /* Tabs */
     .auth-tabs {
-      display: flex; border-radius: 13px; padding: 4px; margin-bottom: 24px;
-      background: ${isDark ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.042)'};
-      border: 1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.042)'};
+      display: flex; border-radius: 14px; padding: 4px; margin-bottom: 24px;
+      background: ${isDark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.05)'};
+      border: 1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'};
+      box-shadow: ${isDark ? 'inset 0 3px 10px rgba(0,0,0,0.4)' : 'inset 0 2px 6px rgba(0,0,0,0.06)'};
     }
     .auth-tab {
       flex: 1; padding: 10px 14px; border-radius: 10px; border: none; background: transparent;

@@ -54,8 +54,8 @@ export default function AudioVisualizer({ compact = false }) {
                 const barCount = compact ? 12 : 24
                 const gap = compact ? 2 : 3
 
-                // Apply a subtle dynamic neon glow based on overall amplitude
-                const glowStrength = Math.min(12, average / 8)
+                // Apply a stronger dynamic neon glow based on overall amplitude
+                const glowStrength = Math.min(20, average / 5)
                 ctx.shadowBlur = glowStrength
                 ctx.shadowColor = colors.accent
 
@@ -65,7 +65,7 @@ export default function AudioVisualizer({ compact = false }) {
                     let value = dataArray[dataIndex] / 255
 
                     if (average < SILENCE_THRESHOLD) {
-                        value = 0.05 // Minimal height to show bars exist
+                        value = 0.06 // Minimal height — slightly more visible
                     }
 
                     const barHeight = Math.max(3, value * canvas.height * 0.8)
@@ -107,8 +107,8 @@ export default function AudioVisualizer({ compact = false }) {
                 const pointsCount = compact ? 24 : 48
                 const sliceWidth = canvas.width / (pointsCount - 1)
 
-                // Subtle dynamic neon glow based on amplitude
-                const glowStrength = Math.min(15, average * 1.5)
+                // Stronger dynamic neon glow based on amplitude
+                const glowStrength = Math.min(22, average * 2)
                 ctx.shadowBlur = glowStrength
                 ctx.shadowColor = colors.accent
 
@@ -156,7 +156,8 @@ export default function AudioVisualizer({ compact = false }) {
                 ctx.lineTo(0, canvas.height)
                 ctx.closePath()
                 const fillGrad = ctx.createLinearGradient(0, 0, 0, canvas.height)
-                fillGrad.addColorStop(0, `${colors.accent}20`)
+                fillGrad.addColorStop(0, `${colors.accent}30`)
+                fillGrad.addColorStop(0.6, `${colors.accent}10`)
                 fillGrad.addColorStop(1, 'transparent')
                 ctx.fillStyle = fillGrad
                 ctx.fill()

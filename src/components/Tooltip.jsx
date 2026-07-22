@@ -134,25 +134,30 @@ export default function Tooltip({ children, text, delay = 300 }) {
                         top: `${position.top}px`,
                         left: `${position.left}px`,
                         zIndex: 999999,
-                        background: isDark ? 'rgba(26, 22, 20, 0.98)' : 'rgba(250, 250, 250, 0.98)',
+                        background: isDark
+                            ? 'rgba(20, 17, 15, 0.96)'
+                            : 'rgba(255, 253, 250, 0.97)',
                         color: colors.ink,
-                        padding: '6px 10px',
-                        borderRadius: '6px',
+                        padding: '7px 12px',
+                        borderRadius: '10px',
                         fontFamily: fonts.primary,
-                        fontSize: '0.75rem',
+                        fontSize: '0.74rem',
                         fontWeight: 500,
-                        lineHeight: '1.4',
+                        lineHeight: '1.45',
                         maxWidth: '320px',
-                        border: `1px solid ${colors.rule}`,
+                        border: isDark
+                            ? '1px solid rgba(255,255,255,0.12)'
+                            : '1px solid rgba(255,255,255,0.85)',
                         boxShadow: isDark
-                            ? '0 8px 24px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4)'
-                            : '0 8px 24px rgba(0,0,0,0.2), 0 2px 8px rgba(0,0,0,0.15)',
+                            ? '0 12px 32px rgba(0,0,0,0.65), 0 3px 10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)'
+                            : '0 10px 28px rgba(26,22,20,0.18), 0 2px 8px rgba(26,22,20,0.10), inset 0 1px 0 #ffffff',
+                        backdropFilter: 'blur(20px) saturate(180%)',
+                        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
                         pointerEvents: 'none',
-                        backdropFilter: 'blur(8px)',
-                        WebkitBackdropFilter: 'blur(8px)',
                         whiteSpace: 'nowrap',
-                        opacity: position.top === 0 && position.left === 0 ? 0 : 1,
-                        transition: 'opacity 0.15s ease-out',
+                        animation: 'tooltipIn 140ms cubic-bezier(0.16,1,0.3,1) both',
+                        transformOrigin: position.placement === 'top' ? 'center bottom' : 'center top',
+                        letterSpacing: '0.01em',
                     }}
                 >
                     {text}
@@ -160,17 +165,18 @@ export default function Tooltip({ children, text, delay = 300 }) {
             )}
 
             <style>{`
-                @keyframes tooltipFadeIn {
+                @keyframes tooltipIn {
                     from {
                         opacity: 0;
-                        transform: translateY(-2px);
+                        transform: scale(0.94) translateY(${position.placement === 'top' ? '4px' : '-4px'});
                     }
                     to {
                         opacity: 1;
-                        transform: translateY(0);
+                        transform: scale(1) translateY(0);
                     }
                 }
             `}</style>
         </>
     )
 }
+
