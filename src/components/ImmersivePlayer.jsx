@@ -29,12 +29,12 @@ import {
     Heart,
     Zap,
     Disc3,
-    Radio,
     Trash2,
     Clock,
     GripVertical
 } from 'lucide-react'
 import { Client, parseLocalLyrics } from 'lrclib-api'
+import { IMMERSIVE_PLAYER_STYLES } from './immersive-player/immersivePlayerStyles'
 
 const client = new Client()
 
@@ -48,31 +48,31 @@ const fmt = (s) => {
     return `${m}:${sec.toString().padStart(2, '0')}`
 }
 
-function FaceplateScrew({ top, left, bottom, right }) {
+function PremiumIconBtn({ onClick, title, size = 40, children, accent }) {
     return (
-        <div style={{
-            position: 'absolute',
-            top, left, bottom, right,
-            width: '6px',
-            height: '6px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #e0e0e0, #888888)',
-            border: '1px solid rgba(0,0,0,0.55)',
-            boxShadow: '0 1px 1px rgba(255,255,255,0.15)',
-            opacity: 0.45,
-            zIndex: 10,
-            pointerEvents: 'none'
-        }}>
-            <div style={{
-                position: 'absolute',
-                top: '50%',
-                left: 0,
-                right: 0,
-                height: '1px',
-                background: 'rgba(0,0,0,0.65)',
-                transform: 'translateY(-50%) rotate(45deg)'
-            }} />
-        </div>
+        <button
+            type="button"
+            className="immersive-icon-btn"
+            onClick={onClick}
+            title={title}
+            style={{
+                width: size,
+                height: size,
+                minWidth: size,
+                borderRadius: '50%',
+                border: accent ? '1px solid rgba(255,255,255,0.14)' : '1px solid rgba(255,255,255,0.1)',
+                background: accent ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.05)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                color: accent ? accent : 'rgba(255,255,255,0.88)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+            }}
+        >
+            {children}
+        </button>
     )
 }
 
@@ -210,59 +210,45 @@ function SkeuoProgress({ progress, duration, seekTo, accentColor }) {
                     alignItems: 'center'
                 }}
             >
-                {/* Recessed track slot */}
                 <div
                     style={{
                         width: '100%',
-                        height: '6px',
-                        borderRadius: '3px',
+                        height: '8px',
+                        borderRadius: '999px',
                         position: 'relative',
-                        background: '#0a0807',
-                        border: '1px solid rgba(0,0,0,0.5)',
-                        boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.8), 0 1px 1px rgba(255,255,255,0.06)',
+                        background: 'rgba(0,0,0,0.42)',
+                        boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.65), 0 1px 0 rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(0,0,0,0.35)',
                     }}
                 >
-                    {/* Fill */}
                     <div
                         style={{
                             position: 'absolute',
-                            left: 0, top: 0, bottom: 0,
-                            width: `${pct * 100}%`,
-                            borderRadius: '3px',
-                            background: `linear-gradient(90deg, ${accentColor}dd, ${accentColor})`,
-                            boxShadow: `0 0 6px ${accentColor}aa`,
+                            left: 2, top: 2, bottom: 2,
+                            width: `calc(${pct * 100}% - 4px)`,
+                            maxWidth: 'calc(100% - 4px)',
+                            borderRadius: '999px',
+                            background: `linear-gradient(90deg, ${accentColor}88, ${accentColor})`,
+                            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.25), 0 0 12px ${accentColor}44`,
                             transition: dragging ? 'none' : 'width 0.1s linear',
                         }}
                     />
-
-                    {/* Thumb: Polished Chrome Dial Knob */}
                     <div
                         style={{
                             position: 'absolute',
                             top: '50%',
                             left: `${pct * 100}%`,
-                            transform: hov || dragging ? 'translate(-50%, -50%) scale(1.15)' : 'translate(-50%, -50%) scale(1)',
-                            width: '15px',
-                            height: '15px',
+                            transform: hov || dragging ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%)',
+                            width: '14px',
+                            height: '14px',
                             borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #ffffff 0%, #b8b8b8 45%, #8c8c8c 100%)',
-                            border: '1px solid rgba(0,0,0,0.65)',
-                            boxShadow: '0 2px 5px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 2px rgba(0,0,0,0.4)',
+                            background: 'linear-gradient(155deg, #f5f5f5 0%, #c8c8c8 55%, #a0a0a0 100%)',
+                            border: '1px solid rgba(255,255,255,0.35)',
+                            boxShadow: `0 2px 8px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.85), 0 0 0 2px ${accentColor}30`,
                             transition: 'transform 150ms ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            pointerEvents: 'none'
+                            pointerEvents: 'none',
                         }}
-                    >
-                        <div style={{
-                            width: '3px',
-                            height: '3px',
-                            borderRadius: '50%',
-                            background: '#151413',
-                            border: '0.5px solid rgba(255,255,255,0.2)'
-                        }} />
-                    </div>
+                    />
                 </div>
             </div>
 
@@ -274,8 +260,9 @@ function SkeuoProgress({ progress, duration, seekTo, accentColor }) {
                 fontSize: '11px',
                 fontVariantNumeric: 'tabular-nums',
                 letterSpacing: '0.02em',
-                color: 'rgba(255,255,255,0.4)',
-                fontWeight: '600'
+                color: 'rgba(255,255,255,0.42)',
+                fontWeight: '500',
+                fontFamily: 'inherit',
             }}>
                 <span>{fmt(progress)}</span>
                 <span>-{fmt(duration - progress)}</span>
@@ -344,63 +331,47 @@ function SkeuoVolume({ volume, setVolume, accentColor }) {
                     alignItems: 'center'
                 }}
             >
-                {/* Recessed track slot */}
                 <div
                     style={{
                         width: '100%',
-                        height: '6px',
-                        borderRadius: '3px',
+                        height: '7px',
+                        borderRadius: '999px',
                         position: 'relative',
-                        background: '#0a0807',
-                        border: '1px solid rgba(0,0,0,0.5)',
-                        boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.8), 0 1px 1px rgba(255,255,255,0.06)',
+                        background: 'rgba(0,0,0,0.4)',
+                        boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.05)',
+                        border: '1px solid rgba(0,0,0,0.32)',
                     }}
                 >
-                    {/* Fill */}
                     <div
                         style={{
                             position: 'absolute',
-                            left: 0, top: 0, bottom: 0,
-                            width: `${vol * 100}%`,
-                            borderRadius: '3px',
-                            background: `linear-gradient(90deg, ${accentColor}dd, ${accentColor})`,
-                            boxShadow: `0 0 6px ${accentColor}aa`,
-                            transition: dragging ? 'none' : 'width 0.08s linear'
+                            left: 2, top: 2, bottom: 2,
+                            width: `calc(${vol * 100}% - 4px)`,
+                            maxWidth: 'calc(100% - 4px)',
+                            borderRadius: '999px',
+                            background: 'linear-gradient(90deg, rgba(255,255,255,0.35), rgba(255,255,255,0.72))',
+                            transition: dragging ? 'none' : 'width 0.08s linear',
                         }}
                     />
-
-                    {/* Thumb: Polished Chrome Dial Knob */}
                     <div
                         style={{
                             position: 'absolute',
                             top: '50%',
                             left: `${vol * 100}%`,
-                            transform: hov || dragging ? 'translate(-50%, -50%) scale(1.15)' : 'translate(-50%, -50%) scale(1)',
-                            width: '15px',
-                            height: '15px',
+                            transform: hov || dragging ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%)',
+                            width: '11px',
+                            height: '11px',
                             borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #ffffff 0%, #b8b8b8 45%, #8c8c8c 100%)',
-                            border: '1px solid rgba(0,0,0,0.65)',
-                            boxShadow: '0 2px 5px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 2px rgba(0,0,0,0.4)',
-                            transition: 'transform 150ms ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            pointerEvents: 'none'
+                            background: 'linear-gradient(155deg, #eee, #aaa)',
+                            border: '1px solid rgba(255,255,255,0.3)',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.75)',
+                            pointerEvents: 'none',
                         }}
-                    >
-                        <div style={{
-                            width: '3px',
-                            height: '3px',
-                            borderRadius: '50%',
-                            background: '#151413',
-                            border: '0.5px solid rgba(255,255,255,0.2)'
-                        }} />
-                    </div>
+                    />
                 </div>
             </div>
 
-            <Volume2 size={14} color="rgba(255,255,255,0.4)" />
+            <Volume2 size={14} color="rgba(255,255,255,0.35)" />
         </div>
     )
 }
@@ -408,30 +379,53 @@ function SkeuoVolume({ volume, setVolume, accentColor }) {
 // ─────────────────────────────────────────────────────────────
 // GLASSY PANEL — base glass container
 // ─────────────────────────────────────────────────────────────
-function GlassPanel({ children, style = {}, screws = false }) {
+function GlassPanel({ children, style = {}, accentColor, screws = false, accentLine = true }) {
+    const screwPositions = [
+        { top: 10, left: 10 },
+        { top: 10, right: 10 },
+        { bottom: 10, left: 10 },
+        { bottom: 10, right: 10 },
+    ]
     return (
         <div style={{
             position: 'relative',
-            background: 'rgba(18,14,12,0.55)',
-            backdropFilter: 'blur(32px) saturate(1.4)',
-            WebkitBackdropFilter: 'blur(32px) saturate(1.4)',
-            border: '1px solid rgba(255,255,255,0.09)',
-            borderTop: '1px solid rgba(255,255,255,0.14)',
+            overflow: 'hidden',
+            background: `linear-gradient(155deg,
+                rgba(255,255,255,0.11) 0%,
+                rgba(255,255,255,0.04) 38%,
+                rgba(0,0,0,0.18) 100%)`,
+            backdropFilter: 'blur(48px) saturate(1.85)',
+            WebkitBackdropFilter: 'blur(48px) saturate(1.85)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
             boxShadow: `
-                0 32px 80px rgba(0,0,0,0.55),
-                0 0 0 0.5px rgba(255,255,255,0.05),
-                inset 0 1px 0 rgba(255,255,255,0.08)
+                0 28px 70px rgba(0, 0, 0, 0.48),
+                inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                inset 0 -1px 0 rgba(0, 0, 0, 0.22)
             `,
             ...style
         }}>
-            {screws && (
-                <>
-                    <FaceplateScrew top="8px" left="8px" />
-                    <FaceplateScrew top="8px" right="8px" />
-                    <FaceplateScrew bottom="8px" left="8px" />
-                    <FaceplateScrew bottom="8px" right="8px" />
-                </>
+            {accentLine && accentColor && (
+                <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: '10%',
+                    right: '10%',
+                    height: '1px',
+                    background: `linear-gradient(90deg, transparent, ${accentColor}77, transparent)`,
+                    pointerEvents: 'none',
+                    zIndex: 2,
+                }} />
             )}
+            <div style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(125deg, rgba(255,255,255,0.06) 0%, transparent 42%)',
+                pointerEvents: 'none',
+                zIndex: 0,
+            }} />
+            {screws && screwPositions.map((pos, i) => (
+                <span key={i} className="immersive-glass-screw" style={pos} />
+            ))}
             {children}
         </div>
     )
@@ -442,41 +436,42 @@ function GlassPanel({ children, style = {}, screws = false }) {
 // ─────────────────────────────────────────────────────────────
 function LyricsPanel({
     parsedLyrics, activeLyricIndex, isSynced, isLoadingLyrics,
-    lyricsError, accentColor, accentRgba,
+    lyricsError, accentColor, accentRgba, fonts,
     lyricsContainerRef, activeLyricRef,
     showManualSearch, setShowManualSearch,
     manualSearchQuery, setManualSearchQuery,
     handleManualSearch, seekTo, isMobile
 }) {
     return (
-        <GlassPanel screws={true} style={{ borderRadius: '20px', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        <GlassPanel accentColor={accentColor} screws style={{ borderRadius: '20px', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
             {/* Header */}
             <div style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '14px 20px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                padding: '16px 22px',
+                borderBottom: '1px solid rgba(255,255,255,0.07)',
                 flexShrink: 0
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Mic2 size={14} color={accentColor} />
+                    <Mic2 size={15} color="rgba(255,255,255,0.55)" />
                     <span style={{
-                        fontSize: '11px', fontWeight: '800',
-                        letterSpacing: '0.12em', textTransform: 'uppercase',
-                        color: 'rgba(255,255,255,0.55)'
+                        fontFamily: fonts?.primary || 'inherit',
+                        fontSize: '13px', fontWeight: '600',
+                        letterSpacing: '-0.01em',
+                        color: 'rgba(255,255,255,0.88)'
                     }}>
                         Lyrics
                     </span>
                     {isSynced && (
                         <div style={{
-                            display: 'flex', alignItems: 'center', gap: '3px',
-                            background: `${accentColor}22`,
-                            border: `1px solid ${accentColor}44`,
-                            borderRadius: '999px', padding: '2px 7px'
+                            display: 'flex', alignItems: 'center', gap: '4px',
+                            background: 'rgba(255,255,255,0.08)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            borderRadius: '999px', padding: '3px 8px'
                         }}>
-                            <Zap size={9} color={accentColor} />
-                            <span style={{ fontSize: '9px', fontWeight: '800', color: accentColor, letterSpacing: '0.06em' }}>LIVE</span>
+                            <Zap size={10} color="rgba(255,255,255,0.7)" />
+                            <span style={{ fontSize: '10px', fontWeight: '600', color: 'rgba(255,255,255,0.65)', letterSpacing: '0.02em' }}>Synced</span>
                         </div>
                     )}
                 </div>
@@ -484,13 +479,12 @@ function LyricsPanel({
                     onClick={() => setShowManualSearch(s => !s)}
                     style={{
                         display: 'flex', alignItems: 'center', gap: '5px',
-                        padding: '5px 10px', borderRadius: '8px',
-                        border: '1px solid rgba(255,255,255,0.09)',
-                        background: showManualSearch ? `${accentColor}22` : 'rgba(255,255,255,0.04)',
-                        color: showManualSearch ? accentColor : 'rgba(255,255,255,0.4)',
-                        fontSize: '11px', fontWeight: '600',
+                        padding: '6px 12px', borderRadius: '10px',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: showManualSearch ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)',
+                        color: showManualSearch ? '#fff' : 'rgba(255,255,255,0.5)',
+                        fontSize: '12px', fontWeight: '500',
                         cursor: 'pointer', transition: 'all 0.2s',
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.25), inset 0 1px 1px rgba(255,255,255,0.05)'
                     }}
                 >
                     {showManualSearch ? <X size={11} /> : <Search size={11} />}
@@ -545,7 +539,8 @@ function LyricsPanel({
             <div
                 ref={lyricsContainerRef}
                 style={{
-                    flex: 1, overflowY: 'auto', padding: isMobile ? '20px 16px' : '28px 24px',
+                    flex: 1, overflowY: 'auto', padding: isMobile ? '16px 14px' : '20px 22px',
+                    minHeight: 0,
                     scrollbarWidth: 'none',
                     maskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)',
                     WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)'
@@ -581,18 +576,25 @@ function LyricsPanel({
                                     ref={isActive ? activeLyricRef : null}
                                     onClick={() => isSynced && seekTo(lyric.time)}
                                     style={{
-                                        fontSize: isActive ? 'clamp(1.1rem, 2.2vw, 1.45rem)' : 'clamp(0.9rem, 1.7vw, 1.1rem)',
-                                        fontWeight: isActive ? '800' : '600',
-                                        lineHeight: 1.35,
-                                        letterSpacing: isActive ? '-0.02em' : '-0.005em',
-                                        color: isActive ? '#fff' : isPast ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.35)',
+                                        padding: isActive ? '12px 0' : '8px 0',
                                         cursor: isSynced ? 'pointer' : 'default',
-                                        padding: '8px 0',
-                                        transition: 'all 400ms cubic-bezier(0.16, 1, 0.3, 1)',
-                                        textShadow: isActive ? `0 0 32px ${accentColor}66` : 'none'
+                                        transition: 'all 450ms cubic-bezier(0.16, 1, 0.3, 1)',
+                                        transform: isActive ? 'scale(1.02)' : 'scale(1)',
+                                        transformOrigin: 'left center',
                                     }}
                                 >
-                                    {lyric.text}
+                                    <span style={{
+                                        fontFamily: fonts?.display || fonts?.primary || 'inherit',
+                                        fontSize: isActive ? 'clamp(1.2rem, 2.5vw, 1.6rem)' : 'clamp(0.9rem, 1.65vw, 1.08rem)',
+                                        fontWeight: isActive ? '700' : '500',
+                                        lineHeight: 1.45,
+                                        letterSpacing: isActive ? '-0.02em' : '-0.01em',
+                                        color: isActive ? '#fff' : isPast ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.4)',
+                                        flex: 1,
+                                        display: 'block',
+                                    }}>
+                                        {lyric.text}
+                                    </span>
                                 </div>
                             )
                         })}
@@ -650,7 +652,7 @@ function ImmersiveQueuePanel({
     }
 
     return (
-        <GlassPanel screws={true} style={{ borderRadius: '20px', display: 'flex', flexDirection: 'column', height: '100%', width: '100%', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
+        <GlassPanel accentColor={accentColor} screws style={{ borderRadius: '20px', display: 'flex', flexDirection: 'column', height: '100%', width: '100%', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
             {/* Header */}
             <div style={{
                 display: 'flex',
@@ -1337,8 +1339,11 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                     overflow: 'hidden',
                     fontFamily: fonts?.primary || "'Inter', sans-serif",
                     color: '#fff',
+                    ['--immersive-accent']: accentColor,
+                    ['--immersive-accent-glow']: accentRgba(0.35),
                 }}
             >
+                <style>{IMMERSIVE_PLAYER_STYLES}</style>
                 {/* Visual drag handle pill at the top of the sheet for mobile viewports */}
                 {isMobile && (
                     <div style={{
@@ -1363,7 +1368,7 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                             position: 'absolute', inset: '-15%',
                             width: '130%', height: '130%',
                             objectFit: 'cover',
-                            filter: 'blur(60px) saturate(2.2) brightness(0.5)',
+                            filter: 'blur(80px) saturate(1.35) brightness(0.42)',
                             transform: 'scale(1.05)',
                         }} />
                     )}
@@ -1371,8 +1376,14 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                     <div style={{
                         position: 'absolute', inset: 0,
                         background: imageUrl
-                            ? 'linear-gradient(160deg, rgba(6,5,4,0.70) 0%, rgba(6,5,4,0.80) 50%, rgba(6,5,4,0.95) 100%)'
-                            : 'linear-gradient(135deg, #100a08 0%, #08060a 100%)'
+                            ? 'linear-gradient(180deg, rgba(10,10,12,0.55) 0%, rgba(8,8,10,0.88) 55%, rgba(6,6,8,0.96) 100%)'
+                            : 'linear-gradient(180deg, #0c0c0e 0%, #060608 100%)'
+                    }} />
+                    <div style={{
+                        position: 'absolute', inset: 0,
+                        backgroundImage: `radial-gradient(circle at 20% 30%, ${accentRgba(0.08)} 0%, transparent 45%),
+                          radial-gradient(circle at 80% 70%, ${accentRgba(0.06)} 0%, transparent 40%)`,
+                        pointerEvents: 'none',
                     }} />
                     {/* Accent color bloom — top left */}
                     <div style={{
@@ -1408,60 +1419,71 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                     position: 'relative', zIndex: 10,
                     display: 'flex', alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '16px 24px',
+                    padding: isMobile ? '14px 16px' : '18px 32px',
+                    borderBottom: '1px solid rgba(255,255,255,0.05)',
+                    background: 'rgba(0,0,0,0.2)',
+                    backdropFilter: 'blur(20px)',
                 }}>
-                    {/* Left corner: Minimize & AI buttons */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <SkeuoBtn onClick={onClose} title="Minimize" size={38}>
-                            <ChevronDown size={18} strokeWidth={2.5} />
-                        </SkeuoBtn>
-                        <SkeuoBtn onClick={() => setIsAIOpen(true)} title="AI Vibe Playlist" size={38} style={{ color: 'var(--color-accent)' }}>
-                            <Sparkles size={16} fill="currentColor" />
-                        </SkeuoBtn>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: isMobile ? '38px' : '88px' }}>
+                        <PremiumIconBtn onClick={onClose} title="Minimize">
+                            <ChevronDown size={18} strokeWidth={2} />
+                        </PremiumIconBtn>
+                        {!isMobile && (
+                            <PremiumIconBtn onClick={() => setIsAIOpen(true)} title="AI playlist" accent={accentColor}>
+                                <Sparkles size={16} />
+                            </PremiumIconBtn>
+                        )}
                     </div>
 
-                    {/* Center tab switcher */}
                     <div style={{
-                        display: 'flex', alignItems: 'center', gap: '4px',
-                        padding: '4px',
-                        borderRadius: '14px',
-                        background: 'rgba(0,0,0,0.38)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.55), 0 1px 1px rgba(255,255,255,0.06)'
+                        display: 'flex', alignItems: 'center', gap: '3px',
+                        padding: '5px',
+                        borderRadius: '16px',
+                        background: 'linear-gradient(155deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03))',
+                        backdropFilter: 'blur(24px) saturate(1.6)',
+                        WebkitBackdropFilter: 'blur(24px) saturate(1.6)',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        boxShadow: '0 12px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.1)',
                     }}>
                         {[
-                            ...(isMobile ? [{ id: 'player', icon: <Music2 size={12} />, label: 'Player' }] : []),
-                            { id: 'lyrics', icon: <Mic2 size={12} />, label: 'Lyrics' },
-                            { id: 'dsp', icon: <Sliders size={12} />, label: 'DSP' },
-                            { id: 'queue', icon: <ListMusic size={12} />, label: isMobile ? 'Queue' : 'Up Next' }
+                            ...(isMobile ? [{ id: 'player', icon: <Music2 size={13} />, label: 'Player' }] : []),
+                            { id: 'lyrics', icon: <Mic2 size={13} />, label: 'Lyrics' },
+                            { id: 'dsp', icon: <Sliders size={13} />, label: 'DSP' },
+                            { id: 'queue', icon: <ListMusic size={13} />, label: isMobile ? 'Queue' : 'Up Next' }
                         ].map(({ id, icon, label }) => (
-                            <button key={id} onClick={() => setTab(id)} style={{
-                                display: 'flex', alignItems: 'center', gap: '5px',
-                                padding: isMobile ? '6px 10px' : '6px 14px', borderRadius: '10px',
-                                border: tab === id ? '1px solid rgba(255,255,255,0.1)' : '1px solid transparent',
+                            <button
+                                key={id}
+                                type="button"
+                                className="immersive-tab-btn"
+                                onClick={() => setTab(id)}
+                                style={{
+                                display: 'flex', alignItems: 'center', gap: '6px',
+                                padding: isMobile ? '8px 12px' : '9px 18px',
+                                borderRadius: '11px',
+                                border: 'none',
                                 background: tab === id
-                                    ? `linear-gradient(145deg, ${accentColor}cc, ${accentColor}99)`
+                                    ? 'linear-gradient(155deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08))'
                                     : 'transparent',
                                 boxShadow: tab === id
-                                    ? `0 2px 8px ${accentColor}44, inset 0 1px 1px rgba(255,255,255,0.18)`
+                                    ? 'inset 0 1px 1px rgba(255,255,255,0.2), 0 2px 8px rgba(0,0,0,0.25)'
                                     : 'none',
-                                color: tab === id ? '#fff' : 'rgba(255,255,255,0.4)',
-                                fontSize: isMobile ? '11px' : '12px', fontWeight: '700',
-                                letterSpacing: '0.03em', cursor: 'pointer',
-                                transition: 'all 0.2s ease'
+                                color: tab === id ? '#fff' : 'rgba(255,255,255,0.42)',
+                                fontFamily: fonts?.primary || 'inherit',
+                                fontSize: isMobile ? '12px' : '13px', fontWeight: tab === id ? '600' : '500',
+                                letterSpacing: '-0.01em',
+                                cursor: 'pointer',
                             }}>
                                 {icon} {label}
                             </button>
                         ))}
                     </div>
 
-                    {/* Right spacer or Radio mode indicator */}
                     {isMobile ? (
-                        <div style={{ width: '38px' }} />
+                        <PremiumIconBtn onClick={() => setIsAIOpen(true)} title="AI" size={38} accent={accentColor}>
+                            <Sparkles size={15} />
+                        </PremiumIconBtn>
                     ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.3)' }}>
-                            <Radio size={15} />
-                        </div>
+                        <div style={{ minWidth: '88px' }} />
                     )}
                 </div>
 
@@ -1471,12 +1493,17 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                 <div style={{
                     position: 'relative', zIndex: 5,
                     display: 'grid',
-                    gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)',
-                    gap: '20px',
-                    height: 'calc(100vh - 76px)',
-                    padding: isMobile ? '8px 16px 20px' : '8px 28px 24px',
+                    gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(300px, 40%) minmax(0, 60%)',
+                    gap: isMobile ? '12px' : '20px',
+                    height: isMobile ? 'calc(100dvh - 76px)' : 'calc(100dvh - 80px)',
+                    minHeight: 0,
+                    padding: isMobile ? '6px 14px 18px' : '8px 24px 20px',
+                    maxWidth: '1240px',
+                    margin: '0 auto',
+                    width: '100%',
                     boxSizing: 'border-box',
-                    alignItems: 'center'
+                    alignItems: 'stretch',
+                    overflow: 'hidden',
                 }}>
 
                     {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1485,108 +1512,103 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                     {(!isMobile || tab === 'player') && (
                         <div style={{
                             display: 'flex', flexDirection: 'column',
-                            alignItems: 'center', justifyContent: 'center',
-                            height: '100%', gap: 'clamp(8px, 2.5vh, 18px)',
-                            paddingBottom: '12px',
-                            paddingRight: isMobile ? 0 : '12px',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            height: '100%',
+                            minHeight: 0,
+                            gap: 'clamp(4px, 1.2vh, 12px)',
+                            paddingRight: isMobile ? 0 : '4px',
                             width: '100%',
                             minWidth: 0,
-                            boxSizing: 'border-box'
+                            boxSizing: 'border-box',
+                            overflow: 'hidden',
                         }}>
 
-                            {/* ── Artwork + Vinyl ── */}
                             <div style={{
                                 position: 'relative',
-                                width: 'min(33vh, 280px)',
-                                height: 'min(33vh, 280px)',
-                                flexShrink: 0
+                                width: 'min(100%, min(28dvh, 252px))',
+                                aspectRatio: '1',
+                                flexShrink: 1,
+                                minHeight: 0,
+                                maxHeight: 'min(32dvh, 268px)',
                             }}>
-                                {/* Ambient glow */}
                                 {imageUrl && (
                                     <div style={{
-                                        position: 'absolute', inset: '-20px',
-                                        borderRadius: '24px',
-                                        background: accentRgba(0.22),
-                                        filter: 'blur(32px)', zIndex: 0
+                                        position: 'absolute',
+                                        inset: '-10%',
+                                        borderRadius: '28px',
+                                        background: accentRgba(0.18),
+                                        filter: 'blur(36px)',
+                                        zIndex: 0,
                                     }} />
                                 )}
 
-                                {/* Vinyl disc */}
                                 <div style={{
-                                    position: 'absolute', top: '6%', left: '6%',
-                                    width: '88%', height: '88%', zIndex: 1,
+                                    position: 'absolute', top: '8%', left: '10%',
+                                    width: '78%', height: '78%', zIndex: 1,
                                     transform: isPlaying
-                                        ? (isMobile ? 'translateX(28%)' : 'translateX(46%)')
+                                        ? (isMobile ? 'translateX(22%)' : 'translateX(38%)')
                                         : 'translateX(0)',
                                     transition: 'transform 1s cubic-bezier(0.22, 1, 0.36, 1)',
-                                    pointerEvents: 'none'
+                                    pointerEvents: 'none',
                                 }}>
                                     <div
                                         className={isPlaying ? 'vinyl-spin' : ''}
                                         style={{
                                             width: '100%', height: '100%', borderRadius: '50%',
                                             background: 'radial-gradient(circle at 50% 50%, #1a1a1a 30%, #111 38%, #0d0d0d 46%, #181818 58%, #0b0b0b 72%, #1c1c1c 100%)',
-                                            boxShadow: '0 8px 36px rgba(0,0,0,0.65), inset 0 0 24px rgba(0,0,0,0.8)',
-                                            position: 'relative', overflow: 'hidden', display: 'flex',
-                                            alignItems: 'center', justifyContent: 'center'
+                                            boxShadow: '0 8px 32px rgba(0,0,0,0.55), inset 0 0 20px rgba(0,0,0,0.75)',
                                         }}
-                                    >
-                                        {/* Groove rings */}
-                                        {[8, 16, 24, 34, 44, 56, 70].map(r => (
-                                            <div key={r} style={{ position: 'absolute', inset: `${r}px`, border: '1px solid rgba(255,255,255,0.016)', borderRadius: '50%' }} />
-                                        ))}
-                                        {/* Sheen */}
-                                        <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'linear-gradient(130deg, rgba(255,255,255,0.08) 0%, transparent 55%)', zIndex: 2 }} />
-                                        {/* Center label */}
-                                        <div style={{ width: '33%', height: '33%', borderRadius: '50%', overflow: 'hidden', position: 'relative', zIndex: 3, border: '2.5px solid #181818', boxShadow: '0 0 0 2px rgba(255,255,255,0.04)' }}>
-                                            {imageUrl ? <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', background: accentColor }} />}
-                                            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <div style={{ width: '11px', height: '11px', borderRadius: '50%', background: 'rgba(8,6,6,0.95)', border: '1.5px solid rgba(255,255,255,0.1)', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.9)' }} />
-                                            </div>
-                                        </div>
-                                    </div>
+                                    />
                                 </div>
 
-                                {/* Album Art — skeuomorphic frame */}
                                 <div style={{
-                                    position: 'absolute', inset: 0, zIndex: 2,
-                                    borderRadius: '18px', overflow: 'hidden',
-                                    /* Deep embossed frame */
+                                    position: 'relative', zIndex: 2,
+                                    width: '100%', height: '100%',
+                                    borderRadius: '16px', overflow: 'hidden',
                                     boxShadow: `
-                                    0 32px 80px rgba(0,0,0,0.65),
-                                    0 8px 24px rgba(0,0,0,0.4),
-                                    0 0 0 1px rgba(255,255,255,0.1),
-                                    0 0 0 4px rgba(0,0,0,0.5),
-                                    0 0 0 5px rgba(255,255,255,0.05),
-                                    inset 0 0 0 1px rgba(255,255,255,0.08)
-                                `
+                                        0 24px 56px rgba(0,0,0,0.55),
+                                        0 0 0 1px rgba(255,255,255,0.12),
+                                        0 0 0 3px rgba(0,0,0,0.45),
+                                        inset 0 0 0 1px rgba(255,255,255,0.08)
+                                    `,
                                 }}>
                                     {imageUrl
                                         ? <img src={imageUrl} alt={songTitle} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                                         : (
                                             <div style={{ width: '100%', height: '100%', background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <Music2 size={64} color="rgba(255,255,255,0.15)" />
+                                                <Music2 size={48} color="rgba(255,255,255,0.2)" />
                                             </div>
                                         )}
-                                    {/* Gloss overlay on artwork */}
                                     <div style={{
                                         position: 'absolute', inset: 0,
-                                        background: 'linear-gradient(155deg, rgba(255,255,255,0.07) 0%, transparent 45%, rgba(0,0,0,0.12) 100%)',
-                                        pointerEvents: 'none'
+                                        background: 'linear-gradient(155deg, rgba(255,255,255,0.08) 0%, transparent 48%, rgba(0,0,0,0.1) 100%)',
+                                        pointerEvents: 'none',
                                     }} />
                                 </div>
                             </div>
 
                             {/* ── Song Info ── */}
-                            <div style={{ textAlign: 'center', width: '100%', maxWidth: '320px', padding: '0 12px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '5px' }}>
+                            <div style={{ textAlign: 'center', width: '100%', maxWidth: '100%', padding: '0 8px', flexShrink: 0 }}>
+                                <div style={{
+                                    fontFamily: fonts?.primary || 'inherit',
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.04em',
+                                    textTransform: 'uppercase',
+                                    color: 'rgba(255,255,255,0.38)',
+                                    marginBottom: '10px',
+                                }}>
+                                    Now playing
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '6px' }}>
                                     <h2 style={{
-                                        fontSize: 'clamp(1.25rem, 3vh, 1.65rem)',
-                                        fontWeight: '800',
+                                        fontFamily: fonts?.display || fonts?.primary || 'inherit',
+                                        fontSize: 'clamp(1.2rem, 2.8vh, 1.65rem)',
+                                        fontWeight: '700',
                                         margin: 0, letterSpacing: '-0.025em', color: '#fff',
                                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                                         maxWidth: 'calc(100% - 44px)',
-                                        textShadow: '0 2px 12px rgba(0,0,0,0.4)',
                                         display: 'flex',
                                         alignItems: 'center'
                                     }}>
@@ -1617,9 +1639,10 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     </button>
                                 </div>
                                 <p style={{
-                                    fontSize: 'clamp(0.82rem, 1.8vh, 0.95rem)',
+                                    fontFamily: fonts?.primary || 'inherit',
+                                    fontSize: 'clamp(0.88rem, 1.8vh, 1rem)',
                                     margin: 0, fontWeight: '500',
-                                    color: 'rgba(255,255,255,0.45)',
+                                    color: 'rgba(255,255,255,0.55)',
                                     letterSpacing: '0.01em',
                                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                                     width: '100%'
@@ -1641,10 +1664,10 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     return albumName && (
                                         <p style={{
                                             fontSize: 'clamp(0.72rem, 1.5vh, 0.82rem)',
-                                            margin: '3px 0 0',
+                                            margin: '6px 0 0',
                                             fontWeight: '500',
-                                            color: 'rgba(255,255,255,0.24)',
-                                            fontStyle: 'italic',
+                                            color: 'rgba(255,255,255,0.32)',
+                                            fontStyle: 'normal',
                                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
                                         }}>
                                             Album: {albumName}
@@ -1656,21 +1679,23 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                             {/* ── Visualizer ── */}
                             {!isMobile && (
                                 <div style={{
-                                    width: '85%', maxWidth: '280px', height: 'clamp(20px, 2.5vh, 28px)',
-                                    opacity: isPlaying ? 0.65 : 0,
-                                    transition: 'opacity 0.6s ease'
+                                    width: '100%', maxWidth: '100%', height: '22px',
+                                    opacity: isPlaying ? 0.55 : 0,
+                                    transition: 'opacity 0.5s ease',
+                                    flexShrink: 0,
                                 }}>
                                     <AudioVisualizer />
                                 </div>
                             )}
 
-                            {/* ── Controls Panel ── */}
-                            <GlassPanel screws={true} style={{
-                                borderRadius: '22px',
-                                padding: '16px 20px',
-                                width: '100%', maxWidth: '360px',
+                            <GlassPanel accentColor={accentColor} screws style={{
+                                borderRadius: '18px',
+                                padding: '16px 18px 14px',
+                                width: '100%',
+                                maxWidth: '100%',
+                                flexShrink: 0,
                                 display: 'flex', flexDirection: 'column', gap: '14px',
-                                boxSizing: 'border-box'
+                                boxSizing: 'border-box',
                             }}>
                                 {/* Progress */}
                                 <SkeuoProgress
@@ -1680,11 +1705,10 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     accentColor={accentColor}
                                 />
 
-                                {/* Transport Row (Recessed Shelf) */}
                                 <div style={{
                                     width: '100%',
-                                    padding: '4px 8px',
-                                    borderRadius: '16px',
+                                    padding: '6px 10px',
+                                    borderRadius: '14px',
                                     background: 'rgba(0,0,0,0.22)',
                                     boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.65), 0 1px 1px rgba(255,255,255,0.06)',
                                     border: '1px solid rgba(0,0,0,0.35)',
@@ -1692,168 +1716,64 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
                                     boxSizing: 'border-box',
-                                    position: 'relative'
                                 }}>
-                                    {/* Shuffle */}
-                                    <button
+                                    <SkeuoBtn
                                         onClick={toggleShuffle}
-                                        className={`icon-btn ske-spring-btn ${shuffleMode ? 'active' : ''}`}
-                                        style={{
-                                            width: '40px',
-                                            height: '40px',
-                                            borderRadius: '10px',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            position: 'relative',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            color: shuffleMode ? '#fff' : 'rgba(255,255,255,0.45)',
-                                        }}
-                                        title={shuffleMode ? "Shuffle: On" : "Shuffle: Off"}
+                                        title={shuffleMode ? 'Shuffle: On' : 'Shuffle: Off'}
+                                        active={shuffleMode}
+                                        activeColor={accentColor}
+                                        size={40}
                                     >
-                                        <Shuffle size={16} />
-                                        {shuffleMode && (
-                                            <div style={{
-                                                position: 'absolute',
-                                                top: '3px',
-                                                width: '4px',
-                                                height: '4px',
-                                                borderRadius: '50%',
-                                                background: accentColor,
-                                                boxShadow: `0 0 6px 1px ${accentColor}`,
-                                                animation: 'pulseGlow 1.5s infinite alternate',
-                                            }} />
-                                        )}
-                                    </button>
+                                        <Shuffle size={15} />
+                                    </SkeuoBtn>
 
-                                    {/* Previous */}
-                                    <button
-                                        onClick={handlePrevious}
-                                        disabled={!currentSong}
-                                        className="icon-btn ske-spring-btn"
-                                        style={{
-                                            width: '42px',
-                                            height: '42px',
-                                            borderRadius: '10px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            color: 'rgba(255,255,255,0.75)',
-                                        }}
+                                    <SkeuoBtn
+                                        onClick={() => currentSong && handlePrevious()}
                                         title="Previous"
+                                        size={42}
                                     >
-                                        <SkipBack size={18} fill="currentColor" color="currentColor" />
-                                    </button>
+                                        <SkipBack size={17} fill="currentColor" />
+                                    </SkeuoBtn>
 
-                                    {/* Play / Pause dedicated circular recessed well */}
                                     <div style={{
-                                        width: '56px',
-                                        height: '56px',
+                                        width: '58px',
+                                        height: '58px',
                                         borderRadius: '50%',
                                         background: 'rgba(0,0,0,0.35)',
                                         boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.6), 0 1px 1px rgba(255,255,255,0.05)',
                                         border: '1px solid rgba(0,0,0,0.45)',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        justifyContent: 'center'
+                                        justifyContent: 'center',
                                     }}>
-                                        <button
-                                            onClick={togglePlay}
-                                            disabled={!currentSong}
-                                            className="ske-raised ske-spring-btn"
-                                            style={{
-                                                width: '44px',
-                                                height: '44px',
-                                                borderRadius: '50%',
-                                                background: isPlaying ? accentColor : 'rgba(255,255,255,0.08)',
-                                                color: isPlaying ? '#120e0c' : '#fff',
-                                                border: '1px solid rgba(255,255,255,0.12)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                cursor: currentSong ? 'pointer' : 'default',
-                                                boxShadow: isPlaying
-                                                    ? `0 3px 10px ${accentColor}55, inset 0 1px 1px rgba(255,255,255,0.25)`
-                                                    : '0 3px 8px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.12)',
-                                                transition: 'all 0.15s ease',
-                                                outline: 'none'
-                                            }}
-                                            title={isPlaying ? "Pause" : "Play"}
+                                        <SkeuoBtn
+                                            onClick={() => currentSong && togglePlay()}
+                                            title={isPlaying ? 'Pause' : 'Play'}
+                                            active={isPlaying}
+                                            activeColor={accentColor}
+                                            size={48}
                                         >
                                             {isPlaying ? (
-                                                <Pause size={18} fill="currentColor" color="currentColor" />
+                                                <Pause size={18} fill="currentColor" />
                                             ) : (
-                                                <Play size={18} fill="currentColor" color="currentColor" style={{ marginLeft: '1.5px' }} />
+                                                <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                                             )}
-                                        </button>
+                                        </SkeuoBtn>
                                     </div>
 
-                                    {/* Next */}
-                                    <button
-                                        onClick={handleNext}
-                                        disabled={!currentSong}
-                                        className="icon-btn ske-spring-btn"
-                                        style={{
-                                            width: '42px',
-                                            height: '42px',
-                                            borderRadius: '10px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            color: 'rgba(255,255,255,0.75)',
-                                        }}
-                                        title="Next"
-                                    >
-                                        <SkipForward size={18} fill="currentColor" color="currentColor" />
-                                    </button>
+                                    <SkeuoBtn onClick={() => currentSong && handleNext()} title="Next" size={42}>
+                                        <SkipForward size={17} fill="currentColor" />
+                                    </SkeuoBtn>
 
-                                    {/* Repeat */}
-                                    <button
+                                    <SkeuoBtn
                                         onClick={toggleRepeat}
-                                        className={`icon-btn ske-spring-btn ${repeatMode !== 'none' ? 'active' : ''}`}
-                                        style={{
-                                            width: '40px',
-                                            height: '40px',
-                                            borderRadius: '10px',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            position: 'relative',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            color: repeatMode !== 'none' ? '#fff' : 'rgba(255,255,255,0.45)',
-                                        }}
                                         title={`Repeat: ${repeatMode}`}
+                                        active={repeatMode !== 'none'}
+                                        activeColor={accentColor}
+                                        size={40}
                                     >
-                                        {repeatMode === 'one' ? (
-                                            <Repeat1 size={16} />
-                                        ) : (
-                                            <Repeat size={16} />
-                                        )}
-                                        {repeatMode !== 'none' && (
-                                            <div style={{
-                                                position: 'absolute',
-                                                top: '3px',
-                                                width: '4px',
-                                                height: '4px',
-                                                borderRadius: '50%',
-                                                background: accentColor,
-                                                boxShadow: `0 0 6px 1px ${accentColor}`,
-                                                animation: 'pulseGlow 1.5s infinite alternate',
-                                            }} />
-                                        )}
-                                    </button>
+                                        {repeatMode === 'one' ? <Repeat1 size={15} /> : <Repeat size={15} />}
+                                    </SkeuoBtn>
                                 </div>
 
                                 {/* Volume */}
@@ -1867,12 +1787,14 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
                     {(!isMobile || tab === 'lyrics' || tab === 'queue' || tab === 'dsp') && (
                         <div style={{
-                            height: isMobile ? '100%' : 'calc(100% - 8px)', minHeight: 0,
+                            height: '100%',
+                            minHeight: 0,
                             display: 'flex', flexDirection: 'column',
-                            paddingLeft: isMobile ? 0 : '8px',
+                            paddingLeft: isMobile ? 0 : '4px',
                             width: '100%',
                             minWidth: 0,
-                            boxSizing: 'border-box'
+                            boxSizing: 'border-box',
+                            overflow: 'hidden',
                         }}>
                             {tab === 'lyrics' ? (
                                 <LyricsPanel
@@ -1883,6 +1805,7 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     lyricsError={lyricsError}
                                     accentColor={accentColor}
                                     accentRgba={accentRgba}
+                                    fonts={fonts}
                                     lyricsContainerRef={lyricsContainerRef}
                                     activeLyricRef={activeLyricRef}
                                     showManualSearch={showManualSearch}
@@ -1894,7 +1817,15 @@ export default function ImmersivePlayer({ isOpen, onClose }) {
                                     isMobile={isMobile}
                                 />
                             ) : tab === 'dsp' ? (
-                                <DSPPanel />
+                                <GlassPanel accentColor={accentColor} screws style={{
+                                    borderRadius: '18px',
+                                    height: '100%',
+                                    overflow: 'hidden',
+                                    padding: '12px 14px 14px',
+                                    boxSizing: 'border-box',
+                                }}>
+                                    <DSPPanel immersive />
+                                </GlassPanel>
                             ) : (
                                 <ImmersiveQueuePanel
                                     queue={queue}

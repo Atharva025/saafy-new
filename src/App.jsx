@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom'
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { PlayerProvider, usePlayer } from '@/context/PlayerContext'
 import { ThemeProvider, useTheme } from '@/context/ThemeContext'
 import { ToastProvider, useToast } from '@/context/ToastContext'
@@ -23,11 +23,27 @@ import Settings from '@/components/Settings'
 import LocalMusicPlayer from '@/components/LocalMusicPlayer'
 import ImmersivePlayer from '@/components/ImmersivePlayer'
 import Stats from '@/components/Stats'
+import ForYouPage from '@/components/for-you/ForYouPage'
 import { useResponsive } from '@/hooks/useResponsive'
 import { getAllDiscoveryContent, getForYouMix, getAllThemedContent, refreshDiscovery, getFreshSongsForCategory, getMoreSongsForCategory } from '@/lib/discovery'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { validateSong } from '@/lib/security'
 import { getSong, searchSongs, getRecommendations } from '@/lib/api'
+const StyleGuide = lazy(() => import('@/ui/StyleGuide'))
+const AppShell = lazy(() => import('@/shell/AppShell'))
+const ShellHome = lazy(() => import('@/shell/pages/HomePage'))
+const ShellSearch = lazy(() => import('@/shell/pages/SearchPage'))
+const ShellLibrary = lazy(() => import('@/shell/pages/LibraryPage'))
+const ShellAlbum = lazy(() => import('@/shell/pages/AlbumPage'))
+const ShellSettings = lazy(() => import('@/shell/pages/SettingsPage'))
+const ShellStats = lazy(() => import('@/shell/pages/StatsPage'))
+const ShellPlaylist = lazy(() => import('@/shell/pages/PlaylistPage'))
+const ShellLocal = lazy(() => import('@/shell/pages/LocalFilesPage'))
+const ShellArtists = lazy(() => import('@/shell/pages/ArtistsPage'))
+const ShellPublicPlaylist = lazy(() => import('@/shell/pages/PublicPlaylistPage'))
+const QueueDrawer = lazy(() => import('@/shell/QueueDrawer'))
+const NowPlaying = lazy(() => import('@/shell/NowPlaying'))
+const ShellArtist = lazy(() => import('@/shell/pages/ArtistPage'))
 import { compressImage } from '@/utils/image'
 import { generateGradient } from '@/utils/colorExtractor'
 import { Sparkles, TrendingUp, Languages, BookText, Drum, Landmark, PartyPopper, CloudMoon, Heart, Dumbbell, ListMusic, Pencil, Check, Shuffle, Clock, Menu, List, Grid, Sun, Moon, History, Mic2 } from 'lucide-react'
@@ -562,19 +578,27 @@ function HomePage() {
           }
         }
 
-        setForYou({ songs: uniqueRecommended.slice(0, 12), loading: false })
+        setForYou({ songs: uniqueRecommended.slice(0, 12), loading: false, metadata: null })
       } else {
         // Fallback to default For You mix
         const forYouData = await getForYouMix(12)
-        setForYou({ songs: forYouData.songs || [], loading: false })
+        setForYou({
+          songs: forYouData.songs || [],
+          metadata: forYouData.metadata || null,
+          loading: false,
+        })
       }
     } catch (error) {
       console.error("Error loading discovery content:", error)
       try {
         const forYouData = await getForYouMix(12)
-        setForYou({ songs: forYouData.songs || [], loading: false })
+        setForYou({
+          songs: forYouData.songs || [],
+          metadata: forYouData.metadata || null,
+          loading: false,
+        })
       } catch (fallbackError) {
-        setForYou({ songs: [], loading: false })
+        setForYou({ songs: [], metadata: null, loading: false })
       }
     } finally {
       setLoading(false)
@@ -804,69 +828,6 @@ function HomePage() {
     transition: 'all 200ms cubic-bezier(0.16, 1, 0.3, 1)',
     position: 'relative',
   })
-
-  const renderHeading = (index, title, subtitle) => (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '14px',
-      marginBottom: isMobile ? '14px' : 'clamp(16px, 3.5vw, 24px)',
-      paddingBottom: '10px',
-      borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.045)'}`,
-      position: 'relative',
-    }}>
-      {/* Left accent bar */}
-      <div style={{
-        width: '3px',
-        height: '100%',
-        minHeight: '24px',
-        position: 'absolute',
-        left: '-14px',
-        top: 0,
-        background: `linear-gradient(to bottom, ${colors.accent}, ${colors.accent}60)`,
-        borderRadius: '0 2px 2px 0',
-        opacity: 0.85,
-        display: isMobile ? 'none' : 'block',
-      }} />
-      <span style={{
-        fontFamily: fonts.mono,
-        fontSize: '0.68rem',
-        fontWeight: 700,
-        color: colors.accent,
-        letterSpacing: '0.12em',
-        opacity: 0.9,
-        textTransform: 'uppercase',
-        flexShrink: 0,
-      }}>
-        {index}
-      </span>
-      <h2 style={{
-        fontFamily: fonts.display,
-        fontSize: isMobile ? 'clamp(1.15rem, 5.5vw, 1.35rem)' : 'clamp(1.3rem, 3.5vw, 1.55rem)',
-        fontWeight: 800,
-        color: colors.ink,
-        margin: 0,
-        letterSpacing: '-0.03em',
-        lineHeight: 1.1,
-      }}>
-        {title}
-      </h2>
-      {!isMobile && subtitle && (
-        <span style={{
-          fontFamily: fonts.mono,
-          fontSize: '0.63rem',
-          color: colors.inkLight,
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          marginLeft: 'auto',
-          opacity: 0.7,
-          flexShrink: 0,
-        }}>
-          {subtitle}
-        </span>
-      )}
-    </div>
-  )
 
   const filteredPlaylistSongs = useMemo(() => {
     return playlistSongs.filter(song => {
@@ -3553,275 +3514,29 @@ function HomePage() {
             </div>
           </section>
         ) : (
-          <div>
-            {/* For You */}
-            <section id="section-for-you" style={getStaggerStyle(0, isMobile ? '20px' : 'clamp(28px, 6vw, 56px)')}>
-
-              {/* Curated Greeting for Mobile */}
-              {isMobile && (
-                <div style={{
-                  marginBottom: '18px',
-                  paddingLeft: '4px',
-                  marginTop: '6px',
-                }}>
-                  <div style={{
-                    fontFamily: fonts.primary,
-                    fontSize: 'clamp(1.4rem, 6vw, 1.7rem)',
-                    fontWeight: 800,
-                    color: colors.ink,
-                    lineHeight: 1.2,
-                    letterSpacing: '-0.02em',
-                  }}>
-                    {getGreeting()} 👋
-                  </div>
-                  <div style={{
-                    fontFamily: fonts.mono,
-                    fontSize: '0.72rem',
-                    color: colors.inkLight,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    marginTop: '4px',
-                  }}>
-                    {formatDate()}
-                  </div>
-                </div>
-              )}
-
-              {/* ── Section header ── */}
-              <div style={{ marginBottom: isMobile ? '12px' : 'clamp(14px, 3.5vw, 24px)' }}>
-
-                {/* Row 1: pill + compact Play All (mobile) */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: isMobile ? '6px' : '8px',
-                }}>
-                  {/* Badge pill */}
-                  <div style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '3px 10px',
-                    borderRadius: '20px',
-                    background: isDark ? 'rgba(224,115,86,0.14)' : 'rgba(196,92,62,0.08)',
-                    border: `1px solid ${isDark ? 'rgba(224,115,86,0.25)' : 'rgba(196,92,62,0.15)'}`,
-                  }}>
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill={colors.accent}>
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                    </svg>
-                    <span style={{
-                      fontFamily: fonts.mono,
-                      fontSize: '0.6rem',
-                      fontWeight: 600,
-                      color: colors.accent,
-                      letterSpacing: '0.08em',
-                      textTransform: 'uppercase',
-                    }}>Curated for you</span>
-                  </div>
-
-                </div>
-
-                {/* Row 2: title */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                }}>
-                  <div>
-                    <h1 style={{
-                      fontFamily: fonts.display,
-                      fontSize: isMobile ? 'clamp(1.5rem, 7.5vw, 1.9rem)' : 'clamp(1.5rem, 5vw, 2.2rem)',
-                      fontWeight: 800,
-                      color: colors.ink,
-                      margin: 0,
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.1,
-                    }}>
-                      {currentSong && recommendations.length > 0 ? 'Recommended for You' : 'For You'}
-                    </h1>
-                    <div style={{
-                      fontFamily: fonts.mono,
-                      fontSize: 'clamp(0.62rem, 1.8vw, 0.75rem)',
-                      color: colors.inkLight,
-                      marginTop: '5px',
-                    }}>
-                      {currentSong && recommendations.length > 0
-                        ? `Based on "${currentSong.name || currentSong.title}"`
-                        : 'Curated mix · Fresh discoveries'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Featured cards container */}
-              <div style={{
-                borderRadius: isMobile ? '14px' : '18px',
-                padding: isMobile ? '10px' : 'clamp(10px, 2.5vw, 16px)',
-                background: isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.018)',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'}`,
-                boxShadow: isDark ? 'inset 0 1px 1px rgba(255,255,255,0.05)' : 'inset 0 1px 1px rgba(0,0,0,0.02)',
-              }}>
-                <DiscoverSection
-                  songs={currentSong && recommendations.length > 0 ? recommendations : forYou.songs}
-                  loading={currentSong && recommendations.length > 0 ? recommendationsLoading : forYou.loading}
-                  featured
-                  onPlaySong={handlePlaySong}
-                  onAddToQueue={addToQueue}
-                />
-              </div>
-            </section>
-
-            {/* Discovery Sections - Show Recommendations OR Default Categories */}
-            {currentSong && recommendations.length > 0 ? (
-              // RECOMMENDATIONS MODE - Show multiple varied sections
-              <>
-                {/* Section 1: First batch of recommendations */}
-                <section id="section-recommendations" style={getStaggerStyle(1)}>
-                  {renderHeading("01", `Similar to "${currentSong.name || currentSong.title}"`, "Top Recommendations")}
-                  <DiscoverSection
-                    songs={recommendations.slice(0, 8)}
-                    loading={recommendationsLoading}
-                    onPlaySong={handlePlaySong}
-                    onAddToQueue={addToQueue}
-                  />
-                </section>
-
-                {/* Section 2: More recommendations if available */}
-                {recommendations.length > 8 && (
-                  <section style={getStaggerStyle(2)}>
-                    {renderHeading("02", "More Like This", "You might also like")}
-                    <DiscoverSection
-                      songs={recommendations.slice(8, 16)}
-                      loading={recommendationsLoading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {/* Add themed content to fill the page when in recommendations mode */}
-                {themed.party?.songs && themed.party.songs.length > 0 && (
-                  <section id="section-party" style={getStaggerStyle(3)}>
-                    {renderHeading("03", themed.party.title, "Start the party")}
-                    <DiscoverSection
-                      songs={themed.party.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {themed.chill?.songs && themed.chill.songs.length > 0 && (
-                  <section id="section-chill" style={getStaggerStyle(4)}>
-                    {renderHeading("04", themed.chill.title, "Relax and unwind")}
-                    <DiscoverSection
-                      songs={themed.chill.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-              </>
-            ) : (
-              // DEFAULT MODE - Show varied content with language and themed categories
-              <>
-                {/* Trending Now */}
-                {themed.trending?.songs && themed.trending.songs.length > 0 && (
-                  <section id="section-trending" style={getStaggerStyle(1)}>
-                    {renderHeading("02", themed.trending.title, "What's hot right now")}
-                    <DiscoverSection
-                      songs={themed.trending.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {/* Hindi */}
-                <section id="section-hindi" style={getStaggerStyle(2)}>
-                  {renderHeading("03", "Hindi", "Indian top hits")}
-                  <DiscoverSection songs={discovery.hindi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                </section>
-
-                {/* Party Hits */}
-                {themed.party?.songs && themed.party.songs.length > 0 && (
-                  <section id="section-party" style={getStaggerStyle(3)}>
-                    {renderHeading("04", themed.party.title, "Start the party")}
-                    <DiscoverSection
-                      songs={themed.party.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {/* English */}
-                <section id="section-english" style={getStaggerStyle(4)}>
-                  {renderHeading("05", "English", "International top chart")}
-                  <DiscoverSection songs={discovery.english?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                </section>
-
-                {/* Chill Vibes */}
-                {themed.chill?.songs && themed.chill.songs.length > 0 && (
-                  <section id="section-chill" style={getStaggerStyle(5)}>
-                    {renderHeading("06", themed.chill.title, "Relax and unwind")}
-                    <DiscoverSection
-                      songs={themed.chill.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {/* Punjabi */}
-                <section id="section-punjabi" style={getStaggerStyle(6)}>
-                  {renderHeading("07", "Punjabi", "High energy beats")}
-                  <DiscoverSection songs={discovery.punjabi?.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                </section>
-
-                {/* Romantic */}
-                {themed.romantic?.songs && themed.romantic.songs.length > 0 && (
-                  <section id="section-romantic" style={getStaggerStyle(7)}>
-                    {renderHeading("08", themed.romantic.title, "Melodies for your heart")}
-                    <DiscoverSection
-                      songs={themed.romantic.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-
-                {/* Marathi */}
-                {discovery.marathi?.songs && discovery.marathi.songs.length > 0 && (
-                  <section id="section-marathi" style={getStaggerStyle(8)}>
-                    {renderHeading("09", "Marathi", "Regional favorites")}
-                    <DiscoverSection songs={discovery.marathi.songs} loading={loading} onPlaySong={handlePlaySong} onAddToQueue={addToQueue} />
-                  </section>
-                )}
-
-                {/* Workout Energy */}
-                {themed.workout?.songs && themed.workout.songs.length > 0 && (
-                  <section id="section-workout" style={getStaggerStyle(9)}>
-                    {renderHeading("10", themed.workout.title, "Power up your session")}
-                    <DiscoverSection
-                      songs={themed.workout.songs}
-                      loading={loading}
-                      onPlaySong={handlePlaySong}
-                      onAddToQueue={addToQueue}
-                    />
-                  </section>
-                )}
-              </>
-            )}
-          </div>
+          <ForYouPage
+            isMobile={isMobile}
+            isDark={isDark}
+            colors={colors}
+            fonts={fonts}
+            dominantColor={dominantColor}
+            getGreeting={getGreeting}
+            formatDate={formatDate}
+            userDisplayName={currentUser?.displayName || currentUser?.username}
+            currentSong={currentSong}
+            isPlaying={isPlaying}
+            recommendations={recommendations}
+            recommendationsLoading={recommendationsLoading}
+            forYou={forYou}
+            themed={themed}
+            discovery={discovery}
+            loading={loading}
+            listeningHistory={listeningHistory}
+            handlePlaySong={handlePlaySong}
+            addToQueue={addToQueue}
+            handleRefresh={handleRefresh}
+            onShuffleAll={handleShuffleAll}
+          />
         )}
       </main>
 
@@ -4400,16 +4115,49 @@ function AppContent() {
   const { isImmersiveOpen, setIsImmersiveOpen, isQueueOpen, setIsQueueOpen } = usePlayer()
   const location = useLocation()
 
+  // The new design-system shell is the default. The old home lives at #/legacy; #/styleguide is the design reference.
+  const isLegacy = location.pathname === '/legacy' || location.pathname === '/styleguide'
+  if (!isLegacy) {
+    return (
+      <>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<AppShell />}>
+              <Route index element={<ShellHome />} />
+              <Route path="search" element={<ShellSearch />} />
+              <Route path="library" element={<ShellLibrary />} />
+              <Route path="artists" element={<ShellArtists />} />
+              <Route path="public-playlist/:id" element={<ShellPublicPlaylist />} />
+              <Route path="artist/:id" element={<ShellArtist />} />
+              <Route path="album/:id" element={<ShellAlbum />} />
+              <Route path="playlist/:id" element={<ShellPlaylist />} />
+              <Route path="settings" element={<ShellSettings />} />
+              <Route path="local-music" element={<ShellLocal />} />
+              <Route path="stats" element={<ShellStats />} />
+              <Route path="v2/*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
+        <Suspense fallback={null}>
+          <QueueDrawer isOpen={isQueueOpen} onClose={() => setIsQueueOpen(false)} />
+          <NowPlaying isOpen={isImmersiveOpen} onClose={() => setIsImmersiveOpen(false)} />
+        </Suspense>
+      </>
+    )
+  }
+
   return (
     <>
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<ErrorBoundary><PageWrapper><HomePage /></PageWrapper></ErrorBoundary>} />
+          <Route path="/legacy" element={<ErrorBoundary><PageWrapper><HomePage /></PageWrapper></ErrorBoundary>} />
           <Route path="/artist/:id" element={<ErrorBoundary><PageWrapper><ArtistPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/artists" element={<ErrorBoundary><PageWrapper><ArtistsDirectoryPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/settings" element={<ErrorBoundary><PageWrapper><Settings /></PageWrapper></ErrorBoundary>} />
           <Route path="/local-music" element={<ErrorBoundary><PageWrapper><LocalMusicPlayer /></PageWrapper></ErrorBoundary>} />
           <Route path="/stats" element={<ErrorBoundary><PageWrapper><Stats /></PageWrapper></ErrorBoundary>} />
+          <Route path="/styleguide" element={<Suspense fallback={null}><StyleGuide /></Suspense>} />
         </Routes>
       </AnimatePresence>
 

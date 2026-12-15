@@ -316,7 +316,16 @@ The backend runs an Express server in [server.js](file:///c:/Programming%20and%2
 Create a `.env` file in the root folder to point to the JioSaavn workers server:
 ```env
 VITE_SAAFY_API_URL=https://saafy-api.atharva070720.workers.dev
+# Set this when the frontend is hosted separately from the MongoDB-backed API.
+# Leave empty for local Vite development or same-origin Vercel deployment.
+VITE_SAAFY_BACKEND_URL=
 ```
+
+`VITE_SAAFY_API_URL` is only for music search and must not be used for login.
+Login and account requests use `VITE_SAAFY_BACKEND_URL` and require a backend
+deployment that exposes `/api/users/login` (for example, the Vercel deployment
+containing `api/server.js`). In the packaged Electron app, set this variable to
+that backend's HTTPS origin before building.
 
 ### Script Execution Reference
 

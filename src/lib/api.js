@@ -31,13 +31,18 @@ function getAuthHeaders() {
     }
 }
 
-const authenticatedFetch = async (url, options = {}) => {
+const BACKEND_URL = (import.meta.env.VITE_SAAFY_BACKEND_URL || '').replace(/\/+$/, '')
+
+const backendUrl = (path) => `${BACKEND_URL}${path}`
+
+export const authenticatedFetch = async (url, options = {}) => {
+    const requestUrl = url.startsWith('/api/') ? backendUrl(url) : url
     let headers = getAuthHeaders()
-    let response = await fetch(url, { ...options, headers: { ...headers, ...options.headers } })
+    let response = await fetch(requestUrl, { ...options, headers: { ...headers, ...options.headers } })
     
     if (response.status === 401) {
         try {
-            const refreshRes = await fetch('/api/users/refresh', { method: 'POST' })
+            const refreshRes = await fetch(backendUrl('/api/users/refresh'), { method: 'POST' })
             const data = await refreshRes.json()
             if (data.success && data.accessToken) {
                 const user = encryptedGetItem('saafy_user', null)
@@ -46,7 +51,7 @@ const authenticatedFetch = async (url, options = {}) => {
                     encryptedSetItem('saafy_user', user)
                 }
                 headers = getAuthHeaders()
-                response = await fetch(url, { ...options, headers: { ...headers, ...options.headers } })
+                response = await fetch(requestUrl, { ...options, headers: { ...headers, ...options.headers } })
             }
         } catch (refreshErr) {
             console.error('Token refresh failed:', refreshErr)
@@ -578,7 +583,7 @@ export const getPlaylist = async (id) => {
     }
 
     const sanitizedId = String(id).replace(/[^a-zA-Z0-9_-]/g, '')
-    return apiCall(`/api/playlists?id=${sanitizedId}`, { cacheTTL: 5 * 60 * 1000 })
+    return apiCall(`/api/playlists?id=${sanitizedId}&limit=100`, { cacheTTL: 5 * 60 * 1000 })
 }
 
 /**
@@ -741,7 +746,7 @@ export const getRecommendations = async (songId, limit = 10) => {
  */
 export const registerUser = async (username, email, password) => {
     try {
-        const response = await fetch('/api/users/register', {
+        const response = await fetch(backendUrl('/api/users/register'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -761,7 +766,7 @@ export const registerUser = async (username, email, password) => {
  */
 export const loginUser = async (emailOrUsername, password) => {
     try {
-        const response = await fetch('/api/users/login', {
+        const response = await fetch(backendUrl('/api/users/login'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -776,19 +781,6 @@ export const loginUser = async (emailOrUsername, password) => {
     }
 }
 
-/**
- * Fetch all registered users (debug/testing connectivity)
- */
-export const getAllUsers = async () => {
-    try {
-        const response = await fetch('/api/users')
-        const data = await response.json()
-        return data
-    } catch (error) {
-        console.error('Error fetching users:', error)
-        return { success: false, error: error.message || 'Failed to fetch users' }
-    }
-}
 
 // ============================================================================
 // UTILITY EXPORTS
@@ -993,4 +985,3 @@ export const getListeningHistoryFromDb = async (userId) => {
         return { success: false, error: error.message }
     }
 }
-

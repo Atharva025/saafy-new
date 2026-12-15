@@ -23,26 +23,41 @@ try {
   console.warn("Failed to load .env file manually:", e)
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'saafy-super-secret-key-12345'
+// JWT secret: never fall back to a known value. In production a missing/short
+// secret is fatal; in local dev we use a random per-process secret (sessions
+// reset whenever the dev server restarts).
+let JWT_SECRET = process.env.JWT_SECRET
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    throw new Error('JWT_SECRET must be set to a random string of at least 32 characters')
+  }
+  console.warn('[SECURITY] JWT_SECRET missing or shorter than 32 chars; using a random ephemeral secret for this dev session.')
+  JWT_SECRET = crypto.randomBytes(48).toString('hex')
+}
 
-// Custom JWT sign and verify helpers using Node's crypto
-function signToken(payload, expiresInSeconds) {
+// Custom JWT sign and verify helpers using Node's crypto.
+// Every token carries a `typ` claim ('access' | 'refresh') so a refresh token
+// can never be used as an access token and vice versa.
+function signToken(payload, expiresInSeconds, typ = 'access') {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
   const exp = Math.floor(Date.now() / 1000) + expiresInSeconds
-  const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url')
+  const body = Buffer.from(JSON.stringify({ ...payload, typ, exp, jti: crypto.randomUUID() })).toString('base64url')
   const signature = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url')
   return `${header}.${body}.${signature}`
 }
 
-function verifyToken(token) {
+function verifyToken(token, expectedTyp = 'access') {
   if (!token) return null
   try {
     const parts = token.split('.')
     if (parts.length !== 3) return null
     const [header, body, signature] = parts
     const expectedSignature = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url')
-    if (signature !== expectedSignature) return null
+    const a = Buffer.from(signature)
+    const b = Buffer.from(expectedSignature)
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    if (payload.typ !== expectedTyp) return null
     if (Math.floor(Date.now() / 1000) > payload.exp) return null // Expired
     return payload
   } catch (err) {
@@ -401,21 +416,44 @@ try {
 export const SaavnCache = mongoose.model('SaavnCache', saavnCacheSchema, 'saavncaches')
 
 // Body parser helper
-async function getJsonBody(req) {
+const MAX_BODY_BYTES = 8 * 1024 * 1024 // playlist covers are sent as base64
+async function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let body = ''
+    let size = 0
     req.on('data', chunk => {
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('Request body too large'))
+        req.destroy()
+        return
+      }
       body += chunk
     })
     req.on('end', () => {
       try {
-        resolve(JSON.parse(body || '{}'))
+        const parsed = JSON.parse(body || '{}')
+        resolve(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {})
       } catch (err) {
         reject(err)
       }
     })
+    req.on('error', reject)
   })
 }
+
+// Origins allowed to call the API with credentials. Extend via ALLOWED_ORIGINS
+// (comma-separated). Same-origin requests need no CORS headers at all.
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
+])
+
+// Only these upstream JioSaavn paths may be proxied.
+const SAAVN_PATH_ALLOWLIST = /^\/api\/(search(\/(songs|artists|albums|playlists))?|songs(\/[\w-]+(\/suggestions)?)?|artists(\/[\w-]+(\/(songs|albums))?)?|albums|playlists|modules)(\?[\w%&=.,+\-~*!()':]*)?$/
+const SPOTIFY_IMAGE_HOSTS = /^(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[\w-]+\.spotifycdn\.com|image-cdn\.spotifycdn\.com|[\w-]+\.scdn\.co)$/
 
 // JSON responder helper
 const sendJson = (res, data, status = 200) => {
@@ -435,12 +473,67 @@ export async function viteBackendMiddleware(req, res, next) {
     return next()
   }
 
+  // CORS: reflect only allow-listed origins (never '*', cookies are involved).
+  const origin = req.headers.origin
+  res.setHeader('Vary', 'Origin')
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Credentials', 'true')
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204
+    return res.end()
+  }
+
   // Ensure DB is connected
-  await connectToDatabase()
+  try {
+    await connectToDatabase()
+  } catch (err) {
+    console.error('Database connection failed:', err)
+    return sendJson(res, {
+      success: false,
+      error: 'Database connection failed. Check MONGODB_URI and MongoDB network access.'
+    }, 503)
+  }
 
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
   const pathname = url.pathname
   const method = req.method
+
+  // Authentication gate. Everything except the routes below requires a valid
+  // Bearer access token, and the acting user is ALWAYS taken from the token:
+  // any client-supplied userId (body or query) is overwritten, so one user can
+  // never read or modify another user's data.
+  const PUBLIC_ROUTES = new Set([
+    'POST /api/users/register',
+    'GET /api/users/verify-email',
+    'POST /api/users/login',
+    'POST /api/users/refresh',
+    'POST /api/users/logout',
+    'POST /api/users/google-auth',
+    'POST /api/users/forgot-password',
+    'POST /api/users/reset-password',
+    'GET /api/saavn/proxy'
+  ])
+  let authUserId = null
+  if (!PUBLIC_ROUTES.has(`${method} ${pathname}`)) {
+    const authHeader = req.headers.authorization || ''
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
+    const decoded = verifyToken(bearer, 'access')
+    if (!decoded || !decoded.userId) {
+      return sendJson(res, { success: false, error: 'Authentication required' }, 401)
+    }
+    authUserId = String(decoded.userId)
+    url.searchParams.set('userId', authUserId)
+  }
+  const getJsonBody = async (r) => {
+    const body = await readJsonBody(r)
+    if (authUserId) body.userId = authUserId
+    return body
+  }
 
   try {
     // Saavn Proxy with Caching: GET /api/saavn/proxy
@@ -451,6 +544,9 @@ export async function viteBackendMiddleware(req, res, next) {
       }
 
       const cacheKey = targetPath.trim()
+      if (cacheKey.length > 300 || !SAAVN_PATH_ALLOWLIST.test(cacheKey)) {
+        return sendJson(res, { success: false, error: 'Path not allowed' }, 400)
+      }
 
       try {
         const cached = await SaavnCache.findOne({ key: cacheKey })
@@ -655,7 +751,7 @@ export async function viteBackendMiddleware(req, res, next) {
 
       // Generate tokens
       const accessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
-      const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+      const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60, 'refresh')
 
       // Save Refresh Token to MongoDB
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
@@ -691,7 +787,7 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Refresh token is required' }, 401)
       }
 
-      const decoded = verifyToken(token)
+      const decoded = verifyToken(token, 'refresh')
       if (!decoded) {
         return sendJson(res, { success: false, error: 'Invalid or expired refresh token' }, 401)
       }
@@ -713,7 +809,7 @@ export async function viteBackendMiddleware(req, res, next) {
       }
 
       const newAccessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
-      const newRefreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+      const newRefreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60, 'refresh')
 
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
       const rt = new RefreshToken({ token: newRefreshToken, userId: user._id, expiresAt })
@@ -741,13 +837,22 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Google credential is required' }, 400)
       }
 
+      const googleClientId = process.env.GOOGLE_CLIENT_ID
+      if (!googleClientId) {
+        return sendJson(res, { success: false, error: 'Google sign-in is not configured' }, 503)
+      }
+
       try {
-        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`)
+        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(String(credential))}`)
         if (!verifyRes.ok) {
           return sendJson(res, { success: false, error: 'Failed to verify Google token' }, 400)
         }
 
         const googleUser = await verifyRes.json()
+        // Token must be issued for THIS app and carry a verified email.
+        if (googleUser.aud !== googleClientId || String(googleUser.email_verified) !== 'true') {
+          return sendJson(res, { success: false, error: 'Invalid Google token' }, 401)
+        }
         const { email, name, sub: googleId } = googleUser
 
         if (!email) {
@@ -775,7 +880,7 @@ export async function viteBackendMiddleware(req, res, next) {
         }
 
         const accessToken = signToken({ userId: user._id, username: user.username }, 15 * 60)
-        const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60)
+        const refreshToken = signToken({ userId: user._id }, 7 * 24 * 60 * 60, 'refresh')
 
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
         const rt = new RefreshToken({ token: refreshToken, userId: user._id, expiresAt })
@@ -857,11 +962,7 @@ export async function viteBackendMiddleware(req, res, next) {
       return sendJson(res, { success: true, message: 'Password has been reset successfully' }, 200)
     }
 
-    // 3. Get All Users (for testing/debug connectivity): GET /api/users
-    if (method === 'GET' && pathname === '/api/users') {
-      const users = await User.find({}, '-password').sort({ createdAt: -1 })
-      return sendJson(res, { success: true, users }, 200)
-    }
+    // NOTE: the former debug route `GET /api/users` (listed every user) was removed.
 
     // Update User Profile: POST /api/users/update-profile
     if (method === 'POST' && pathname === '/api/users/update-profile') {
@@ -1004,7 +1105,7 @@ export async function viteBackendMiddleware(req, res, next) {
       }
 
       // Extract details
-      const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
+      const imageUrl = (typeof song.image === 'string' && song.image) || song.image?.[2]?.link || song.image?.[2]?.url ||
                        song.image?.[1]?.link || song.image?.[1]?.url ||
                        song.image?.[0]?.link || song.image?.[0]?.url ||
                        song.imageUrl || ''
@@ -1185,7 +1286,7 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Song is already in Liked Songs' }, 400)
       }
 
-      const imageUrl = song.image?.[2]?.link || song.image?.[2]?.url ||
+      const imageUrl = (typeof song.image === 'string' && song.image) || song.image?.[2]?.link || song.image?.[2]?.url ||
                        song.image?.[1]?.link || song.image?.[1]?.url ||
                        song.image?.[0]?.link || song.image?.[0]?.url ||
                        song.image || song.imageUrl || ''
@@ -1597,7 +1698,11 @@ export async function viteBackendMiddleware(req, res, next) {
         let playlistBase64Image = null
         if (playlistCoverUrl) {
           try {
-            const imgRes = await fetch(playlistCoverUrl)
+            const coverHost = new URL(playlistCoverUrl)
+            if (coverHost.protocol !== 'https:' || !SPOTIFY_IMAGE_HOSTS.test(coverHost.hostname)) {
+              throw new Error(`Refusing to fetch cover from untrusted host ${coverHost.hostname}`)
+            }
+            const imgRes = await fetch(coverHost.href)
             if (imgRes.ok) {
               const buffer = await imgRes.arrayBuffer()
               const base64 = Buffer.from(buffer).toString('base64')

@@ -4,8 +4,9 @@ import { useTheme } from '@/context/ThemeContext'
 import { useResponsive } from '@/hooks/useResponsive'
 import { Sliders, HelpCircle, ToggleLeft, ToggleRight, Info } from 'lucide-react'
 
-export default function DSPPanel() {
-    const { colors, fonts, isDark } = useTheme()
+export default function DSPPanel({ immersive = false }) {
+    const { colors, fonts, isDark: themeDark } = useTheme()
+    const isDark = immersive ? true : themeDark
     const { isMobile } = useResponsive()
     const {
         eqGains,
@@ -39,17 +40,25 @@ export default function DSPPanel() {
     const [customPresetName, setCustomPresetName] = useState('')
     const [hoveredSliderIndex, setHoveredSliderIndex] = useState(null)
 
-    const glassPanelStyle = {
-        background: isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)',
-        backdropFilter: 'blur(32px) saturate(200%)',
-        WebkitBackdropFilter: 'blur(32px) saturate(200%)',
-        border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(255, 255, 255, 0.9)',
-        borderRadius: '20px',
-        padding: '20px',
-        boxShadow: isDark
-            ? '0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)'
-            : '0 20px 56px rgba(26,22,20,0.15), 0 6px 20px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
-    }
+    const glassPanelStyle = immersive
+        ? {
+            background: 'rgba(0,0,0,0.22)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: '16px',
+            padding: '18px',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }
+        : {
+            background: isDark ? 'rgba(20, 17, 15, 0.94)' : 'rgba(255, 253, 250, 0.97)',
+            backdropFilter: 'blur(32px) saturate(200%)',
+            WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+            border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(255, 255, 255, 0.9)',
+            borderRadius: '20px',
+            padding: '20px',
+            boxShadow: isDark
+                ? '0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)'
+                : '0 20px 56px rgba(26,22,20,0.15), 0 6px 20px rgba(26,22,20,0.08), inset 0 1.5px 0 #ffffff',
+        }
 
     const dropdownStyle = {
         padding: isMobile ? '10px 12px' : '8px 12px',
@@ -75,10 +84,17 @@ export default function DSPPanel() {
             boxSizing: 'border-box'
         }}>
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: immersive ? '4px 4px 8px' : 0 }}>
                 <Sliders size={18} style={{ color: 'var(--color-accent)' }} />
-                <span style={{ fontFamily: fonts?.display, fontWeight: 700, fontSize: '15px', letterSpacing: '0.03em' }}>
-                    DSP AUDIO EFFECTS
+                <span style={{
+                    fontFamily: fonts?.display,
+                    fontWeight: 800,
+                    fontSize: immersive ? '13px' : '15px',
+                    letterSpacing: immersive ? '0.08em' : '0.03em',
+                    textTransform: immersive ? 'uppercase' : 'none',
+                    color: immersive ? 'rgba(255,255,255,0.85)' : undefined,
+                }}>
+                    {immersive ? 'Studio DSP' : 'DSP AUDIO EFFECTS'}
                 </span>
             </div>
 

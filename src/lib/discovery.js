@@ -10,6 +10,7 @@
 
 import { searchSongs, searchArtists } from './api'
 import { safeGetStorage, safeSetStorage } from './security'
+import { isImitation } from './isImitation'
 
 // ============================================================================
 // CURATED CONTENT POOLS
@@ -256,7 +257,7 @@ export async function getForYouMix(limit = 12) {
     const selectedLanguages = seededPick(languages, languageCount, seed)
 
     const allSongs = []
-    const songsPerLanguage = Math.ceil(limit / languageCount) + 2 // Extra songs for filtering
+    const songsPerLanguage = Math.ceil(limit / languageCount) + 8 // Extra songs for filtering
 
     // Fetch songs from each language in parallel
     const promises = selectedLanguages.map(lang => getDiscoverySongs(lang, songsPerLanguage))
@@ -276,7 +277,7 @@ export async function getForYouMix(limit = 12) {
     const seenIds = new Set()
 
     for (const song of shuffled) {
-        if (!seenIds.has(song.id) && unique.length < limit) {
+        if (!seenIds.has(song.id) && !isImitation(song) && unique.length < limit) {
             seenIds.add(song.id)
             unique.push(song)
         }
@@ -310,11 +311,11 @@ export async function getThemedContent(theme, limit = 10) {
     const query = shuffled[0]
 
     try {
-        const response = await searchSongs(query, 0, limit)
+        const response = await searchSongs(query, 0, limit * 2)
         if (response.success && response.data?.results) {
             return {
                 success: true,
-                songs: response.data.results,
+                songs: response.data.results.filter((s) => !isImitation(s)).slice(0, limit),
                 title: pool.displayName,
                 query: query
             }

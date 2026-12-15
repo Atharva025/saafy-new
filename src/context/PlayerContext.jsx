@@ -1,5 +1,5 @@
 import { createContext, useContext, useReducer, useRef, useEffect, useState, useCallback, useMemo } from 'react'
-import { getSong, addSongToRecommender, getRecommendations, searchSongs, syncSession, trackPlay, getFavorites, addFavorite, removeFavorite, syncCloudSettings, getCloudSettings, getListeningHistoryFromDb } from '@/lib/api'
+import { authenticatedFetch, getSong, addSongToRecommender, getRecommendations, searchSongs, syncSession, trackPlay, getFavorites, addFavorite, removeFavorite, syncCloudSettings, getCloudSettings, getListeningHistoryFromDb } from '@/lib/api'
 import { getForYouMix } from '@/lib/discovery'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { addToSessionPlayedSongs, hasBeenPlayedInSession } from '@/utils/sessionStorage'
@@ -1018,7 +1018,7 @@ export function PlayerProvider({ children }) {
                         name: song.name || song.title,
                         title: song.name || song.title,
                         primaryArtists: song.primaryArtists || '',
-                        image: song.image?.[2]?.link || song.image?.[2]?.url ||
+                        image: (typeof song.image === 'string' && song.image) || song.image?.[2]?.link || song.image?.[2]?.url ||
                                song.image?.[1]?.link || song.image?.[1]?.url ||
                                song.image?.[0]?.link || song.image?.[0]?.url ||
                                song.image || song.imageUrl || '',
@@ -1249,7 +1249,7 @@ export function PlayerProvider({ children }) {
         }
         setPlaylistsLoading(true)
         try {
-            const response = await fetch(`/api/playlists?userId=${userId}`)
+            const response = await authenticatedFetch(`/api/playlists?userId=${userId}`)
             const data = await response.json()
             if (data.success) {
                 setPlaylists(data.playlists)
@@ -1264,7 +1264,7 @@ export function PlayerProvider({ children }) {
     const createPlaylist = useCallback(async (userId, name, image = null) => {
         if (!userId || !name) return false
         try {
-            const response = await fetch('/api/playlists/create', {
+            const response = await authenticatedFetch('/api/playlists/create', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, name, image })
@@ -1285,7 +1285,7 @@ export function PlayerProvider({ children }) {
         if (playlistId === 'liked-songs-playlist-id') return false
         if (!userId || !playlistId) return false
         try {
-            const response = await fetch('/api/playlists/update', {
+            const response = await authenticatedFetch('/api/playlists/update', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, playlistId, name, image })
@@ -1306,7 +1306,7 @@ export function PlayerProvider({ children }) {
         if (playlistId === 'liked-songs-playlist-id') return false
         if (!userId || !playlistId) return false
         try {
-            const response = await fetch('/api/playlists/delete', {
+            const response = await authenticatedFetch('/api/playlists/delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, playlistId })
@@ -1327,7 +1327,7 @@ export function PlayerProvider({ children }) {
         if (playlistId === 'liked-songs-playlist-id') return { success: false, error: 'Cannot add directly to Liked Songs' }
         if (!userId || !playlistId || !song) return { success: false, error: 'Missing parameters' }
         try {
-            const response = await fetch('/api/playlists/add-song', {
+            const response = await authenticatedFetch('/api/playlists/add-song', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, playlistId, song })
@@ -1365,7 +1365,7 @@ export function PlayerProvider({ children }) {
             }
         }
         try {
-            const response = await fetch('/api/playlists/remove-song', {
+            const response = await authenticatedFetch('/api/playlists/remove-song', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, playlistId, songId })
@@ -1385,7 +1385,7 @@ export function PlayerProvider({ children }) {
     const importSpotifyPlaylist = useCallback(async (userId, playlistUrl) => {
         if (!userId || !playlistUrl) return { success: false, error: 'User ID and Playlist URL are required' }
         try {
-            const response = await fetch('/api/playlists/import-spotify', {
+            const response = await authenticatedFetch('/api/playlists/import-spotify', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, playlistUrl })

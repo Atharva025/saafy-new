@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@600;700;800&display=swap');
 @import "tailwindcss";
+@import "./ui/tokens.css";
 
 /* ═══════════════════════════════════════════════════════════
    SKEUOMORPHIC DESIGN SYSTEM — Tailwind v4 @theme extensions
@@ -67,12 +68,21 @@
 }
 
 /* ── Reset ─────────────────────────────────────────────────────── */
+/* Layered so design-system utilities (padding, bg, border) can override the reset. */
+@layer base {
 *,
 *::before,
 *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: none;
+}
 }
 
 html {
@@ -447,6 +457,7 @@ ol[role="list"] {
   list-style: none;
 }
 
+@layer base {
 input,
 button,
 textarea,
@@ -454,7 +465,9 @@ select {
   font: inherit;
   color: inherit;
 }
+}
 
+@layer base {
 h1,
 h2,
 h3,
@@ -472,12 +485,8 @@ figcaption {
   text-wrap: pretty;
   max-width: 72ch;
 }
-
-button {
-  cursor: pointer;
-  background: none;
-  border: none;
 }
+
 
 /* ── App Shell Layout ───────────────────────────────────────────── */
 /* Two-panel layout: sidebar + main. Player bar anchored to bottom.
@@ -1901,7 +1910,7 @@ body {
 .ske-card,
 .ske-float,
 .modal-content,
-[role="dialog"]>div {
+[role="dialog"]:not(.sf-app):not(.sf-dialog)>div {
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-ske-md), var(--premium-shadow-soft), var(--premium-highlight);
 }
@@ -1951,7 +1960,7 @@ button,
 button:focus-visible,
 [role="button"]:focus-visible,
 a:focus-visible,
-input:focus-visible,
+input:focus-visible:not(.sf-search-input),
 textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -1959,7 +1968,7 @@ select:focus-visible {
 }
 
 /* Inputs retain their current colors but read as inset, premium controls. */
-input:not([type="range"]),
+input:not([type="range"]):not(.sf-search-input),
 textarea,
 select {
   border: 1px solid var(--color-border);
@@ -1967,13 +1976,13 @@ select {
   transition: border-color var(--transition-base), box-shadow var(--transition-base), background-color var(--transition-base);
 }
 
-input:not([type="range"]):hover,
+input:not([type="range"]):not(.sf-search-input):hover,
 textarea:hover,
 select:hover {
   border-color: var(--color-accent-border);
 }
 
-input:not([type="range"]):focus,
+input:not([type="range"]):not(.sf-search-input):focus,
 textarea:focus,
 select:focus {
   border-color: var(--color-accent-border);
@@ -2021,6 +2030,8 @@ select:focus {
 }
 
 
+/* Legacy scrollbar styling, layered so the new UI's utilities can override it. */
+@layer base {
 /* Refined scrollbar is intentionally subtle and applies to every web surface. */
 * {
   scrollbar-width: thin;
@@ -2044,6 +2055,7 @@ select:focus {
 
 *::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(135deg, var(--color-accent), var(--color-ink-light));
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
