@@ -1,14 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
-import { viteBackendMiddleware } from './src/backend/server.js'
 
 export default defineConfig({
   plugins: [
     react(),
     {
       name: 'saafy-backend',
-      configureServer(server) {
+      // Loaded only for the dev server: the backend checks runtime secrets as soon as it is
+      // imported, and a production build must not need them.
+      async configureServer(server) {
+        const { viteBackendMiddleware } = await import('./src/backend/server.js')
         server.middlewares.use(viteBackendMiddleware)
       }
     }
@@ -19,4 +21,3 @@ export default defineConfig({
     },
   },
 })
-// Force restart to reload backend modules (v3 playlists added - final middleware loaded)
