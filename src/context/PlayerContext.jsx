@@ -1,9 +1,9 @@
 import { createContext, useContext, useReducer, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { authenticatedFetch, getSong, addSongToRecommender, getRecommendations, searchSongs, syncSession, trackPlay, getFavorites, addFavorite, removeFavorite, syncCloudSettings, getCloudSettings, getListeningHistoryFromDb } from '@/lib/api'
 import { getForYouMix } from '@/lib/discovery'
+import { onMediaControl } from '@/lib/desktop'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { addToSessionPlayedSongs, hasBeenPlayedInSession } from '@/utils/sessionStorage'
-import { updateTray, registerMediaControlHandler } from '@/lib/electron'
 import { extractDominantColor } from '@/utils/colorExtractor'
 import { cacheSong, getCachedSong } from '@/lib/offlineCache'
 import { useTheme } from '@/context/ThemeContext'
@@ -15,6 +15,11 @@ import { adjustColorForTheme } from '@/lib/utils'
 // PRODUCTION-SAFE LOGGER
 // ============================================================================
 const IS_DEV = import.meta.env.DEV
+
+// Phones and tablets (including iPadOS, which reports itself as a Mac).
+const isTouchDevice = () =>
+    typeof navigator !== 'undefined' &&
+    (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/i.test(navigator.platform || '') && navigator.maxTouchPoints > 1))
 
 const log = {
     info: (...args) => IS_DEV && console.log(...args),
@@ -533,6 +538,10 @@ export function PlayerProvider({ children }) {
     // Setup visualizer analyser logic safely
     const initAudioAnalyser = useCallback(() => {
         if (analyserRef.current) return
+        // On phones and tablets the page must play straight through its <audio> element. Routing it
+        // through Web Audio (equaliser, effects, visualiser) makes the browser silence it when the
+        // screen locks or the tab goes to the background, so those effects are desktop-only.
+        if (isTouchDevice()) return
         try {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext
             if (!AudioContextClass) return
@@ -676,6 +685,19 @@ export function PlayerProvider({ children }) {
             log.error('❌ Failed to initialize Web Audio Analyser with DSP:', err)
         }
     }, [setAnalyserNode, eqGains, vocalReducerEnabled, reverbEnabled, reverbMix, reverbType])
+
+    // Desktop: if the browser suspends the audio graph while a song should be playing (a background tab,
+    // a sleeping output device), wake it up again instead of leaving the song silent.
+    useEffect(() => {
+        const wake = () => {
+            const ctx = audioContextRef.current
+            const playing = [audio1Ref.current, audio2Ref.current].some((el) => el && !el.paused && !el.ended)
+            if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && playing) ctx.resume().catch(() => {})
+        }
+        document.addEventListener('visibilitychange', wake)
+        const timer = setInterval(wake, 3000)
+        return () => { document.removeEventListener('visibilitychange', wake); clearInterval(timer) }
+    }, [])
 
     const resumeAudioContext = useCallback(async () => {
         if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
@@ -2458,43 +2480,23 @@ export function PlayerProvider({ children }) {
     }, [dispatch, state.progress, state.history, resolveSongDetails, playSong, handleSongPlayback, seekTo])
 
 
-    // ============================================================================
-    // ELECTRON INTEGRATION
-    // ============================================================================
-
-    // Update system tray when song/playing state changes
-    useEffect(() => {
-        const songName = state.currentSong?.name || state.currentSong?.title || 'Not playing'
-        const artist = state.currentSong?.primaryArtists || ''
-        const displayName = artist ? `${songName} - ${artist}` : songName
-
-        updateTray(displayName, state.isPlaying)
-    }, [state.currentSong, state.isPlaying])
-
-    // Register media control handlers (from global shortcuts/tray)
-    useEffect(() => {
-        const cleanup = registerMediaControlHandler((action) => {
-            switch (action) {
-                case 'playpause':
-                    togglePlayRef.current?.()
-                    break
-                case 'next':
-                    handleNextRef.current?.()
-                    break
-                case 'previous':
-                    handlePreviousRef.current?.()
-                    break
-            }
-        })
-
-        return cleanup
-    }, [])
-
     useEffect(() => {
         togglePlayRef.current = togglePlay
         handleNextRef.current = handleNext
         handlePreviousRef.current = handlePrevious
     }, [togglePlay, handleNext, handlePrevious])
+
+    // Desktop app: the tray menu and hardware media keys drive the same actions
+    useEffect(() => {
+        let off = () => {}
+        let alive = true
+        onMediaControl({
+            toggle: () => togglePlayRef.current?.(),
+            next: () => handleNextRef.current?.(),
+            previous: () => handlePreviousRef.current?.(),
+        }).then((unlisten) => { if (alive) off = unlisten; else unlisten() })
+        return () => { alive = false; off() }
+    }, [])
 
     // ============================================================================
     // MEDIA SESSION API INTEGRATION

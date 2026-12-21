@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayer } from '@/context/PlayerContext'
-import { isElectron, electronStore, selectMusicFolder, getSystemInfo } from '@/lib/electron'
 import { clearAppStorage } from '@/lib/security'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { useResponsive } from '@/hooks/useResponsive'
@@ -120,7 +119,6 @@ export default function Settings() {
         volume: 0.7
     })
 
-    const [systemInfo, setSystemInfo] = useState(null)
     const [isSaving, setIsSaving] = useState(false)
     const [savedMessage, setSavedMessage] = useState('')
     const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -128,36 +126,21 @@ export default function Settings() {
     // Load settings on mount
     useEffect(() => {
         loadSettings()
-        loadSystemInfo()
     }, [])
 
     const loadSettings = async () => {
         try {
-            if (isElectron()) {
-                const saved = await electronStore.get('settings', {})
-                setSettings(prev => ({ ...prev, ...saved }))
-            } else {
-                const saved = encryptedGetItem('settings', {})
-                setSettings(prev => ({ ...prev, ...saved }))
-            }
+            const saved = encryptedGetItem('settings', {})
+            setSettings(prev => ({ ...prev, ...saved }))
         } catch (error) {
             console.error('Failed to load settings:', error)
         }
     }
 
-    const loadSystemInfo = async () => {
-        const info = await getSystemInfo()
-        setSystemInfo(info)
-    }
-
     const saveSettings = async () => {
         setIsSaving(true)
         try {
-            if (isElectron()) {
-                await electronStore.set('settings', settings)
-            } else {
-                encryptedSetItem('settings', settings)
-            }
+            encryptedSetItem('settings', settings)
 
             setSavedMessage('Settings saved successfully!')
             setTimeout(() => setSavedMessage(''), 3000)
@@ -166,13 +149,6 @@ export default function Settings() {
             setSavedMessage('Failed to save settings')
         }
         setIsSaving(false)
-    }
-
-    const handleSelectDownloadLocation = async () => {
-        const folder = await selectMusicFolder()
-        if (folder) {
-            setSettings(prev => ({ ...prev, downloadLocation: folder }))
-        }
     }
 
     const handleClearCache = () => {
@@ -292,25 +268,6 @@ export default function Settings() {
                     </p>
                 </div>
 
-                {/* System Info */}
-                {systemInfo && (
-                    <div 
-                        className="ske-card ske-textured"
-                        style={{
-                            ...cardStyle,
-                            marginBottom: '30px',
-                        }}
-                    >
-                        <h3 style={{ fontSize: isMobile ? '1rem' : '1.1rem', fontWeight: '600', marginBottom: '12px' }}>
-                            System Information
-                        </h3>
-                        <div style={{ fontSize: isMobile ? '0.85rem' : '0.9rem', color: colors.inkMuted }}>
-                            <p>Version: {systemInfo.version}</p>
-                            <p>Platform: {systemInfo.platform}</p>
-                            <p>Mode: {systemInfo.isElectron ? 'Desktop App' : 'Web App'}</p>
-                        </div>
-                    </div>
-                )}
 
                 {/* Appearance */}
                 <section style={{ marginBottom: isMobile ? '20px' : '30px' }}>
@@ -370,112 +327,9 @@ export default function Settings() {
                             </select>
                         </div>
 
-                        {isElectron() && (
-                            <div>
-                                <label style={{ fontSize: '16px', fontWeight: '500', display: 'block', marginBottom: '10px' }}>
-                                    Download Location
-                                </label>
-                                <div style={{ display: 'flex', gap: '10px' }}>
-                                    <input
-                                        type="text"
-                                        value={settings.downloadLocation}
-                                        readOnly
-                                        placeholder="Select a folder..."
-                                        className="ske-recessed"
-                                        style={{
-                                            ...inputStyle,
-                                            flex: 1,
-                                            cursor: 'default',
-                                        }}
-                                    />
-                                    <button
-                                        onClick={handleSelectDownloadLocation}
-                                        className="ske-raised ske-spring-btn"
-                                        style={{ ...btnRaisedStyle, whiteSpace: 'nowrap' }}
-                                    >
-                                        Browse
-                                    </button>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </section>
 
-                {/* Desktop Settings (Electron only) */}
-                {isElectron() && (
-                    <section style={{ marginBottom: '30px' }}>
-                        <h2 style={{ fontSize: isMobile ? '1.15rem' : 'clamp(1.2rem,3vw,1.5rem)', fontWeight: '700', marginBottom: isMobile ? '14px' : '20px', fontFamily: fonts.display }}>
-                            Desktop App
-                        </h2>
-                        <div 
-                            className="ske-card ske-textured"
-                            style={{
-                                ...cardStyle,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '16px'
-                            }}
-                        >
-                            {[
-                                { key: 'startMinimized', label: 'Start app minimized' },
-                                { key: 'minimizeToTray', label: 'Minimize to system tray' },
-                                { key: 'showNotifications', label: 'Show now playing notifications' },
-                                { key: 'autoUpdate', label: 'Automatically check for updates' },
-                            ].map(({ key, label }) => (
-                                <label key={key} style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '12px',
-                                    cursor: 'pointer',
-                                    padding: '10px 12px',
-                                    borderRadius: '10px',
-                                    background: settings[key]
-                                        ? (isDark ? 'rgba(196,92,62,0.08)' : 'rgba(196,92,62,0.05)')
-                                        : 'transparent',
-                                    boxShadow: settings[key]
-                                        ? `inset 1px 2px 4px var(--ske-inner-shadow), inset -1px -1px 2px var(--ske-inner-highlight)`
-                                        : 'none',
-                                    border: `1px solid ${settings[key] ? colors.accent + '44' : 'transparent'}`,
-                                    transition: 'all 0.15s ease',
-                                }}>
-                                    <div
-                                        onClick={() => setSettings(prev => ({ ...prev, [key]: !prev[key] }))}
-                                        style={{
-                                            width: '44px',
-                                            height: '24px',
-                                            borderRadius: '12px',
-                                            background: settings[key]
-                                                ? `linear-gradient(145deg, ${colors.accent}, ${isDark ? '#F0956C' : '#A84030'})`
-                                                : colors.paperDarker,
-                                            backgroundImage: 'var(--background-image-ske-button)',
-                                            border: `1px solid ${settings[key] ? 'rgba(255,255,255,0.22)' : (isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.65)')}`,
-                                            boxShadow: settings[key]
-                                                ? `inset 0 1px 1px rgba(255,255,255,0.25), inset 0 -1px 2px rgba(0,0,0,0.2), 0 2px 6px ${colors.accent}45`
-                                                : `inset 1px 2px 4px var(--ske-inner-shadow), inset -1px -1px 2px var(--ske-inner-highlight)`,
-                                            position: 'relative',
-                                            cursor: 'pointer',
-                                            flexShrink: 0,
-                                            transition: 'background 0.2s ease, box-shadow 0.15s ease',
-                                        }}>
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: '3px',
-                                            left: settings[key] ? '22px' : '3px',
-                                            width: '16px',
-                                            height: '16px',
-                                            borderRadius: '50%',
-                                            background: settings[key] ? '#fff' : colors.paperDark,
-                                            backgroundImage: 'var(--background-image-ske-button)',
-                                            boxShadow: `1px 1px 3px var(--ske-shadow), -1px -1px 2px var(--ske-highlight)`,
-                                            transition: 'left 0.18s cubic-bezier(0.25,0.46,0.45,0.94)',
-                                        }} />
-                                    </div>
-                                    <span style={{ fontSize: '15px' }}>{label}</span>
-                                </label>
-                            ))}
-                        </div>
-                    </section>
-                )}
 
                 {/* Premium Personalization */}
                 <section style={{ marginBottom: '30px' }}>

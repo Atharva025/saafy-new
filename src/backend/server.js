@@ -74,6 +74,15 @@ function verifyToken(token, expectedTyp = 'access') {
 }
 
 // Cookie parser utility
+/** Cookie flags for the refresh token. The desktop app's window is a different site from the server,
+ *  so its cookie must be SameSite=None (which browsers only accept with Secure). */
+function cookieFlags(req) {
+  const prod = process.env.NODE_ENV === 'production'
+  const fromDesktop = /^(https?|tauri):\/\/tauri\.localhost$|^tauri:\/\/localhost$/.test(req.headers.origin || '')
+  if (prod && fromDesktop) return 'SameSite=None; Secure'
+  return `SameSite=Lax${prod ? '; Secure' : ''}`
+}
+
 function parseCookies(req) {
   const list = {}
   const rc = req.headers.cookie
@@ -458,6 +467,10 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
+  // the desktop app's window
+  'http://tauri.localhost',
+  'tauri://localhost',
+  'https://tauri.localhost',
   ...(process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
 ])
 
@@ -836,7 +849,7 @@ export async function viteBackendMiddleware(req, res, next) {
       await rt.save()
 
       // Set Cookie
-      res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+      res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; ${cookieFlags(req)}`)
 
       return sendJson(res, {
         success: true,
@@ -892,7 +905,7 @@ export async function viteBackendMiddleware(req, res, next) {
       const rt = new RefreshToken({ token: newRefreshToken, userId: user._id, expiresAt })
       await rt.save()
 
-      res.setHeader('Set-Cookie', `refreshToken=${newRefreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+      res.setHeader('Set-Cookie', `refreshToken=${newRefreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; ${cookieFlags(req)}`)
       return sendJson(res, { success: true, accessToken: newAccessToken }, 200)
     }
 
@@ -903,7 +916,7 @@ export async function viteBackendMiddleware(req, res, next) {
       if (token) {
         await RefreshToken.findOneAndDelete({ token })
       }
-      res.setHeader('Set-Cookie', `refreshToken=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+      res.setHeader('Set-Cookie', `refreshToken=; HttpOnly; Path=/; Max-Age=0; ${cookieFlags(req)}`)
       return sendJson(res, { success: true, message: 'Logged out successfully' }, 200)
     }
 
@@ -963,7 +976,7 @@ export async function viteBackendMiddleware(req, res, next) {
         const rt = new RefreshToken({ token: refreshToken, userId: user._id, expiresAt })
         await rt.save()
 
-        res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`)
+        res.setHeader('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; Path=/; Max-Age=${7 * 24 * 60 * 60}; ${cookieFlags(req)}`)
 
         return sendJson(res, {
           success: true,

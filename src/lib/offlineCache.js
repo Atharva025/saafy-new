@@ -3,8 +3,6 @@
  * Cache songs for offline playback
  */
 
-import { isElectron, electronStore } from './electron'
-
 const MAX_CACHE_SIZE_MB = 500
 const CACHE_DB_NAME = 'saafy_offline_cache'
 const CACHE_STORE_NAME = 'songs'
@@ -58,57 +56,29 @@ export const cacheSong = async (song) => {
             return false
         }
 
-        if (isElectron()) {
-            // Store in electron-store with Base64 encoding
-            const reader = new FileReader()
-            return new Promise((resolve) => {
-                reader.onloadend = async () => {
-                    const base64data = reader.result
-                    const cached = await electronStore.get('offlineCache', {})
-                    cached[song.id] = {
-                        id: song.id,
-                        name: song.name,
-                        artist: song.primaryArtists,
-                        image: song.image,
-                        audioData: base64data,
-                        timestamp: Date.now(),
-                        size: blob.size
-                    }
-                    await electronStore.set('offlineCache', cached)
-                    resolve(true)
-                }
-                reader.onerror = () => resolve(false)
-                reader.readAsDataURL(blob)
-            })
-        } else {
-            // Store in IndexedDB for browser
-            if (!db) await initDB()
+        // Store in IndexedDB
+        if (!db) await initDB()
 
-            const cacheData = {
-                id: song.id,
-                name: song.name,
-                artist: song.primaryArtists,
-                image: song.image,
-                audioBlob: blob,
-                timestamp: Date.now(),
-                size: blob.size
-            }
-
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
-                const store = transaction.objectStore(CACHE_STORE_NAME)
-                const request = store.put(cacheData)
-
-                request.onsuccess = () => resolve(true)
-                request.onerror = () => reject(request.error)
-            })
+        const cacheData = {
+            id: song.id,
+            name: song.name,
+            artist: song.primaryArtists,
+            image: song.image,
+            audioBlob: blob,
+            timestamp: Date.now(),
+            size: blob.size
         }
+
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
+            const store = transaction.objectStore(CACHE_STORE_NAME)
+            const request = store.put(cacheData)
+
+            request.onsuccess = () => resolve(true)
+            request.onerror = () => reject(request.error)
+        })
     } catch (error) {
-        if (isElectron()) {
-            console.error('Failed to cache song:', error)
-        } else {
-            console.warn('Offline caching is unavailable in browser due to CDN CORS restrictions (use Desktop app for offline mode):', error.message || error)
-        }
+        console.warn('Offline caching is unavailable for this song (the audio host may block it):', error.message || error)
         return false
     }
 }
@@ -122,21 +92,16 @@ export const getCachedSong = async (songId) => {
     if (!songId) return null
 
     try {
-        if (isElectron()) {
-            const cached = await electronStore.get('offlineCache', {})
-            return cached[songId] || null
-        } else {
-            if (!db) await initDB()
+        if (!db) await initDB()
 
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction([CACHE_STORE_NAME], 'readonly')
-                const store = transaction.objectStore(CACHE_STORE_NAME)
-                const request = store.get(songId)
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([CACHE_STORE_NAME], 'readonly')
+            const store = transaction.objectStore(CACHE_STORE_NAME)
+            const request = store.get(songId)
 
-                request.onsuccess = () => resolve(request.result || null)
-                request.onerror = () => reject(request.error)
-            })
-        }
+            request.onsuccess = () => resolve(request.result || null)
+            request.onerror = () => reject(request.error)
+        })
     } catch (error) {
         console.error('Failed to get cached song:', error)
         return null
@@ -159,21 +124,16 @@ export const isSongCached = async (songId) => {
  */
 export const getAllCachedSongs = async () => {
     try {
-        if (isElectron()) {
-            const cached = await electronStore.get('offlineCache', {})
-            return Object.values(cached)
-        } else {
-            if (!db) await initDB()
+        if (!db) await initDB()
 
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction([CACHE_STORE_NAME], 'readonly')
-                const store = transaction.objectStore(CACHE_STORE_NAME)
-                const request = store.getAll()
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([CACHE_STORE_NAME], 'readonly')
+            const store = transaction.objectStore(CACHE_STORE_NAME)
+            const request = store.getAll()
 
-                request.onsuccess = () => resolve(request.result || [])
-                request.onerror = () => reject(request.error)
-            })
-        }
+            request.onsuccess = () => resolve(request.result || [])
+            request.onerror = () => reject(request.error)
+        })
     } catch (error) {
         console.error('Failed to get cached songs:', error)
         return []
@@ -189,23 +149,16 @@ export const removeCachedSong = async (songId) => {
     if (!songId) return false
 
     try {
-        if (isElectron()) {
-            const cached = await electronStore.get('offlineCache', {})
-            delete cached[songId]
-            await electronStore.set('offlineCache', cached)
-            return true
-        } else {
-            if (!db) await initDB()
+        if (!db) await initDB()
 
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
-                const store = transaction.objectStore(CACHE_STORE_NAME)
-                const request = store.delete(songId)
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
+            const store = transaction.objectStore(CACHE_STORE_NAME)
+            const request = store.delete(songId)
 
-                request.onsuccess = () => resolve(true)
-                request.onerror = () => reject(request.error)
-            })
-        }
+            request.onsuccess = () => resolve(true)
+            request.onerror = () => reject(request.error)
+        })
     } catch (error) {
         console.error('Failed to remove cached song:', error)
         return false
@@ -218,21 +171,16 @@ export const removeCachedSong = async (songId) => {
  */
 export const clearCache = async () => {
     try {
-        if (isElectron()) {
-            await electronStore.set('offlineCache', {})
-            return true
-        } else {
-            if (!db) await initDB()
+        if (!db) await initDB()
 
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
-                const store = transaction.objectStore(CACHE_STORE_NAME)
-                const request = store.clear()
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([CACHE_STORE_NAME], 'readwrite')
+            const store = transaction.objectStore(CACHE_STORE_NAME)
+            const request = store.clear()
 
-                request.onsuccess = () => resolve(true)
-                request.onerror = () => reject(request.error)
-            })
-        }
+            request.onsuccess = () => resolve(true)
+            request.onerror = () => reject(request.error)
+        })
     } catch (error) {
         console.error('Failed to clear cache:', error)
         return false

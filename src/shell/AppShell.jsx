@@ -21,6 +21,9 @@ import { ClipDialog } from './ClipDialog'
 import { usePerfProbe } from './usePerfProbe'
 import { CommandPalette } from './CommandPalette'
 import { OfflineBanner } from './OfflineBanner'
+import { UpdateBanner } from './UpdateBanner'
+import { Titlebar } from './Titlebar'
+import { isDesktop } from '@/lib/desktop'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { useShortcuts } from './useShortcuts'
 
@@ -69,7 +72,7 @@ export default function AppShell() {
   return (
     <ShellContext.Provider value={shell}>
     <div
-      className={cn('sf-app fixed inset-0 flex bg-sf-bg text-sf-fg [--sf-mobile-nav-h:60px] md:gap-0 md:p-2 md:[--sf-mobile-nav-h:0px]', pathname === '/assistant' && '[--sf-player-h:56px] [--sf-player-gap:10px]')}
+      className={cn('sf-app fixed inset-0 flex bg-sf-bg text-sf-fg [--sf-mobile-nav-h:calc(60px_+_env(safe-area-inset-bottom,0px))] md:gap-0 md:p-2 md:[--sf-mobile-nav-h:0px]', pathname === '/assistant' && '[--sf-player-h:56px] [--sf-player-gap:10px]')}
     >
       <div aria-hidden="true" className="sf-ambient">
         <div className="sf-ambient-orb sf-ambient-orb-a" />
@@ -83,7 +86,9 @@ export default function AppShell() {
         Skip to content
       </a>
 
+      {isDesktop && <Titlebar />}
       <OfflineBanner />
+      <UpdateBanner />
       <ResumePrompt user={user} />
       <ClipDialog />
       <CommandPalette

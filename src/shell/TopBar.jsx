@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Sun, Moon, LogOut, ChevronLeft, ChevronRight, AudioLines, Command, Mic } from 'lucide-react'
+import { Sun, Moon, LogOut, ChevronLeft, ChevronRight, AudioLines, Command, Mic, Download } from 'lucide-react'
 import { Button, IconButton, ShellSearch, cn, FOCUS_RING } from '@/ui'
 import { useTheme } from '@/context/ThemeContext'
 import { talk } from './voice/talk'
 import { voiceSupported } from './voice/voiceStore'
+import { installApp, usePwa } from './usePwa'
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '')
 
@@ -13,6 +14,7 @@ export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
   const location = useLocation()
   const [params] = useSearchParams()
   const { isDark, toggleTheme } = useTheme()
+  const { canInstall } = usePwa()
   const onSearchPage = location.pathname === '/search'
   const [query, setQuery] = useState(onSearchPage ? params.get('q') || '' : '')
 
@@ -81,13 +83,16 @@ export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
           {import.meta.env.DEV && user && voiceSupported() && (
             <IconButton icon={Mic} label="Talk to the assistant" title="Talk to the assistant (V)" size="sm" onClick={talk} className="!size-8" />
           )}
+          {canInstall && (
+            <IconButton icon={Download} label="Install Saafy as an app" title="Install Saafy as an app" size="sm" onClick={installApp} className="!size-8" />
+          )}
           <IconButton
             icon={Command}
             label="Open command palette"
             title={`Command palette (${IS_MAC ? '⌘' : 'Ctrl'} K)`}
             size="sm"
             onClick={onOpenPalette}
-            className="!size-8 max-[359px]:hidden"
+            className="!size-8 max-md:hidden"
           />
           <IconButton
             icon={isDark ? Sun : Moon}

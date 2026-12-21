@@ -47,7 +47,7 @@ export function MediaCard({ image, title, subtitle, round = false, active = fals
                 'sf-transition',
                 active && playing
                   ? 'translate-y-0 opacity-100'
-                  : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100',
+                  : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 touch:translate-y-0 touch:opacity-100',
                 FOCUS_RING,
               )}
             >

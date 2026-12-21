@@ -3,7 +3,7 @@
 Scope: whole repo at `main` (incl. uncommitted changes). Method: static review, `eslint`, `vite build`, `npm audit`, targeted greps. Nothing was modified. Dynamic/visual testing in a browser has NOT been done yet.
 
 ## 1. What it is
-React 19 + Vite 7 + Tailwind 4 SPA (HashRouter), wrapped in Electron 40 for Windows, with a hand-rolled Node backend (`src/backend/server.js`, ~1,650 lines) used as Vite middleware in dev and as a Vercel function (`api/server.js`) in prod. MongoDB via Mongoose. Music data comes from a JioSaavn proxy hosted on a Cloudflare Worker.
+React 19 + Vite 7 + Tailwind 4 SPA (HashRouter), with a hand-rolled Node backend (`src/backend/server.js`, ~1,650 lines) used as Vite middleware in dev and as a Vercel function (`api/server.js`) in prod. MongoDB via Mongoose. Music data comes from a JioSaavn proxy hosted on a Cloudflare Worker.
 Features: player, immersive "cassette" player, DSP/EQ, queue, search, artists, discover/for-you, stats, local library + ID3 tagging, Spotify import, AI playlist modal, accounts + cloud sync.
 
 ## 2. Headline findings (priority order)
@@ -21,7 +21,7 @@ Features: player, immersive "cassette" player, DSP/EQ, queue, search, artists, d
 | S8 | `simpleEncrypt` is XOR with a **hard-coded key in the bundle** and silently falls back to plaintext on error. Fine for obfuscation, but must not be described/used as security. | `lib/encryption.js` |
 | S9 | CSP allows `script-src 'unsafe-inline'`; `style-src 'unsafe-inline'` (needed today because of ~900 inline `style={{}}`). | `index.html:11` |
 
-Good: bcrypt password hashing w/ legacy hash migration, HttpOnly refresh cookie (Secure in prod), Mongo-backed rate limiting on login/register, Electron `contextIsolation`/`nodeIntegration:false`/`sandbox`, `.env` git-ignored.
+Good: bcrypt password hashing w/ legacy hash migration, HttpOnly refresh cookie (Secure in prod), Mongo-backed rate limiting on login/register, `.env` git-ignored.
 To verify: that no real secrets were ever committed (`scratch/get-spotify-token.js` matched a secret-like pattern; looks like a placeholder check only). Run a git-history secret scan before the repo goes public.
 
 ### High — architecture / maintainability
@@ -38,7 +38,6 @@ To verify: that no real secrets were ever committed (`scratch/get-spotify-token.
 - ~100 `console.log/error` calls in `src`.
 - Repo clutter: `scratch/` (incl. scraped Spotify HTML/JSON), root test scripts, `remove-transparency.ps1`, 3 overlapping docs (`IMPLEMENTATION-SUMMARY.md`, `README-DESKTOP.md`, `PLAYLIST_STORAGE.md`) + `scripts/README*.md` ×3. `public/logo.png` and `icon.png` are the same size (27,733 lines of PNG — check they're not oversized).
 - `vercel.json` has no security headers/cache headers; `package.json` description says "desktop music player for Windows" though it also deploys to the web; `author: "Saafy Team"`, no `engines`.
-- `postinstall: electron-builder install-app-deps` runs for web/Vercel installs too (slow, fragile).
 - `@tailwindcss/postcss` and `postcss` are in `dependencies` rather than dev.
 - Dependency on a third-party unofficial API (JioSaavn via your own Cloudflare Worker, `saavn.dev`) — **legal/ToS and availability risk** for a public product. Worker URL is hard-coded in 3 places.
 
@@ -71,7 +70,7 @@ To verify: that no real secrets were ever committed (`scratch/get-spotify-token.
 11. A11y pass (focus rings, ARIA for player controls, `prefers-reduced-motion`, contrast ≥ 4.5:1), perf pass (virtualised lists, image sizing, drop heavy blur).
 
 ## 4. Decisions needed before the revamp
-1. **Platforms:** keep Electron desktop + web, or drop one?
+1. **Platforms:** web only (the Electron desktop app was removed).
 2. **Data source:** keep unofficial JioSaavn, or move to a licensed/official source?
 3. **Visual direction:** e.g. Spotify/Apple-Music-like clean dark, editorial/vinyl-inspired, or minimal light-first?
 4. **Backend:** keep Mongo + custom auth, or move to a managed auth provider?

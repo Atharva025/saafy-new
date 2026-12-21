@@ -256,44 +256,6 @@ export default function UserProfileDropdown({
                 Beloved Artists
               </button>
 
-              {/* Local Library Link */}
-              <button
-                onClick={() => {
-                  window.location.hash = '/local-music'
-                  setShowUserDropdown(false)
-                }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: isMobile ? '9px 10px' : '10px 12px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: colors.ink,
-                  fontFamily: fonts.primary,
-                  fontSize: isMobile ? '0.78rem' : '0.8rem',
-                  fontWeight: 600,
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  transition: 'all 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = colors.accentSubtle
-                  e.currentTarget.style.color = colors.accent
-                  e.currentTarget.style.transform = 'scale(1.02) translateX(2px)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent'
-                  e.currentTarget.style.color = colors.ink
-                  e.currentTarget.style.transform = 'scale(1) translateX(0)'
-                }}
-              >
-                <FolderHeart size={isMobile ? 13 : 14} />
-                Local Library
-              </button>
-
               {/* Settings Link */}
               <button
                 onClick={() => {

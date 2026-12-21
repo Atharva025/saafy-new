@@ -20,7 +20,6 @@ import DiscoverSection from '@/components/DiscoverSection'
 import QueuePanel from '@/components/QueuePanel'
 import SkeletonLoader from '@/components/SkeletonLoader'
 import Settings from '@/components/Settings'
-import LocalMusicPlayer from '@/components/LocalMusicPlayer'
 import ImmersivePlayer from '@/components/ImmersivePlayer'
 import Stats from '@/components/Stats'
 import ForYouPage from '@/components/for-you/ForYouPage'
@@ -38,7 +37,6 @@ const ShellAlbum = lazy(() => import('@/shell/pages/AlbumPage'))
 const ShellSettings = lazy(() => import('@/shell/pages/SettingsPage'))
 const ShellStats = lazy(() => import('@/shell/pages/StatsPage'))
 const ShellPlaylist = lazy(() => import('@/shell/pages/PlaylistPage'))
-const ShellLocal = lazy(() => import('@/shell/pages/LocalFilesPage'))
 const ShellArtists = lazy(() => import('@/shell/pages/ArtistsPage'))
 const ShellClips = lazy(() => import('@/shell/pages/ClipsPage'))
 const ShellAssistant = lazy(() => import('@/shell/pages/AssistantPage'))
@@ -4140,7 +4138,6 @@ function AppContent() {
               <Route path="album/:id" element={<ShellAlbum />} />
               <Route path="playlist/:id" element={<ShellPlaylist />} />
               <Route path="settings" element={<ShellSettings />} />
-              <Route path="local-music" element={<ShellLocal />} />
               <Route path="stats" element={<ShellStats />} />
               <Route path="v2/*" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -4163,7 +4160,6 @@ function AppContent() {
           <Route path="/artist/:id" element={<ErrorBoundary><PageWrapper><ArtistPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/artists" element={<ErrorBoundary><PageWrapper><ArtistsDirectoryPage /></PageWrapper></ErrorBoundary>} />
           <Route path="/settings" element={<ErrorBoundary><PageWrapper><Settings /></PageWrapper></ErrorBoundary>} />
-          <Route path="/local-music" element={<ErrorBoundary><PageWrapper><LocalMusicPlayer /></PageWrapper></ErrorBoundary>} />
           <Route path="/stats" element={<ErrorBoundary><PageWrapper><Stats /></PageWrapper></ErrorBoundary>} />
           <Route path="/styleguide" element={<Suspense fallback={null}><StyleGuide /></Suspense>} />
         </Routes>

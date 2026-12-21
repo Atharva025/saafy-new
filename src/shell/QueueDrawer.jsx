@@ -102,7 +102,7 @@ export default function QueueDrawer({ isOpen, onClose }) {
                         over && 'sf-queue-item--over',
                       )}
                     >
-                      <GripVertical size={16} aria-hidden="true" className="shrink-0 cursor-grab text-sf-fg-subtle opacity-0 group-hover:opacity-100" />
+                      <GripVertical size={16} aria-hidden="true" className="shrink-0 cursor-grab text-sf-fg-subtle opacity-0 group-hover:opacity-100 touch:hidden" />
                       <button
                         type="button"
                         onClick={() => playSong(s, list.slice(i))}
@@ -115,8 +115,8 @@ export default function QueueDrawer({ isOpen, onClose }) {
                           <span className="block truncate text-xs text-sf-fg-muted">{t.artist}</span>
                         </span>
                       </button>
-                      <span className="text-xs tabular-nums text-sf-fg-subtle group-hover:hidden group-focus-within:hidden">{fmt(t.duration)}</span>
-                      <span className="hidden items-center group-hover:flex group-focus-within:flex">
+                      <span className="text-xs tabular-nums text-sf-fg-subtle group-hover:hidden group-focus-within:hidden touch:hidden">{fmt(t.duration)}</span>
+                      <span className="hidden items-center group-hover:flex group-focus-within:flex touch:flex">
                         <IconButton icon={ArrowUp} size="sm" label={`Move ${t.title} up`} onClick={() => move(i, i - 1)} disabled={i === 0} className="!size-7" />
                         <IconButton icon={ArrowDown} size="sm" label={`Move ${t.title} down`} onClick={() => move(i, i + 1)} disabled={i === list.length - 1} className="!size-7" />
                         <IconButton icon={X} size="sm" label={`Remove ${t.title} from queue`} onClick={() => removeFromQueue(i)} className="!size-7" />

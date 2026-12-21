@@ -105,7 +105,7 @@ export function PlayerBar() {
               <p className="truncate text-sm font-semibold tracking-tight text-sf-fg lg:text-[14.5px]">{track ? track.title : 'Nothing playing'}</p>
             </div>
             <p className="mt-0.5 truncate text-xs text-sf-fg-muted lg:text-[12.5px]">
-              {track ? (track.artistHref ? <a href={track.artistHref} className="hover:text-sf-fg hover:underline">{track.artist}</a> : track.artist) : 'Pick something to play'}
+              {track ? (track.artistHref ? <a href={track.artistHref} className="-my-1.5 inline-block max-w-full truncate py-1.5 align-top hover:text-sf-fg hover:underline">{track.artist}</a> : track.artist) : 'Pick something to play'}
             </p>
           </div>
           {track && currentSong && (

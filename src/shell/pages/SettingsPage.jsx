@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Sun, Moon, FolderOpen, Download, Trash2, User, Palette, Play, Monitor, ShieldCheck, Sparkles } from 'lucide-react'
+import { Sun, Moon, FolderOpen, Download, Trash2, User, Palette, Play, Monitor, ShieldCheck, Sparkles, SquareArrowDown } from 'lucide-react'
 import { Button, Surface, Switch, Field, Slider, Modal, cn, FOCUS_RING } from '@/ui'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
-import { isElectron, electronStore, selectMusicFolder, getSystemInfo } from '@/lib/electron'
 import { clearAppStorage } from '@/lib/security'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { updateUserProfile } from '@/lib/api'
 import TastePicker from '../TastePicker'
 import { readTaste } from '../taste'
+import { installApp, usePwa } from '../usePwa'
 
 const AVATARS = [
   'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)',
@@ -26,18 +26,10 @@ const PREMIUM = [
   { key: 'dynamicAccent', label: 'Colors from album art', description: 'Tint the player with the current cover.' },
 ]
 
-const DESKTOP = [
-  { key: 'startMinimized', label: 'Start minimized' },
-  { key: 'minimizeToTray', label: 'Minimize to system tray' },
-  { key: 'showNotifications', label: 'Show now-playing notifications' },
-  { key: 'autoUpdate', label: 'Check for updates automatically' },
-]
-
 const NAV = [
   ['account', 'Account', User],
   ['appearance', 'Appearance', Palette],
   ['playback', 'Playback', Play],
-  ['desktop', 'Desktop app', Monitor],
   ['data', 'Data & privacy', ShieldCheck],
 ]
 
@@ -71,6 +63,7 @@ export default function SettingsPage() {
   const { isDark, toggleTheme } = useTheme()
   const { openAuth, user: account } = useOutletContext()
   const toast = useToast()
+  const pwa = usePwa()
   const { premiumSettings, togglePremiumSetting, crossfadeTime, setCrossfadeTime, syncSettingsToCloud } = usePlayer()
 
   const [user, setUser] = useState(() => encryptedGetItem('saafy_user', null))
@@ -83,13 +76,8 @@ export default function SettingsPage() {
   const [tasteOpen, setTasteOpen] = useState(false)
   const [taste, setTaste] = useState(readTaste)
 
-  const [prefs, setPrefs] = useState({
-    audioQuality: 'high', downloadLocation: '', startMinimized: false,
-    showNotifications: true, minimizeToTray: true, autoUpdate: true,
-  })
-  const [info, setInfo] = useState(null)
+  const [prefs, setPrefs] = useState({ audioQuality: 'high' })
   const [confirmClear, setConfirmClear] = useState(false)
-  const desktop = isElectron()
 
   useEffect(() => {
     const sync = () => setTaste(readTaste())
@@ -101,22 +89,19 @@ export default function SettingsPage() {
     let alive = true
     ;(async () => {
       try {
-        const saved = desktop ? await electronStore.get('settings', {}) : encryptedGetItem('settings', {})
+        const saved = encryptedGetItem('settings', {})
         if (alive) setPrefs((p) => ({ ...p, ...saved }))
-        const sys = await getSystemInfo()
-        if (alive) setInfo(sys)
       } catch { /* defaults are fine */ }
     })()
     return () => { alive = false }
-  }, [desktop])
+  }, [])
 
   // Preferences save immediately on change.
   const setPref = async (patch) => {
     const next = { ...prefs, ...patch }
     setPrefs(next)
     try {
-      if (desktop) await electronStore.set('settings', next)
-      else encryptedSetItem('settings', next)
+      encryptedSetItem('settings', next)
     } catch {
       toast.error('Could not save that setting')
     }
@@ -165,7 +150,7 @@ export default function SettingsPage() {
   }
 
   const go = (id) => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const navItems = NAV.filter(([id]) => id !== 'desktop' || desktop)
+  const navItems = NAV
   const tasteCount = taste.languages.length + taste.artists.length
 
   return (
@@ -234,6 +219,11 @@ export default function SettingsPage() {
                 })}
               </div>
             </Row>
+            {!pwa.installed && (
+              <Row title="Install Saafy" description={pwa.canInstall ? 'Open it in its own window, with its own icon, like a regular app.' : 'In your browser menu, choose Install app or Add to Home Screen.'}>
+                <Button variant="secondary" size="sm" icon={SquareArrowDown} disabled={!pwa.canInstall} onClick={async () => { if (await installApp()) toast.success('Saafy installed') }}>Install</Button>
+              </Row>
+            )}
             <Row title="Your music taste" description={tasteCount ? `${tasteCount} picked. Used for “Picked for you” on Home.` : 'Pick languages and artists to personalise Home.'}>
               <Button variant="secondary" size="sm" icon={Sparkles} onClick={() => setTasteOpen(true)}>{tasteCount ? 'Edit' : 'Choose'}</Button>
             </Row>
@@ -255,17 +245,6 @@ export default function SettingsPage() {
             ))}
           </Section>
 
-          {desktop && (
-            <Section id="desktop" title="Desktop app" icon={Monitor}>
-              {DESKTOP.map(({ key, label }) => (
-                <ToggleRow key={key} checked={!!prefs[key]} onChange={(v) => setPref({ [key]: v })} label={label} />
-              ))}
-              <Row title="Download folder" description={prefs.downloadLocation || 'Not set'}>
-                <Button variant="secondary" size="sm" icon={FolderOpen} onClick={async () => { const f = await selectMusicFolder(); if (f) setPref({ downloadLocation: f }) }}>Choose</Button>
-              </Row>
-            </Section>
-          )}
-
           <Section id="data" title="Data & privacy" icon={ShieldCheck}>
             <Row title="Export your data" description="Settings and listening history, as a JSON file.">
               <Button variant="secondary" size="sm" icon={Download} onClick={exportData}>Export</Button>
@@ -275,11 +254,6 @@ export default function SettingsPage() {
             </Row>
           </Section>
 
-          {info && (
-            <p className="text-xs text-sf-fg-subtle">
-              Saafy {info.version} · {info.platform} · {info.isElectron ? 'Desktop app' : 'Web app'}
-            </p>
-          )}
         </div>
       </div>
 
