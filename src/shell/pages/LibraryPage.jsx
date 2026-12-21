@@ -112,7 +112,7 @@ export default function LibraryPage() {
               </div>
             )}
           {!shownPlaylists.length && <p className="px-1 py-6 text-sm text-sf-fg-muted">No playlist matches “{plQuery.trim()}”.</p>}
-          <div className="flex flex-wrap gap-1">
+          <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:flex md:flex-wrap md:gap-1">
             {shownPlaylists.map((p) => (
               <MediaCard
                 key={p._id}
@@ -120,6 +120,7 @@ export default function LibraryPage() {
                 title={p.name}
                 subtitle={`Playlist · ${p.songs?.length || 0} songs`}
                 onClick={() => navigate(`/playlist/${p._id}`)}
+                className="max-md:!w-full"
               />
             ))}
           </div>

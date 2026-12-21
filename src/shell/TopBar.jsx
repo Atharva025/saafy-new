@@ -48,7 +48,7 @@ export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
   }, [])
 
   return (
-    <header className="sf-topbar sf-glass-strong relative sticky top-0 z-20 !border-x-0 !border-t-0">
+    <header className="sf-topbar sf-glass-strong relative sticky top-0 z-20 !border-x-0 !border-t-0 pt-[env(safe-area-inset-top)]">
       <div className="flex h-[3.75rem] land:h-12 items-center gap-2.5 px-3 md:gap-4 md:px-5">
         <button
           type="button"

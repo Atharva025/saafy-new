@@ -1069,9 +1069,11 @@ body {
 /* Touch devices — enforce minimum tap target size */
 @media (hover: none) and (pointer: coarse) {
 
-  button,
-  a,
-  [role="button"] {
+  /* Old pages only. The new shell (.sf-app) sizes its own controls, and a blanket minimum
+     stretched switches, chips and inline links out of shape. */
+  button:not(.sf-app button),
+  a:not(.sf-app a),
+  [role="button"]:not(.sf-app [role="button"]) {
     min-height: 44px;
     min-width: 44px;
   }
@@ -2176,3 +2178,6 @@ html[data-desktop] body { user-select: none; -webkit-user-select: none; cursor: 
 html[data-desktop] img { -webkit-user-drag: none; }
 html[data-desktop] :is(input, textarea, [contenteditable], [data-selectable], .sf-selectable) { user-select: text; -webkit-user-select: text; cursor: text; }
 html[data-desktop] button, html[data-desktop] a, html[data-desktop] [role='button'] { cursor: pointer; }
+
+/* The page behind the app uses the app's own background, so no mismatched band can show at the screen edges (iPhone home bar, overscroll). */
+html, body { background-color: var(--sf-bg, var(--color-paper)); }

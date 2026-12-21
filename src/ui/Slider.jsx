@@ -31,6 +31,8 @@ export function Slider({ value, min = 0, max = 100, step = 1, onChange, label, v
         '[&::-webkit-slider-thumb]:-mt-1.5 [&::-webkit-slider-thumb]:size-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-sf-fg [&::-webkit-slider-thumb]:shadow-sf-1',
         '[&::-webkit-slider-thumb]:opacity-0 hover:[&::-webkit-slider-thumb]:opacity-100 focus-visible:[&::-webkit-slider-thumb]:opacity-100 group-hover:opacity-80',
         '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-sf-fg',
+        // touch screens have no hover, so the handle is always shown there, and bigger for a thumb to grab
+        'touch:h-6 touch:[&::-webkit-slider-thumb]:-mt-2 touch:[&::-webkit-slider-thumb]:size-5 touch:[&::-webkit-slider-thumb]:opacity-100 touch:[&::-moz-range-thumb]:size-5',
         className,
       )}
     />
