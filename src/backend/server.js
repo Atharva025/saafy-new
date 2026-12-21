@@ -519,12 +519,16 @@ export async function viteBackendMiddleware(req, res, next) {
     return sendJson(res, { success: false, error: configError }, 503)
   }
 
-  // Ensure DB is connected
+  // Ensure DB is connected. The song catalogue proxy only uses the database as a cache, so it keeps
+  // working (uncached) when the database is down; everything else needs it.
+  let dbUp = true
   try {
     await connectToDatabase()
   } catch (err) {
     console.error('Database connection failed:', err)
-    return sendJson(res, {
+    dbUp = false
+    const isCatalogueProxy = req.method === 'GET' && String(req.url).split('?')[0] === '/api/saavn/proxy'
+    if (!isCatalogueProxy) return sendJson(res, {
       success: false,
       error: 'Database connection failed. Check MONGODB_URI and MongoDB network access.'
     }, 503)
@@ -622,7 +626,7 @@ export async function viteBackendMiddleware(req, res, next) {
       }
 
       try {
-        const cached = await SaavnCache.findOne({ key: cacheKey })
+        const cached = dbUp ? await SaavnCache.findOne({ key: cacheKey }) : null
         if (cached) {
           console.log(`[CACHE HIT] JioSaavn API: ${cacheKey}`)
           return sendJson(res, cached.data, 200)
@@ -647,7 +651,7 @@ export async function viteBackendMiddleware(req, res, next) {
 
         const data = await upstreamResponse.json()
 
-        if (data && data.success) {
+        if (data && data.success && dbUp) {
           try {
             await SaavnCache.findOneAndUpdate(
               { key: cacheKey },
