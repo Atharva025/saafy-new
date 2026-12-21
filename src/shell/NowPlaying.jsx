@@ -22,12 +22,17 @@ import {
   ArrowDown,
   Trash2,
   LocateFixed,
+  Scissors,
+  Sparkles,
 } from 'lucide-react'
 import { IconButton, Cover, Skeleton, cn, FOCUS_RING } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer, usePlayerProgress } from '@/context/PlayerContext'
 import { useEscapeLayer } from '@/ui/useEscapeLayer'
 import { toTrack } from './track'
 import { useLyrics } from './useLyrics'
+import { PlaybackOptions } from './PlaybackOptions'
+import { openClip } from './clip'
+import { askAbout, canAsk } from './assistantStore'
 
 const fmt = (s) => {
   if (!Number.isFinite(s) || s < 0) return '0:00'
@@ -525,7 +530,7 @@ export default function NowPlaying({ isOpen, onClose }) {
   const {
     currentSong,
     isPlaying,
-    progress,
+   
     duration,
     volume,
     shuffleMode,
@@ -545,6 +550,7 @@ export default function NowPlaying({ isOpen, onClose }) {
     removeFromQueue,
     clearQueue,
   } = usePlayer()
+  const progress = usePlayerProgress()
 
   const [tab, setTab] = useState('lyrics')
   const [showRemaining, setShowRemaining] = useState(false)
@@ -618,15 +624,15 @@ export default function NowPlaying({ isOpen, onClose }) {
         </header>
 
         {/* Main 2-column stage */}
-        <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1220px] flex-1 flex-col overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:flex-row lg:items-stretch lg:gap-16 lg:overflow-hidden lg:px-8 lg:pb-8 xl:gap-24">
+        <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1220px] flex-1 flex-col overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:flex-row lg:items-stretch lg:gap-16 lg:overflow-hidden lg:px-8 lg:pb-8 xl:gap-24 land:flex-row land:items-stretch land:gap-8 land:overflow-hidden land:px-6 land:pb-3">
           {/* Left column — artwork + transport console */}
           <section
             aria-label="Player"
-            className="flex shrink-0 flex-col py-2 lg:w-[360px] lg:overflow-y-auto lg:py-2 xl:w-[400px] sf-no-scrollbar"
+            className="flex shrink-0 flex-col py-2 lg:w-[360px] lg:overflow-y-auto lg:py-2 xl:w-[400px] land:w-[44%] land:overflow-y-auto sf-no-scrollbar"
           >
             <div className="my-auto w-full">
               {/* Album Artwork — viewport-height capped so it never clips on shorter desktop windows */}
-              <div className="relative mx-auto w-[min(260px,36dvh)] sm:w-[min(300px,40dvh)] lg:w-[min(100%,40dvh)]">
+              <div className="relative mx-auto w-[min(260px,36dvh)] sm:w-[min(300px,40dvh)] lg:w-[min(100%,40dvh)] land:w-[min(100%,22dvh)]">
                 {track.image && (
                   <div
                     aria-hidden="true"
@@ -646,6 +652,8 @@ export default function NowPlaying({ isOpen, onClose }) {
                   <Cover
                     src={track.image}
                     alt={`${track.title} cover`}
+                    priority
+                    sizes="(min-width: 1024px) 400px, 90vw"
                     className="aspect-square w-full !rounded-none"
                   />
                   <div
@@ -656,7 +664,7 @@ export default function NowPlaying({ isOpen, onClose }) {
               </div>
 
               {/* Track identity + controls */}
-              <div className="mx-auto mt-6 w-full max-w-[360px] lg:max-w-[400px]">
+              <div className="mx-auto mt-6 w-full max-w-[360px] lg:max-w-[400px] land:mt-3">
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="min-w-0 flex-1">
                     <h2 title={track.title} className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-[var(--np-fg)] sm:text-2xl">
@@ -689,7 +697,7 @@ export default function NowPlaying({ isOpen, onClose }) {
                 </div>
 
                 {/* Seek scrubber */}
-                <div className="mt-5">
+                <div className="mt-5 land:mt-1">
                   <NowPlayingSeek
                     value={safeProgress}
                     max={duration || 1}
@@ -769,7 +777,9 @@ export default function NowPlaying({ isOpen, onClose }) {
                   <div className="min-w-0 flex-1">
                     <NowPlayingVolume value={volPct} onChange={(v) => setVolume(v / 100)} label="Volume" valueText={`${volPct} percent`} />
                   </div>
-                  <span aria-hidden="true" className="size-8 shrink-0" />
+                  <IconButton icon={Scissors} size="sm" label="Make a clip" onClick={() => openClip(currentSong)} className={chromeBtn} />
+                  {canAsk(currentSong) && <IconButton icon={Sparkles} size="sm" label="Ask about this song" onClick={() => askAbout(currentSong)} className={chromeBtn} />}
+                  <PlaybackOptions className="shrink-0" />
                 </div>
               </div>
             </div>
@@ -778,7 +788,7 @@ export default function NowPlaying({ isOpen, onClose }) {
           {/* Right column — lyrics & up next stage */}
           <section
             aria-label="Lyrics and queue"
-            className="flex min-h-[22rem] flex-1 flex-col pt-4 lg:min-h-0 lg:py-2"
+            className="flex min-h-[22rem] flex-1 flex-col pt-4 lg:min-h-0 lg:py-2 land:min-h-0 land:py-2"
           >
             {/* Segmented tabs + contextual toolbar */}
             <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3">

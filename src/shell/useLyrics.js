@@ -12,6 +12,9 @@ const cleanTrackName = (name) =>
 
 const firstArtist = (s) => String(s || '').split(/[,;&]|\band\b/i)[0].trim()
 
+const pick = (results) =>
+  results?.find((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics)) || results?.find((r) => r.syncedLyrics || r.plainLyrics) || results?.[0]
+
 function toLines(match) {
   if (!match || match.instrumental) return { instrumental: !!match?.instrumental, lines: [], synced: false }
   if (match.syncedLyrics) {
@@ -25,6 +28,21 @@ function toLines(match) {
   return { lines: [], synced: false }
 }
 
+/** Look a song up on LRCLIB and return its parsed lines. */
+export async function fetchLyrics(song, customQuery) {
+  if (customQuery) return toLines(pick(await client.searchLyrics({ query: customQuery })))
+  const title = cleanTrackName(song.name || song.title)
+  const artists = song.primaryArtists || song.artist || ''
+  const dur = Number(song.duration) || 0
+  const base = { track_name: title, ...(dur > 0 && { duration: Math.round(dur * 1000) }) }
+  let results = await client.searchLyrics({ ...base, artist_name: artists })
+  if (!results?.length && firstArtist(artists) && firstArtist(artists) !== artists) {
+    results = await client.searchLyrics({ ...base, artist_name: firstArtist(artists) })
+  }
+  if (!results?.length) results = await client.searchLyrics({ query: title })
+  return toLines(pick(results))
+}
+
 /** Fetch lyrics from LRCLIB for a song; refetches when the song changes. */
 export function useLyrics(song, enabled = true) {
   const [state, setState] = useState({ status: 'idle', lines: [], synced: false, message: '' })
@@ -34,24 +52,9 @@ export function useLyrics(song, enabled = true) {
     if (!song) return
     const mine = ++token.current
     setState({ status: 'loading', lines: [], synced: false, message: '' })
-    const title = cleanTrackName(song.name || song.title)
-    const artists = song.primaryArtists || song.artist || ''
-    const dur = Number(song.duration) || 0
     try {
-      let results = []
-      if (customQuery) {
-        results = await client.searchLyrics({ query: customQuery })
-      } else {
-        const base = { track_name: title, ...(dur > 0 && { duration: Math.round(dur * 1000) }) }
-        results = await client.searchLyrics({ ...base, artist_name: artists })
-        if (!results?.length && firstArtist(artists) && firstArtist(artists) !== artists) {
-          results = await client.searchLyrics({ ...base, artist_name: firstArtist(artists) })
-        }
-        if (!results?.length) results = await client.searchLyrics({ query: title })
-      }
+      const parsed = await fetchLyrics(song, customQuery)
       if (mine !== token.current) return
-      const match = results?.find((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics)) || results?.find((r) => r.syncedLyrics || r.plainLyrics) || results?.[0]
-      const parsed = toLines(match)
       if (parsed.instrumental) setState({ status: 'none', lines: [], synced: false, message: 'Instrumental track. No lyrics.' })
       else if (!parsed.lines.length) setState({ status: 'none', lines: [], synced: false, message: 'No lyrics found for this song.' })
       else setState({ status: 'ready', ...parsed, message: '' })

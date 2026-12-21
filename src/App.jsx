@@ -40,6 +40,10 @@ const ShellStats = lazy(() => import('@/shell/pages/StatsPage'))
 const ShellPlaylist = lazy(() => import('@/shell/pages/PlaylistPage'))
 const ShellLocal = lazy(() => import('@/shell/pages/LocalFilesPage'))
 const ShellArtists = lazy(() => import('@/shell/pages/ArtistsPage'))
+const ShellClips = lazy(() => import('@/shell/pages/ClipsPage'))
+const ShellAssistant = lazy(() => import('@/shell/pages/AssistantPage'))
+const ShellClip = lazy(() => import('@/shell/pages/ClipPage'))
+const ShellShared = lazy(() => import('@/shell/pages/SharedPlaylistPage'))
 const ShellPublicPlaylist = lazy(() => import('@/shell/pages/PublicPlaylistPage'))
 const QueueDrawer = lazy(() => import('@/shell/QueueDrawer'))
 const NowPlaying = lazy(() => import('@/shell/NowPlaying'))
@@ -4127,6 +4131,10 @@ function AppContent() {
               <Route path="search" element={<ShellSearch />} />
               <Route path="library" element={<ShellLibrary />} />
               <Route path="artists" element={<ShellArtists />} />
+              <Route path="clips" element={<ShellClips />} />
+              <Route path="assistant" element={<ShellAssistant />} />
+              <Route path="clip/:id" element={<ShellClip />} />
+              <Route path="shared/:id" element={<ShellShared />} />
               <Route path="public-playlist/:id" element={<ShellPublicPlaylist />} />
               <Route path="artist/:id" element={<ShellArtist />} />
               <Route path="album/:id" element={<ShellAlbum />} />

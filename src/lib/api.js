@@ -35,29 +35,59 @@ const BACKEND_URL = (import.meta.env.VITE_SAAFY_BACKEND_URL || '').replace(/\/+$
 
 const backendUrl = (path) => `${BACKEND_URL}${path}`
 
+/** The session can't be renewed: forget it and tell the UI, so it stops looking signed in. */
+function expireSession() {
+    if (!encryptedGetItem('saafy_user', null)) return
+    encryptedSetItem('saafy_user', null)
+    window.dispatchEvent(new Event('saafy-auth-expired'))
+}
+
+async function requestNewToken(staleToken) {
+    const user = encryptedGetItem('saafy_user', null)
+    if (!user) return false
+    // Another tab may have renewed it while we were waiting for the lock.
+    if (user.accessToken && user.accessToken !== staleToken) return true
+    const res = await fetch(backendUrl('/api/users/refresh'), { method: 'POST', credentials: 'include' })
+    if (res.status === 401) {
+        expireSession()
+        return false
+    }
+    const data = await res.json()
+    if (!data.success || !data.accessToken) return false
+    encryptedSetItem('saafy_user', { ...user, accessToken: data.accessToken })
+    return true
+}
+
+let refreshing = null
+
+/**
+ * Refresh tokens are single-use: the server treats a second use as theft and
+ * signs the user out everywhere. So only one refresh may run at a time, across
+ * parallel requests and across tabs.
+ */
+function refreshSession(staleToken) {
+    if (!refreshing) {
+        const run = () => requestNewToken(staleToken)
+        refreshing = (navigator.locks ? navigator.locks.request('saafy-token-refresh', run) : run())
+            .finally(() => { refreshing = null })
+    }
+    return refreshing
+}
+
 export const authenticatedFetch = async (url, options = {}) => {
     const requestUrl = url.startsWith('/api/') ? backendUrl(url) : url
-    let headers = getAuthHeaders()
-    let response = await fetch(requestUrl, { ...options, headers: { ...headers, ...options.headers } })
-    
+    const send = () => fetch(requestUrl, { ...options, headers: { ...getAuthHeaders(), ...options.headers } })
+    const usedToken = encryptedGetItem('saafy_user', null)?.accessToken
+    let response = await send()
+
     if (response.status === 401) {
         try {
-            const refreshRes = await fetch(backendUrl('/api/users/refresh'), { method: 'POST' })
-            const data = await refreshRes.json()
-            if (data.success && data.accessToken) {
-                const user = encryptedGetItem('saafy_user', null)
-                if (user) {
-                    user.accessToken = data.accessToken
-                    encryptedSetItem('saafy_user', user)
-                }
-                headers = getAuthHeaders()
-                response = await fetch(requestUrl, { ...options, headers: { ...headers, ...options.headers } })
-            }
+            if (await refreshSession(usedToken)) response = await send()
         } catch (refreshErr) {
             console.error('Token refresh failed:', refreshErr)
         }
     }
-    
+
     return response
 }
 
@@ -774,6 +804,8 @@ export const loginUser = async (emailOrUsername, password) => {
             body: JSON.stringify({ emailOrUsername, password })
         })
         const data = await response.json()
+        // The token arrives beside the user; callers store only the user, so keep them together.
+        if (data.success && data.user && data.accessToken) data.user.accessToken = data.accessToken
         return data
     } catch (error) {
         console.error('Error logging in:', error)
@@ -984,4 +1016,29 @@ export const getListeningHistoryFromDb = async (userId) => {
         console.error('Error fetching listening history from db:', error)
         return { success: false, error: error.message }
     }
+}
+
+
+/** Save a new song order for a playlist (songIds in the order wanted). */
+export const reorderPlaylist = async (userId, playlistId, songIds) => {
+  try {
+    const response = await authenticatedFetch('/api/playlists/reorder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, playlistId, songIds })
+    })
+    return await response.json()
+  } catch (error) {
+    return { success: false, error: error.message }
+  }
+}
+
+/** Read a playlist its owner made public (no sign-in needed). */
+export const getSharedPlaylist = async (id) => {
+  try {
+    const response = await fetch(backendUrl(`/api/playlists/shared?id=${encodeURIComponent(id)}`))
+    return await response.json()
+  } catch (error) {
+    return { success: false, error: error.message }
+  }
 }

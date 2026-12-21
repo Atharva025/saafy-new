@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Sun, Moon, LogOut, ChevronLeft, ChevronRight, AudioLines } from 'lucide-react'
+import { Sun, Moon, LogOut, ChevronLeft, ChevronRight, AudioLines, Command, Mic } from 'lucide-react'
 import { Button, IconButton, ShellSearch, cn, FOCUS_RING } from '@/ui'
 import { useTheme } from '@/context/ThemeContext'
+import { talk } from './voice/talk'
+import { voiceSupported } from './voice/voiceStore'
 
-export function TopBar({ user, onSignIn, onSignOut }) {
+const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '')
+
+export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
@@ -42,8 +46,8 @@ export function TopBar({ user, onSignIn, onSignOut }) {
   }, [])
 
   return (
-    <header className="sf-glass-strong sticky top-0 z-20 !border-x-0 !border-t-0 !shadow-none">
-      <div className="flex h-[3.75rem] items-center gap-2.5 px-3 md:gap-4 md:px-5">
+    <header className="sf-topbar sf-glass-strong relative sticky top-0 z-20 !border-x-0 !border-t-0">
+      <div className="flex h-[3.75rem] land:h-12 items-center gap-2.5 px-3 md:gap-4 md:px-5">
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -52,11 +56,12 @@ export function TopBar({ user, onSignIn, onSignOut }) {
         >
           <AudioLines size={17} aria-hidden="true" />
         </button>
-        <div className="hidden items-center gap-0.5 rounded-full border border-sf-border bg-sf-surface-2/70 p-0.5 md:inline-flex">
+        <div className="sf-control-cluster hidden items-center gap-0.5 rounded-full border border-sf-border bg-sf-surface-2/70 p-0.5 md:inline-flex">
           <IconButton icon={ChevronLeft} label="Go back" size="sm" onClick={() => navigate(-1)} className="!size-7" />
           <IconButton icon={ChevronRight} label="Go forward" size="sm" onClick={() => navigate(1)} className="!size-7" />
         </div>
 
+        <div className="flex min-w-0 flex-1 md:justify-center">
         <ShellSearch
           ref={searchRef}
           value={query}
@@ -65,48 +70,62 @@ export function TopBar({ user, onSignIn, onSignOut }) {
           onFocus={() => !onSearchPage && query === '' && navigate('/search')}
           onClear={() => {
             setQuery('')
+            searchRef.current?.querySelector('input')?.focus()
             if (onSearchPage) go('')
           }}
+          className="w-full"
         />
+        </div>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="sf-control-cluster sf-account-cluster ml-auto inline-flex items-center gap-0.5 rounded-full border border-sf-border p-0.5">
+          {import.meta.env.DEV && user && voiceSupported() && (
+            <IconButton icon={Mic} label="Talk to the assistant" title="Talk to the assistant (V)" size="sm" onClick={talk} className="!size-8" />
+          )}
+          <IconButton
+            icon={Command}
+            label="Open command palette"
+            title={`Command palette (${IS_MAC ? '⌘' : 'Ctrl'} K)`}
+            size="sm"
+            onClick={onOpenPalette}
+            className="!size-8 max-[359px]:hidden"
+          />
           <IconButton
             icon={isDark ? Sun : Moon}
             label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
             size="sm"
             onClick={toggleTheme}
-            className="!size-8 border border-sf-border bg-sf-surface-2/60"
+            className="!size-8 max-[419px]:hidden"
           />
           {user ? (
             <>
+              <span className="sf-cluster-divider max-[419px]:hidden" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => navigate('/settings')}
                 aria-label={`Account settings for ${user.displayName || user.username}`}
-                className={cn(
-                  'flex h-8 items-center gap-2 rounded-full border border-sf-border bg-sf-surface-2/80 pl-1 pr-2.5 cursor-pointer sf-transition hover:border-sf-border-strong hover:bg-sf-surface-3',
-                  FOCUS_RING,
-                )}
+                className={cn('sf-account-trigger', FOCUS_RING)}
               >
-                <span className="grid size-6 place-items-center rounded-full bg-sf-accent text-xs font-bold text-white">
-                  {initial}
-                </span>
-                <span className="hidden max-w-28 truncate text-xs font-semibold text-sf-fg sm:block">
+                <span className="sf-account-avatar">{initial}</span>
+                <span className="sf-account-name hidden sm:block">
                   {user.displayName || user.username}
                 </span>
               </button>
+              <span className="sf-cluster-divider hidden sm:block" aria-hidden="true" />
               <IconButton
                 icon={LogOut}
                 label="Sign out"
                 size="sm"
                 onClick={onSignOut}
-                className="hidden !size-8 border border-sf-border bg-sf-surface-2/60 sm:inline-flex"
+                className="sf-account-signout hidden !size-8 sm:inline-flex"
               />
             </>
           ) : (
-            <Button variant="primary" size="sm" onClick={onSignIn} className="mr-0.5 h-8 px-3.5 text-xs">
-              Sign in
-            </Button>
+            <>
+              <span className="sf-cluster-divider max-[419px]:hidden" aria-hidden="true" />
+              <Button variant="primary" size="sm" onClick={onSignIn} className="!h-8 !rounded-full !px-3.5 !text-xs !shadow-none">
+                Sign in
+              </Button>
+            </>
           )}
         </div>
       </div>

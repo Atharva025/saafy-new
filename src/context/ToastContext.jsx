@@ -43,10 +43,12 @@ export function ToastProvider({ children }) {
     const success = (message, options) => addToast(message, { ...options, type: 'success' })
     const error = (message, options) => addToast(message, { ...options, type: 'error' })
     const info = (message, options) => addToast(message, { ...options, type: 'info' })
+    // Older call sites use show(title, message, type)
+    const show = (title, message, type = 'info') => addToast(message ? `${title}: ${message}` : title, { type })
     const warning = (message, options) => addToast(message, { ...options, type: 'warning' })
 
     return (
-        <ToastContext.Provider value={{ addToast, removeToast, success, error, info, warning }}>
+        <ToastContext.Provider value={{ addToast, removeToast, success, error, info, warning, show }}>
             {children}
             <ToastContainer toasts={toasts} removeToast={removeToast} />
         </ToastContext.Provider>

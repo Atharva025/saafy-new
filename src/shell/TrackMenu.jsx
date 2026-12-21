@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { MoreHorizontal, CornerDownRight, ListPlus, Radio, FolderPlus, Mic2, Disc3, Link2, ChevronLeft, Plus } from 'lucide-react'
+import { MoreHorizontal, CornerDownRight, ListPlus, Radio, FolderPlus, Mic2, Disc3, Link2, ChevronLeft, Plus, Sparkles } from 'lucide-react'
 import { IconButton, cn, FOCUS_RING } from '@/ui'
 import { useEscapeLayer } from '@/ui/useEscapeLayer'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { useShell } from './shellContext'
 import { toTrack } from './track'
+import { askAbout, canAsk } from './assistantStore'
 
 const WIDTH = 236
 
@@ -88,7 +89,7 @@ export default function TrackMenu({ song, className }) {
     <>
       <IconButton icon={MoreHorizontal} size="sm" label={`More actions for ${track.title}`} aria-haspopup="menu" aria-expanded={open} onPointerDown={(e) => e.stopPropagation()} onClick={toggle} className={className} />
       {open && createPortal(
-        <div ref={panel} role="menu" aria-label={track.title} style={{ ...at, width: WIDTH }} className="sf-app fixed z-[2100] max-h-[60vh] overflow-y-auto rounded-sf-lg border border-sf-border-strong bg-sf-surface-1 p-1 shadow-sf-3">
+        <div ref={panel} role="menu" aria-label={track.title} style={{ ...at, width: WIDTH, maxWidth: "calc(100vw - 16px)" }} className="sf-app fixed z-[2100] max-h-[60dvh] overflow-y-auto rounded-sf-lg sf-glass-strong p-1">
           {picking ? (
             <>
               <Item icon={ChevronLeft} onClick={() => setPicking(false)}>Back</Item>
@@ -100,6 +101,7 @@ export default function TrackMenu({ song, className }) {
               <Item icon={CornerDownRight} onClick={run(playNext)}>Play next</Item>
               <Item icon={ListPlus} onClick={run(() => { addToQueue(song); toast.success('Added to queue') })}>Add to queue</Item>
               <Item icon={Radio} onClick={run(() => { startRadio(song); toast.success('Starting radio from this song') })}>Start song radio</Item>
+              {canAsk(song) && <Item icon={Sparkles} onClick={run(() => askAbout(song))}>Ask about this song</Item>}
               <Item icon={FolderPlus} onClick={() => (user ? setPicking(true) : run(openAuth)())}>Add to playlist</Item>
               {track.artistHref && <Item icon={Mic2} onClick={run(() => navigate(track.artistHref.slice(1)))}>Go to artist</Item>}
               {track.albumHref && <Item icon={Disc3} onClick={run(() => navigate(track.albumHref.slice(1)))}>Go to album</Item>}

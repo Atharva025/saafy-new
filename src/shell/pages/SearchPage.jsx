@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle, History, X } from 'lucide-react'
+import { History, X } from 'lucide-react'
 import { Surface, TrackRow, Skeleton, Shelf, MediaCard, Button, cn, FOCUS_RING } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchSongs, searchArtists, searchAlbums, searchPlaylists } from '@/lib/api'
 import { PublicPlaylistCard } from '../publicPlaylist'
 import { SearchStart } from '../SearchStart'
+import { ErrorState } from '../ErrorState'
 import { toTrack, coverOf } from '../track'
 import { BASE } from '../nav'
 
@@ -17,8 +18,8 @@ const readRecent = () => {
 
 function Chips({ title, items, icon: Icon, onPick, action }) {
   return (
-    <section aria-label={title} className="mb-8">
-      <div className="mb-3 flex items-center justify-between px-1">
+    <section aria-label={title} className="sf-chip-section mb-8">
+      <div className="mb-3 flex items-center justify-between gap-4 px-1">
         <h2 className="sf-section-title">{title}</h2>
         {action}
       </div>
@@ -35,11 +36,12 @@ function Chips({ title, items, icon: Icon, onPick, action }) {
 }
 
 export default function SearchPage() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const q = (params.get('q') || '').trim()
   const navigate = useNavigate()
   const [extra, setExtra] = useState({ artists: [], albums: [], playlists: [] })
   const { currentSong, isPlaying, playSong, togglePlay } = usePlayer()
+  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState({ loading: false, error: null, songs: [] })
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export default function SearchPage() {
       })
       .catch(() => !cancelled && setState({ loading: false, error: 'Search failed. Check your connection.', songs: [] }))
     return () => { cancelled = true }
-  }, [q])
+  }, [q, attempt])
 
   useEffect(() => {
     setExtra({ artists: [], albums: [], playlists: [] })
@@ -91,10 +93,45 @@ export default function SearchPage() {
   const pick = (term) => navigate(`${BASE}/search?q=${encodeURIComponent(term)}`)
   const clearRecent = () => { localStorage.removeItem(RECENT_KEY); setRecent([]) }
   const artists = extra.artists.filter((a) => coverOf(a))
+  const counts = { songs: songs.length, artists: artists.length, albums: extra.albums.length, playlists: extra.playlists.length }
+  const FILTERS = [['all', 'All'], ['songs', 'Songs'], ['artists', 'Artists'], ['albums', 'Albums'], ['playlists', 'Playlists']]
+  const type = FILTERS.some(([k]) => k === params.get('type')) ? params.get('type') : 'all'
+  const setType = (k) => setParams((p) => { const n = new URLSearchParams(p); if (k === 'all') n.delete('type'); else n.set('type', k); return n }, { replace: true })
+  const show = (k) => type === 'all' || type === k
+  const onlySongs = type === 'songs'
 
   return (
-    <div>
-      <h1 className="mb-8 sf-page-title">{q ? <>Results for “{q}”</> : 'Search'}</h1>
+    <div className="sf-search-page">
+      <header className="sf-search-header mb-8">
+        <p className="sf-eyebrow">{q ? 'Search results' : 'Discover music'}</p>
+        <h1 className="sf-page-title mt-1.5">
+          {q ? (
+            <>
+              <span className="text-sf-fg-muted font-semibold">“</span>
+              {q}
+              <span className="text-sf-fg-muted font-semibold">”</span>
+            </>
+          ) : (
+            'Search'
+          )}
+        </h1>
+        {q && !loading && songs.length > 0 && (
+          <p className="mt-2 text-sm text-sf-fg-muted">
+            {songs.length} song{songs.length === 1 ? '' : 's'}
+            {(artists.length > 0 || extra.albums.length > 0 || extra.playlists.length > 0) && ' · albums, artists, and playlists below'}
+          </p>
+        )}
+      </header>
+
+      {q && !error && (songs.length > 0 || artists.length + extra.albums.length + extra.playlists.length > 0) && (
+        <div role="group" aria-label="Filter results" className="sf-filter-row -mt-3 mb-6 flex flex-wrap gap-2">
+          {FILTERS.filter(([k]) => k === 'all' || counts[k] > 0).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={cn('sf-chip', FOCUS_RING, type === k && '!border-sf-accent !bg-sf-accent !text-white')}>
+              {label}{k !== 'all' && <span className="ml-1.5 text-xs tabular-nums opacity-70">{counts[k]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
       {!q && (
         <>
@@ -117,21 +154,19 @@ export default function SearchPage() {
         </div>
       )}
 
-      {error && !loading && (
-        <Surface level={1} className="flex items-center gap-3 px-5 py-4 text-sm text-sf-fg-muted" role="alert">
-          <AlertCircle size={20} aria-hidden="true" className="text-sf-danger" /> {error}
-        </Surface>
-      )}
+      {error && !loading && <ErrorState title="Search didn't load" message={error} onRetry={() => setAttempt((a) => a + 1)} className="mb-6" />}
 
       {q && !loading && !error && songs.length === 0 && (
-        <p className="text-sm text-sf-fg-muted">No songs found for “{q}”. Try a different spelling.</p>
+        <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-12 text-center">
+          <p className="text-sm text-sf-fg-muted">No songs found for “{q}”. Try a different spelling or browse suggestions above.</p>
+        </div>
       )}
 
-      {!loading && songs.length > 0 && (
-        <section aria-label="Songs" className="mb-6">
-          <h2 className="sf-section-title mb-2 px-1">Songs</h2>
-          <Surface level={1} className="p-2">
-            {(showAll ? songs : songs.slice(0, 5)).map((s, i) => (
+      {!loading && show('songs') && songs.length > 0 && (
+        <section aria-label="Songs" className="sf-shelf mb-6">
+          <h2 className="sf-section-title mb-3 px-1">Songs</h2>
+          <Surface level={1} className="sf-list-panel p-1.5">
+            {(showAll || onlySongs ? songs : songs.slice(0, 5)).map((s, i) => (
               <TrackRow
                 key={s.id}
                 track={toTrack(s)}
@@ -142,7 +177,7 @@ export default function SearchPage() {
               />
             ))}
           </Surface>
-          {songs.length > 5 && (
+          {songs.length > 5 && !onlySongs && (
             <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowAll((v) => !v)}>
               {showAll ? 'Show fewer' : `Show all ${songs.length} songs`}
             </Button>
@@ -150,14 +185,14 @@ export default function SearchPage() {
         </section>
       )}
 
-      {!loading && artists.length > 0 && (
+      {!loading && show('artists') && artists.length > 0 && (
         <Shelf title="Artists">
           {artists.map((a) => (
             <MediaCard key={a.id} round image={coverOf(a)} title={a.name} subtitle="Artist" onClick={() => navigate(`${BASE}/artist/${a.id}`)} />
           ))}
         </Shelf>
       )}
-      {!loading && extra.albums.length > 0 && (
+      {!loading && show('albums') && extra.albums.length > 0 && (
         <Shelf title="Albums">
           {extra.albums.map((a) => (
             <MediaCard key={a.id} image={coverOf(a)} title={String(a.name || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&')} subtitle={[a.year, 'Album'].filter(Boolean).join(' · ')} onClick={() => navigate(`${BASE}/album/${a.id}`)} />
@@ -165,7 +200,7 @@ export default function SearchPage() {
         </Shelf>
       )}
 
-      {!loading && extra.playlists.length > 0 && (
+      {!loading && show('playlists') && extra.playlists.length > 0 && (
         <Shelf title="Playlists">
           {extra.playlists.map((p) => <PublicPlaylistCard key={p.id} playlist={p} />)}
         </Shelf>

@@ -66,8 +66,8 @@ export default function CreatePlaylistDialog({ isOpen, onClose, userId, createPl
             onDrop={(e) => { e.preventDefault(); setDragging(false); readCover(e.dataTransfer.files?.[0]) }}
             aria-label={cover ? 'Change cover image' : 'Add a cover image'}
             className={cn(
-              'group relative grid size-36 place-items-center overflow-hidden rounded-sf-md border border-dashed text-sf-fg-subtle cursor-pointer sf-transition hover:border-sf-fg-subtle hover:text-sf-fg',
-              dragging ? 'border-sf-accent bg-sf-accent-soft' : 'border-sf-border-strong bg-sf-surface-2',
+              'sf-dropzone group relative grid size-36 place-items-center overflow-hidden rounded-sf-md border border-dashed text-sf-fg-subtle cursor-pointer sf-transition hover:border-sf-fg-subtle hover:text-sf-fg',
+              dragging && 'sf-dropzone--active',
               FOCUS_RING,
             )}
           >
@@ -96,7 +96,7 @@ export default function CreatePlaylistDialog({ isOpen, onClose, userId, createPl
           <Field label="Name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="My playlist" data-autofocus required />
           <p className="text-xs text-sf-fg-subtle">You can rename it or change the cover later.</p>
           {error && (
-            <p role="alert" className="flex items-start gap-2 text-sm text-sf-danger">
+            <p role="alert" className="sf-alert sf-alert--danger flex items-start gap-2 px-3 py-2.5 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}
             </p>
           )}

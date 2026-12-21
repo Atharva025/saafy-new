@@ -1,12 +1,14 @@
-import { Home, Search, Library, Mic2, BarChart3, Settings, HardDrive } from 'lucide-react'
+import { Home, Library, Mic2, BarChart3, Settings, HardDrive, Scissors, Sparkles } from 'lucide-react'
 
 const BASE = ''
 
 /** Single source of truth for navigation (sidebar + mobile tab bar). */
 export const PRIMARY_NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: `${BASE}/search`, label: 'Search', icon: Search },
+  { to: `${BASE}/clips`, label: 'Clips', icon: Scissors },
   { to: `${BASE}/library`, label: 'Library', icon: Library },
+  // The assistant talks to a model router on this machine, so only local development shows it.
+  ...(import.meta.env.DEV ? [{ to: `${BASE}/assistant`, label: 'Assistant', icon: Sparkles }] : []),
 ]
 
 export const SECONDARY_NAV = [

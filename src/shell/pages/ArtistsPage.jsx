@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Play, Search, X } from 'lucide-react'
 import { Button, Cover, Skeleton, cn, FOCUS_RING } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchArtists, getArtistSongs } from '@/lib/api'
 import { coverOf, toTrack } from '../track'
 
@@ -55,9 +55,9 @@ const photoOf = (artist) => {
 function ArtistTile({ artist, onPlay }) {
   const name = toTrack({ name: artist.name }).title
   return (
-    <li className="group relative">
+    <li className="sf-artist-tile group relative">
       <Link to={`/artist/${artist.id}`} className={cn('block rounded-sf-md text-center', FOCUS_RING)}>
-        <Cover src={photoOf(artist)} round className="w-full" />
+        <Cover src={photoOf(artist)} sizes="(max-width: 767px) 45vw, 220px" round className="w-full" />
         <span className="mt-3 block truncate text-sm font-medium group-hover:underline">{name}</span>
       </Link>
       {/* overlay matches the square artwork, so the button sits on its lower right */}
@@ -157,26 +157,33 @@ export default function ArtistsPage() {
   const shown = searching ? found.list : (artists || []).filter((a) => filter === 'All' || a.group === filter)
 
   return (
-    <div>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="sf-page-title">Artists</h1>
-        <div className="relative w-full sm:max-w-xs">
-          <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sf-fg-subtle" />
+    <div className="sf-artists-page">
+      <header className="sf-page-header mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="sf-eyebrow">Discover</p>
+          <h1 className="sf-page-title mt-1.5">Artists</h1>
+        </div>
+        <div className="sf-inline-search relative w-full sm:max-w-sm">
+          <Search size={15} aria-hidden="true" className="sf-inline-search-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sf-fg-subtle" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find an artist"
             aria-label="Find an artist"
-            className={cn('sf-inset h-10 w-full rounded-full border border-sf-border bg-sf-surface-2 pl-9 sf-transition hover:border-sf-border-strong focus-visible:border-sf-accent pr-8 text-sm text-sf-fg placeholder:text-sf-fg-subtle [&::-webkit-search-cancel-button]:hidden', FOCUS_RING)}
+            className={cn(
+              'sf-inline-search-input h-10 w-full rounded-full bg-transparent pl-9 pr-8 text-sm text-sf-fg placeholder:text-sf-fg-muted',
+              '[&::-webkit-search-cancel-button]:hidden',
+              FOCUS_RING,
+            )}
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} aria-label="Clear artist search" className={cn('absolute right-2 top-1/2 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-sf-sm text-sf-fg-subtle hover:text-sf-fg', FOCUS_RING)}>
+            <button type="button" onClick={() => setQuery('')} aria-label="Clear artist search" className={cn('absolute right-2 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-sf-fg-subtle hover:bg-sf-surface-3 hover:text-sf-fg', FOCUS_RING)}>
               <X size={13} aria-hidden="true" />
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {!searching && (
         <div className="sf-no-scrollbar mb-8 flex gap-2 overflow-x-auto py-1" role="group" aria-label="Filter artists">
@@ -195,20 +202,22 @@ export default function ArtistsPage() {
       )}
 
       {!searching && filter === 'All' && yours.length > 0 && (
-        <section aria-labelledby="your-artists" className="mb-10">
+        <section aria-labelledby="your-artists" className="sf-shelf mb-10">
           <h2 id="your-artists" className="sf-section-title mb-4">From your listening</h2>
           <ArtistGrid artists={yours} onPlay={play} />
         </section>
       )}
 
-      <section aria-label={searching ? 'Search results' : 'Popular artists'} aria-busy={pending}>
+      <section aria-label={searching ? 'Search results' : 'Popular artists'} className="sf-shelf" aria-busy={pending}>
         {!searching && filter === 'All' && <h2 className="sf-section-title mb-4">Popular</h2>}
         {pending ? (
           <GridSkeleton />
         ) : shown.length ? (
           <ArtistGrid artists={shown} onPlay={play} />
         ) : (
-          <p className="text-sm text-sf-fg-muted">{searching ? `No artists match “${term}”.` : 'Artists could not be loaded. Check your connection and reload.'}</p>
+          <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-10 text-center text-sm text-sf-fg-muted">
+            {searching ? `No artists match “${term}”.` : 'Artists could not be loaded. Check your connection and reload.'}
+          </div>
         )}
       </section>
 

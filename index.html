@@ -4,19 +4,19 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Saafy - Music Experience</title>
 
   <!-- Content Security Policy - Strict security headers -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' 'unsafe-inline' blob:;
+    script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net;
     worker-src 'self' blob:;
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src 'self' https://fonts.gstatic.com;
     img-src 'self' data: https: blob:;
     media-src 'self' https://*.saavncdn.com https://*.jiocdn.com https://*.jiosaavn.com https://*.saavn.com https://aac.saavncdn.com https://ac.cf.saavncdn.com blob:;
-    connect-src 'self' https://saafy-api.atharva070720.workers.dev https://saavn.dev https://*.jiosaavn.com https://*.saavncdn.com https://*.jiocdn.com https://*.saavn.com https://aac.saavncdn.com https://ac.cf.saavncdn.com https://*.hf.space https://lrclib.net;
+    connect-src 'self' https://saafy-api.atharva070720.workers.dev https://saavn.dev https://*.jiosaavn.com https://*.saavncdn.com https://*.jiocdn.com https://*.saavn.com https://aac.saavncdn.com https://ac.cf.saavncdn.com https://*.hf.space https://lrclib.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
     frame-ancestors 'none';
     base-uri 'self';
     form-action 'self';

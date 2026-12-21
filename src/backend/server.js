@@ -3,6 +3,9 @@ import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import bcrypt from 'bcryptjs'
+import { runAgent, cleanHistory, AgentError } from './agent.js'
+import { listener } from './listener.js'
+import { cleanPreferences, MAX_NOTES } from './preferences.js'
 
 // Load .env manually to ensure environment variables are present
 try {
@@ -27,12 +30,17 @@ try {
 // secret is fatal; in local dev we use a random per-process secret (sessions
 // reset whenever the dev server restarts).
 let JWT_SECRET = process.env.JWT_SECRET
+// Reported per request instead of thrown: a throw at import crashes the whole
+// serverless function and hides which setting is missing.
+let configError = null
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
   if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
-    throw new Error('JWT_SECRET must be set to a random string of at least 32 characters')
-  }
+    configError = 'Server is not configured: set JWT_SECRET (32+ random characters) in the hosting environment variables.'
+    console.error(configError)
+  } else {
   console.warn('[SECURITY] JWT_SECRET missing or shorter than 32 chars; using a random ephemeral secret for this dev session.')
   JWT_SECRET = crypto.randomBytes(48).toString('hex')
+  }
 }
 
 // Custom JWT sign and verify helpers using Node's crypto.
@@ -306,6 +314,8 @@ const playlistSchema = new mongoose.Schema({
   collaborators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   name: { type: String, required: true },
   image: { type: String }, // Optimized Base64 JPEG string
+  description: { type: String, default: '' },
+  isPublic: { type: Boolean, default: false },
   songs: [{
     id: { type: String, required: true },
     name: { type: String, required: true },
@@ -455,6 +465,21 @@ const ALLOWED_ORIGINS = new Set([
 const SAAVN_PATH_ALLOWLIST = /^\/api\/(search(\/(songs|artists|albums|playlists))?|songs(\/[\w-]+(\/suggestions)?)?|artists(\/[\w-]+(\/(songs|albums))?)?|albums|playlists|modules)(\?[\w%&=.,+\-~*!()':]*)?$/
 const SPOTIFY_IMAGE_HOSTS = /^(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[\w-]+\.spotifycdn\.com|image-cdn\.spotifycdn\.com|[\w-]+\.scdn\.co)$/
 
+/** The part of a song a playlist keeps. */
+const playlistSong = (song, userId) => ({
+  id: String(song.id),
+  name: song.name || song.title,
+  primaryArtists: song.primaryArtists || '',
+  image: (typeof song.image === 'string' && song.image) || song.image?.[2]?.link || song.image?.[2]?.url ||
+    song.image?.[1]?.link || song.image?.[1]?.url ||
+    song.image?.[0]?.link || song.image?.[0]?.url ||
+    song.imageUrl || '',
+  duration: Number(song.duration) || 0,
+  album: song.album?.name || song.album || '',
+  addedBy: userId,
+  addedAt: new Date()
+})
+
 // JSON responder helper
 const sendJson = (res, data, status = 200) => {
   res.setHeader('Content-Type', 'application/json')
@@ -469,6 +494,7 @@ export async function viteBackendMiddleware(req, res, next) {
       !req.url.startsWith('/api/playlists') && 
       !req.url.startsWith('/api/sessions') && 
       !req.url.startsWith('/api/analytics') &&
+      !req.url.startsWith('/api/agent') &&
       !req.url.startsWith('/api/saavn')) {
     return next()
   }
@@ -486,6 +512,11 @@ export async function viteBackendMiddleware(req, res, next) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     return res.end()
+  }
+
+  // Never sign or accept tokens without a real secret.
+  if (configError) {
+    return sendJson(res, { success: false, error: configError }, 503)
   }
 
   // Ensure DB is connected
@@ -516,6 +547,7 @@ export async function viteBackendMiddleware(req, res, next) {
     'POST /api/users/google-auth',
     'POST /api/users/forgot-password',
     'POST /api/users/reset-password',
+    'GET /api/playlists/shared',
     'GET /api/saavn/proxy'
   ])
   let authUserId = null
@@ -536,6 +568,47 @@ export async function viteBackendMiddleware(req, res, next) {
   }
 
   try {
+    // Music assistant: POST /api/agent/chat
+    if (method === 'POST' && pathname === '/api/agent/chat') {
+      const allowed = await rateLimiter(req, res, `agent:${authUserId}`, 10, 60)
+      if (!allowed) {
+        return sendJson(res, { success: false, error: 'You are asking very quickly. Wait a minute and try again.' }, 429)
+      }
+      const body = await getJsonBody(req)
+      const history = cleanHistory(body.messages)
+      if (!history.length) {
+        return sendJson(res, { success: false, error: 'Ask a question first.' }, 400)
+      }
+      try {
+        const account = await User.findById(authUserId, 'settings').lean()
+        const saved = cleanPreferences(account?.settings?.assistant)
+        const { notes, ...answer } = await runAgent(history, listener(authUserId, body.taste, { Favorite, PlayLog, Playlist }), body.songId, saved, body.playing,
+          body.voice ? { names: [...saved.favourite, ...(Array.isArray(body.taste?.artists) ? body.taste.artists : [])].filter((n) => typeof n === 'string').map((n) => n.slice(0, 60)) } : null)
+        if (!notes.added.length && !notes.removed.length) return sendJson(res, { success: true, ...answer })
+        const preferences = { ...saved, notes: saved.notes.filter((n) => !notes.removed.includes(n)).concat(notes.added).slice(0, MAX_NOTES) }
+        await User.updateOne({ _id: authUserId }, { $set: { 'settings.assistant': preferences } })
+        return sendJson(res, { success: true, ...answer, remembered: notes.added, forgotten: notes.removed, preferences })
+      } catch (err) {
+        if (!(err instanceof AgentError)) throw err
+        return sendJson(res, { success: false, error: err.message }, err.status)
+      }
+    }
+
+    // What the assistant knows about you: GET and POST /api/agent/preferences
+    if (pathname === '/api/agent/preferences' && (method === 'GET' || method === 'POST')) {
+      if (method === 'GET') {
+        const account = await User.findById(authUserId, 'settings').lean()
+        return sendJson(res, { success: true, preferences: cleanPreferences(account?.settings?.assistant), saved: !!account?.settings?.assistant })
+      }
+      // Fields that are sent replace the saved ones; the rest stay as they were.
+      const body = await getJsonBody(req)
+      const account = await User.findById(authUserId, 'settings').lean()
+      const merged = cleanPreferences({ ...cleanPreferences(account?.settings?.assistant), ...body.preferences })
+      const preferences = typeof body.addNote === 'string' ? cleanPreferences({ ...merged, notes: [...merged.notes, body.addNote] }) : merged
+      await User.updateOne({ _id: authUserId }, { $set: { 'settings.assistant': preferences } })
+      return sendJson(res, { success: true, preferences })
+    }
+
     // Saavn Proxy with Caching: GET /api/saavn/proxy
     if (method === 'GET' && pathname === '/api/saavn/proxy') {
       const targetPath = url.searchParams.get('path')
@@ -1009,7 +1082,8 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'User not found' }, 404)
       }
 
-      if (settings !== undefined) user.settings = settings
+      // The app's settings sync must not wipe what the assistant saved.
+      if (settings !== undefined) user.settings = { ...settings, ...(user.settings?.assistant && { assistant: user.settings.assistant }) }
       if (customEqPresets !== undefined) user.customEqPresets = customEqPresets
 
       await user.save()
@@ -1047,18 +1121,23 @@ export async function viteBackendMiddleware(req, res, next) {
 
     // 5. Create Playlist: POST /api/playlists/create
     if (method === 'POST' && pathname === '/api/playlists/create') {
-      const { userId, name, image } = await getJsonBody(req)
+      const { userId, name, image, songs } = await getJsonBody(req)
       if (!userId || !name) {
         return sendJson(res, { success: false, error: 'User ID and playlist name are required' }, 400)
       }
-      const playlist = new Playlist({ userId, name, image, songs: [], collaborators: [] })
+      // Optional starting songs (the assistant's draft), saved in the same write.
+      const starting = new Map()
+      for (const song of Array.isArray(songs) ? songs.slice(0, 50) : []) {
+        if (song?.id && (song.name || song.title)) starting.set(String(song.id), playlistSong(song, userId))
+      }
+      const playlist = new Playlist({ userId, name, image, songs: [...starting.values()], collaborators: [] })
       await playlist.save()
       return sendJson(res, { success: true, message: 'Playlist created successfully', playlist }, 201)
     }
 
     // 5b. Update Playlist: POST /api/playlists/update
     if (method === 'POST' && pathname === '/api/playlists/update') {
-      const { userId, playlistId, name, image } = await getJsonBody(req)
+      const { userId, playlistId, name, image, description, isPublic } = await getJsonBody(req)
       if (!userId || !playlistId) {
         return sendJson(res, { success: false, error: 'User ID and Playlist ID are required' }, 400)
       }
@@ -1068,8 +1147,48 @@ export async function viteBackendMiddleware(req, res, next) {
       }
       if (name !== undefined) playlist.name = name
       if (image !== undefined) playlist.image = image
+      if (description !== undefined) playlist.description = String(description).slice(0, 300)
+      // Only the owner can publish or unpublish
+      if (isPublic !== undefined && String(playlist.userId) === String(userId)) playlist.isPublic = !!isPublic
       await playlist.save()
       return sendJson(res, { success: true, message: 'Playlist updated successfully', playlist }, 200)
+    }
+
+    // 5c. Reorder songs: POST /api/playlists/reorder  { userId, playlistId, songIds: [...] }
+    if (method === 'POST' && pathname === '/api/playlists/reorder') {
+      const { userId, playlistId, songIds } = await getJsonBody(req)
+      if (!userId || !playlistId || !Array.isArray(songIds)) {
+        return sendJson(res, { success: false, error: 'Missing required parameters' }, 400)
+      }
+      const playlist = await Playlist.findOne({ _id: playlistId, $or: [{ userId }, { collaborators: userId }] })
+      if (!playlist) {
+        return sendJson(res, { success: false, error: 'Playlist not found or access denied' }, 404)
+      }
+      const byId = new Map(playlist.songs.map((s) => [s.id, s]))
+      const next = songIds.map((id) => byId.get(String(id))).filter(Boolean)
+      // Keep anything the client did not mention (e.g. added meanwhile) at the end
+      const seen = new Set(next.map((s) => s.id))
+      playlist.songs.forEach((s) => { if (!seen.has(s.id)) next.push(s) })
+      playlist.songs = next
+      await playlist.save()
+      await playlist.populate('songs.addedBy', 'username email')
+      return sendJson(res, { success: true, playlist }, 200)
+    }
+
+    // 5d. Shared playlist (read only, no sign-in): GET /api/playlists/shared?id=...
+    if (method === 'GET' && pathname === '/api/playlists/shared') {
+      const id = url.searchParams.get('id')
+      if (!id || !mongoose.isValidObjectId(id)) {
+        return sendJson(res, { success: false, error: 'Playlist not found' }, 404)
+      }
+      const playlist = await Playlist.findOne({ _id: id, isPublic: true }).populate('userId', 'username')
+      if (!playlist) {
+        return sendJson(res, { success: false, error: 'This playlist is private or no longer exists' }, 404)
+      }
+      return sendJson(res, { success: true, playlist: {
+        _id: playlist._id, name: playlist.name, image: playlist.image, description: playlist.description,
+        owner: playlist.userId?.username || '', songs: playlist.songs,
+      } }, 200)
     }
 
     // 6. Delete Playlist: POST /api/playlists/delete
@@ -1104,22 +1223,7 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'Song is already in this playlist' }, 400)
       }
 
-      // Extract details
-      const imageUrl = (typeof song.image === 'string' && song.image) || song.image?.[2]?.link || song.image?.[2]?.url ||
-                       song.image?.[1]?.link || song.image?.[1]?.url ||
-                       song.image?.[0]?.link || song.image?.[0]?.url ||
-                       song.imageUrl || ''
-
-      const cleanSong = {
-        id: String(song.id),
-        name: song.name || song.title,
-        primaryArtists: song.primaryArtists || '',
-        image: imageUrl,
-        duration: Number(song.duration) || 0,
-        album: song.album?.name || song.album || '',
-        addedBy: userId,
-        addedAt: new Date()
-      }
+      const cleanSong = playlistSong(song, userId)
 
       playlist.songs.push(cleanSong)
       await playlist.save()

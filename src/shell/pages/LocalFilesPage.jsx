@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FilePlus2, FolderPlus, RefreshCw, Trash2, Pencil, ListPlus, X, HardDrive, Search as SearchIcon, Monitor } from 'lucide-react'
 import { Button, IconButton, Surface, TrackRow, Modal, Field } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { isElectron, selectMusicFiles, selectMusicFolder, scanMusicFolder, parseMusicMetadata, electronStore } from '@/lib/electron'
 import MetadataTaggerModal from '@/components/MetadataTaggerModal'
@@ -100,7 +100,7 @@ export default function LocalFilesPage() {
 
   if (!desktop) {
     return (
-      <Surface level={1} className="sf-empty mx-auto mt-10 flex max-w-lg flex-col items-center gap-3 px-6 py-14 text-center">
+      <Surface level={1} className="sf-empty sf-empty-state mx-auto mt-10 flex max-w-lg flex-col items-center gap-3 px-6 py-14 text-center">
         <Monitor size={28} aria-hidden="true" className="text-sf-fg-subtle" />
         <h1 className="text-2xl font-semibold tracking-tight text-sf-fg">Available in the desktop app</h1>
         <p className="text-sm text-sf-fg-muted">Playing music from your computer needs the Saafy desktop app, because browsers can't read your music folders.</p>
@@ -132,7 +132,7 @@ export default function LocalFilesPage() {
       </div>
 
       {scanning && (
-        <Surface level={1} className="mb-4 p-4" role="status" aria-live="polite">
+        <Surface level={1} className="sf-list-panel mb-4 p-4" role="status" aria-live="polite">
           <p className="mb-2 text-sm text-sf-fg">{progress.total ? `Reading tags… ${progress.current} of ${progress.total}` : 'Scanning folders…'}</p>
           <div className="h-1.5 overflow-hidden rounded-full bg-sf-surface-3">
             <div className="h-full rounded-full sf-accent-fill sf-transition" style={{ width: `${pct}%` }} />
@@ -152,15 +152,22 @@ export default function LocalFilesPage() {
       )}
 
       {songs.length > 0 ? (
-        <>
-          <div className="relative mb-3 max-w-sm">
-            <SearchIcon size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sf-fg-subtle" />
-            <Field label="Filter local songs" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by title, artist or album" className="[&>label]:sr-only [&_input]:pl-9" />
+        <section className="sf-shelf" aria-label="Local songs">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <h2 className="sf-section-title px-1">
+              {filter.trim() ? `Showing ${visible.length} of ${songs.length}` : `All songs · ${songs.length}`}
+            </h2>
+            <div className="relative w-full max-w-sm">
+              <SearchIcon size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-sf-fg-subtle" />
+              <Field label="Filter local songs" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by title, artist or album" className="[&>label]:sr-only [&_input]:pl-9" />
+            </div>
           </div>
           {visible.length === 0 ? (
-            <p className="py-6 text-sm text-sf-fg-muted">No songs match “{filter}”.</p>
+            <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-10 text-center text-sm text-sf-fg-muted">
+              No songs match “{filter}”.
+            </div>
           ) : (
-            <Surface level={1} className="p-2">
+            <Surface level={1} className="sf-list-panel p-1.5">
               {visible.map((s, i) => (
                 <TrackRow
                   key={s.id}
@@ -179,10 +186,10 @@ export default function LocalFilesPage() {
               ))}
             </Surface>
           )}
-        </>
+        </section>
       ) : (
         !scanning && (
-          <Surface level={1} className="sf-empty flex flex-col items-center gap-3 px-6 py-14 text-center">
+          <Surface level={1} className="sf-empty sf-empty-state flex flex-col items-center gap-3 px-6 py-14 text-center">
             <HardDrive size={28} aria-hidden="true" className="text-sf-fg-subtle" />
             <p className="max-w-sm text-sm text-sf-fg-muted">Your local library is empty. Add individual files or a whole folder to start listening.</p>
             <div className="flex gap-2">

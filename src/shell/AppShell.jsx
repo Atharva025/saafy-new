@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { cn } from '@/ui/cn'
 import { TruncationTooltip } from '@/ui/Tooltip'
 import ImportSpotifyDialog from './ImportSpotifyDialog'
 import { ShellContext } from './shellContext'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
+import { AssistantActions } from './assistant/runActions'
 import AuthDialog from './AuthDialog'
+import { TasteProfile } from './TasteProfile'
+import { VoiceAssistant } from './voice/VoiceAssistant'
 import CreatePlaylistDialog from './CreatePlaylistDialog'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { PlayerBar } from './PlayerBar'
 import { MobileNav } from './MobileNav'
 import { useAccount } from './useAccount'
+import { ResumePrompt } from './ResumePrompt'
+import { ClipDialog } from './ClipDialog'
+import { usePerfProbe } from './usePerfProbe'
+import { CommandPalette } from './CommandPalette'
+import { OfflineBanner } from './OfflineBanner'
+import { ShortcutsDialog } from './ShortcutsDialog'
+import { useShortcuts } from './useShortcuts'
 
 /**
  * New application frame:
@@ -21,11 +32,27 @@ import { useAccount } from './useAccount'
  */
 export default function AppShell() {
   const { user, onLoginSuccess, signOut } = useAccount()
+  usePerfProbe()
   const { createPlaylist } = usePlayer()
   const toast = useToast()
   const [authOpen, setAuthOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  useShortcuts({ onHelp: () => setShortcutsOpen(true) })
+
+  // Ctrl/Cmd+K toggles the command palette from anywhere
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const openCreate = () => (user ? setCreating(true) : setAuthOpen(true))
 
@@ -37,12 +64,12 @@ export default function AppShell() {
   }, [pathname, navigationType])
 
   const openImport = () => (user ? setImporting(true) : setAuthOpen(true))
-  const shell = { user, openAuth: () => setAuthOpen(true), openCreate, openImport }
+  const shell = { user, openAuth: () => setAuthOpen(true), openCreate, openImport, openPalette: () => setPaletteOpen(true) }
 
   return (
     <ShellContext.Provider value={shell}>
     <div
-      className="sf-app fixed inset-0 flex gap-2 bg-sf-bg text-sf-fg [--sf-mobile-nav-h:60px] md:p-2 md:[--sf-mobile-nav-h:0px]"
+      className={cn('sf-app fixed inset-0 flex bg-sf-bg text-sf-fg [--sf-mobile-nav-h:60px] md:gap-0 md:p-2 md:[--sf-mobile-nav-h:0px]', pathname === '/assistant' && '[--sf-player-h:56px] [--sf-player-gap:10px]')}
     >
       <div aria-hidden="true" className="sf-ambient">
         <div className="sf-ambient-orb sf-ambient-orb-a" />
@@ -56,22 +83,43 @@ export default function AppShell() {
         Skip to content
       </a>
 
+      <OfflineBanner />
+      <ResumePrompt user={user} />
+      <ClipDialog />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        user={user}
+        onCreatePlaylist={openCreate}
+        onImport={openImport}
+        onSignIn={() => setAuthOpen(true)}
+        onSignOut={signOut}
+        onShowShortcuts={() => setShortcutsOpen(true)}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
       <Sidebar onCreatePlaylist={openCreate} />
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="sf-workspace relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden md:rounded-sf-xl md:border md:border-sf-border md:shadow-sf-2">
         <div
           id="main-content"
           tabIndex={-1}
-          className="sf-scroll sf-panel flex-1 overflow-y-auto pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)*2+12px)] outline-none md:rounded-sf-xl md:bg-sf-surface-1"
+          className={cn('sf-scroll sf-stage flex-1 overflow-y-auto outline-none', pathname === '/assistant'
+            // a fixed-height page: the chat scrolls inside it, so nothing slides under the composer or player
+            ? 'flex flex-col pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)+8px)] [&>:first-child]:shrink-0'
+            : 'pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)*2+12px)]')}
         >
-          <TopBar user={user} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} />
-          <main className="mx-auto w-full max-w-screen-2xl sf-page px-4 py-6 md:px-8 md:py-8">
+          <TopBar user={user} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} onOpenPalette={() => setPaletteOpen(true)} />
+          <main className={cn('mx-auto w-full max-w-screen-2xl sf-page px-4 md:px-8', pathname === '/assistant' ? 'flex min-h-0 flex-1 flex-col pt-2.5 md:pt-4' : 'py-6 md:py-8')}>
             <Outlet context={shell} />
           </main>
         </div>
       </div>
 
       <PlayerBar />
+      <AssistantActions userId={user ? user.id || user._id : null} />
+      {import.meta.env.DEV && user && <VoiceAssistant />}
+      <TasteProfile userId={user ? user.id || user._id : null} />
       <MobileNav />
 
       <AuthDialog isOpen={authOpen} onClose={() => setAuthOpen(false)} onLoginSuccess={onLoginSuccess} />

@@ -104,7 +104,10 @@ export default function AuthDialog({ isOpen, onClose, onLoginSuccess }) {
       const r = await registerUser(form.username.trim(), form.email.trim(), form.pass)
       if (!r.success) return setError(r.error || 'Could not create your account.')
       const lr = await loginUser(form.username.trim(), form.pass)
-      if (lr.success) finish(lr.user, 'Account created. Welcome to Saafy!')
+      if (lr.success) {
+        finish(lr.user, 'Account created. Welcome to Saafy!')
+        window.dispatchEvent(new Event('saafy-new-account'))
+      }
       else { toast.success('Account created. Please sign in.'); switchMode('login') }
     } catch { setError('Could not reach the server. Try again.') } finally { setBusy(false) }
   }
@@ -143,7 +146,7 @@ export default function AuthDialog({ isOpen, onClose, onLoginSuccess }) {
           </p>
 
           {mode !== 'forgot' && (
-            <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 rounded-full bg-sf-surface-2 p-1">
+            <div role="tablist" aria-label="Account" className="sf-segmented mt-6 grid grid-cols-2 rounded-full p-1">
               {[['login', 'Sign in'], ['register', 'Create account']].map(([m, label]) => (
                 <button
                   key={m}
@@ -152,7 +155,7 @@ export default function AuthDialog({ isOpen, onClose, onLoginSuccess }) {
                   type="button"
                   aria-selected={mode === m}
                   onClick={() => switchMode(m)}
-                  className={cn('h-9 rounded-full text-sm font-semibold cursor-pointer sf-transition', FOCUS_RING, mode === m ? 'bg-sf-surface-3 text-sf-fg' : 'text-sf-fg-muted hover:text-sf-fg')}
+                  className={cn('h-9 rounded-full text-sm font-semibold cursor-pointer sf-transition', FOCUS_RING, mode === m ? 'text-sf-fg' : 'text-sf-fg-muted hover:text-sf-fg')}
                 >
                   {label}
                 </button>
@@ -161,7 +164,7 @@ export default function AuthDialog({ isOpen, onClose, onLoginSuccess }) {
           )}
 
           {error && (
-            <p role="alert" className="mt-4 flex items-start gap-2 rounded-sf-md border border-sf-danger/30 bg-sf-danger/10 px-3 py-2.5 text-sm text-sf-fg">
+            <p role="alert" className="sf-alert sf-alert--danger mt-4 flex items-start gap-2 px-3 py-2.5 text-sm">
               <AlertCircle size={17} className="mt-0.5 shrink-0 text-sf-danger" aria-hidden="true" /> {error}
             </p>
           )}

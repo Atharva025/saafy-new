@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Pencil, Trash2, Users, X, ListMusic, Search as SearchIcon, UserMinus } from 'lucide-react'
-import { Button, IconButton, Surface, TrackRow, Modal, Field, Skeleton } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { Pencil, Trash2, Users, X, ListMusic, Search as SearchIcon, UserMinus, ArrowUpDown, Check, Globe } from 'lucide-react'
+import { Button, IconButton, Surface, TrackRow, Modal, Skeleton, Field } from '@/ui'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
-import { addCollaborator, removeCollaborator } from '@/lib/api'
+import { addCollaborator, removeCollaborator, reorderPlaylist } from '@/lib/api'
 import { toTrack } from '../track'
 import { playlistCover, LIKED_ID } from '../playlistArt'
 import { MediaHero } from '../MediaHero'
 import { usePlaySet } from '../usePlaySet'
+import { ListTools } from '../ListTools'
+import { useSongList, SONG_SORTS } from '../useSongList'
+import EditPlaylistDialog from '../EditPlaylistDialog'
+import ReorderList from '../ReorderList'
 
 const idOf = (v) => String(v?._id || v?.id || v || '')
 
@@ -30,9 +34,10 @@ export default function PlaylistPage() {
 
   const songs = useMemo(() => (playlist?.songs || []).map((s) => s.song || s), [playlist])
   const { playAll, shuffleAll } = usePlaySet(songs)
+  const { query, setQuery, sort, setSort, list: shownSongs, filtered } = useSongList(songs)
 
-  const [renameOpen, setRenameOpen] = useState(false)
-  const [name, setName] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [order, setOrder] = useState(null) // songs while re-ordering, else null
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
   const [collabName, setCollabName] = useState('')
@@ -70,14 +75,21 @@ export default function PlaylistPage() {
     collaborators.length ? `${collaborators.length} collaborator${collaborators.length === 1 ? '' : 's'}` : null,
   ].filter(Boolean).join(' · ')
 
-  const rename = async (e) => {
-    e.preventDefault()
-    const next = name.trim()
-    if (!next) return
+  const save = async ({ name, description, image, isPublic }) => {
+    const ok = await updatePlaylist(uid, playlist._id, name, image, { description, ...(isOwner ? { isPublic } : {}) })
+    if (ok) toast.success('Playlist updated')
+    return !!ok
+  }
+
+  const saveOrder = async () => {
+    const next = order
+    setOrder(null)
+    if (next.every((s, i) => String(s.id) === String(songs[i]?.id))) return
     setBusy(true)
-    const ok = await updatePlaylist(uid, playlist._id, next, playlist.image || undefined)
+    const res = await reorderPlaylist(uid, playlist._id, next.map((s) => String(s.id)))
+    if (res?.success) await loadPlaylists(uid)
     setBusy(false)
-    if (ok) { setRenameOpen(false); toast.success('Playlist renamed') } else toast.error('Could not rename playlist')
+    toast[res?.success ? 'success' : 'error'](res?.success ? 'Order saved' : 'Could not save the new order')
   }
 
   const remove = async () => {
@@ -113,18 +125,26 @@ export default function PlaylistPage() {
         title={playlist.name}
         image={playlistCover({ ...playlist, _id: id })}
         meta={meta}
+        description={isLiked ? null : playlist.description}
         onPlay={playAll}
         onShuffle={shuffleAll}
         disabled={!songs.length}
       >
         {isOwner && (
           <>
-            <IconButton icon={Pencil} label="Rename playlist" onClick={() => { setName(playlist.name); setRenameOpen(true) }} />
+            <IconButton icon={Pencil} label="Edit playlist" onClick={() => setEditOpen(true)} />
             <IconButton icon={Users} label="Manage collaborators" onClick={() => setCollabOpen(true)} />
             <IconButton icon={Trash2} label="Delete playlist" onClick={() => setDeleteOpen(true)} />
           </>
         )}
+        {!isOwner && canEdit && !isLiked && <IconButton icon={Pencil} label="Edit playlist" onClick={() => setEditOpen(true)} />}
+        {canEdit && !isLiked && songs.length > 1 && !order && (
+          <IconButton icon={ArrowUpDown} label="Reorder songs" onClick={() => { setQuery(''); setOrder(songs) }} />
+        )}
       </MediaHero>
+      {isOwner && playlist.isPublic && (
+        <p className="-mt-6 mb-6 flex items-center gap-1.5 text-xs text-sf-fg-subtle"><Globe size={13} aria-hidden="true" /> Anyone with the link can listen.</p>
+      )}
 
       {songs.length === 0 ? (
         <Surface level={1} className="sf-empty flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -133,29 +153,44 @@ export default function PlaylistPage() {
           <Button variant="primary" icon={SearchIcon} onClick={() => navigate('/search')}>Find songs</Button>
         </Surface>
       ) : (
-        <Surface level={1} className="p-2">
-          {songs.map((s, i) => (
+        order ? (
+          <Surface level={1} className="sf-list-panel p-1.5">
+            <div className="flex items-center justify-between gap-3 px-2 py-2">
+              <p className="text-sm text-sf-fg-muted">Drag songs, or use the arrows, to change the order.</p>
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={() => setOrder(null)}>Cancel</Button>
+                <Button variant="primary" icon={Check} loading={busy} onClick={saveOrder}>Done</Button>
+              </div>
+            </div>
+            <ReorderList songs={order} onChange={setOrder} />
+          </Surface>
+        ) : (
+        <>
+        {songs.length > 6 && (
+          <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={SONG_SORTS} placeholder="Filter this playlist" shown={shownSongs.length} total={songs.length} />
+        )}
+        {shownSongs.length === 0 && filtered ? (
+          <Surface level={1} className="sf-empty-state px-6 py-10 text-center text-sm text-sf-fg-muted">Nothing in this playlist matches “{query.trim()}”.</Surface>
+        ) : (
+        <Surface level={1} className="sf-list-panel p-1.5">
+          {shownSongs.map((s, i) => (
             <TrackRow
               key={`${s.id}-${i}`}
               track={toTrack(s)}
               index={i}
               active={currentSong?.id === s.id}
               playing={currentSong?.id === s.id && isPlaying}
-              onPlay={() => (currentSong?.id === s.id ? togglePlay() : playSong(s, songs))}
+              onPlay={() => (currentSong?.id === s.id ? togglePlay() : playSong(s, shownSongs))}
               actions={canEdit && <IconButton icon={X} size="sm" label={`Remove ${s.name || s.title} from ${isLiked ? 'liked songs' : 'playlist'}`} onClick={() => removeSong(s)} />}
             />
           ))}
         </Surface>
+        )}
+        </>
+        )
       )}
 
-      <Modal
-        open={renameOpen}
-        onClose={() => setRenameOpen(false)}
-        title="Rename playlist"
-        footer={<><Button variant="ghost" onClick={() => setRenameOpen(false)}>Cancel</Button><Button variant="primary" loading={busy} onClick={rename}>Save</Button></>}
-      >
-        <form onSubmit={rename}><Field label="Name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></form>
-      </Modal>
+      <EditPlaylistDialog open={editOpen} onClose={() => setEditOpen(false)} playlist={playlist} onSave={save} />
 
       <Modal
         open={deleteOpen}

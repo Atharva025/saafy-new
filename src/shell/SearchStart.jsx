@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Surface, TrackRow, Shelf, MediaCard, Skeleton } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchArtists, searchPlaylists } from '@/lib/api'
 import { getThemedContent } from '@/lib/discovery'
 import { isImitation } from '@/lib/isImitation'
@@ -57,12 +57,12 @@ export function SearchStart() {
       )}
 
       {(songs === null || top.length > 0) && (
-        <section aria-label="Trending songs" className="py-3.5">
-          <h2 className="mb-2.5 px-1 text-lg font-bold tracking-tight text-sf-fg md:text-xl">Trending songs</h2>
+        <section aria-label="Trending songs" className="sf-shelf py-4">
+          <h2 className="sf-section-title mb-3 px-1">Trending songs</h2>
           {songs === null ? (
             <Skeleton className="h-72 w-full !rounded-sf-lg" />
           ) : (
-            <Surface level={1} className="grid grid-cols-1 gap-x-4 p-2 xl:grid-cols-2">
+            <Surface level={1} className="sf-list-panel grid grid-cols-1 gap-x-4 p-1.5 xl:grid-cols-2">
               {top.map((s, i) => (
                 <TrackRow
                   key={s.id}

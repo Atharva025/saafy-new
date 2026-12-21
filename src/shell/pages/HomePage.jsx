@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { Play, Pause, Shuffle, PartyPopper, CloudMoon, Heart, Dumbbell, Flame } from 'lucide-react'
 import { Button, Shelf, MediaCard, Cover, Skeleton, cn, FOCUS_RING } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { getThemedContent, getForYouMix } from '@/lib/discovery'
 import { searchPlaylists } from '@/lib/api'
+import TastePicker from '../TastePicker'
+import { readTaste } from '../taste'
+import { useHomeRows } from '../homeRows'
 import { PublicPlaylistCard } from '../publicPlaylist'
 import { isImitation } from '@/lib/isImitation'
+import { ErrorState } from '../ErrorState'
 import { toTrack } from '../track'
 import { playlistCover } from '../playlistArt'
 
@@ -56,38 +60,38 @@ function FeaturedTrack({ song, list, currentSongId, isPlaying, onPlay, onPlayIte
   return (
     <section
       aria-label="Featured"
-      className="sf-featured relative mb-7 overflow-hidden rounded-sf-xl bg-sf-surface-2 p-4 sm:p-6"
+      className="sf-featured relative mb-8 overflow-hidden rounded-sf-xl bg-sf-surface-2 p-4 sm:p-6 md:p-7"
     >
       {t.image && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div aria-hidden="true" className="sf-wash pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute inset-0 scale-125 bg-cover bg-center opacity-25 blur-3xl saturate-150"
             style={{ backgroundImage: `url("${t.image}")` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-sf-surface-1/92 via-sf-surface-1/80 to-sf-surface-1/90" />
+          <div className="absolute inset-0 bg-gradient-to-r from-sf-surface-1/65 via-sf-surface-1/50 to-sf-surface-1/78" />
         </div>
       )}
 
-      <div className="relative z-[1] grid items-center gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)]">
-        <div className="flex items-center gap-4 sm:gap-5">
-          <Cover src={t.image} alt="" framed className="size-24 shrink-0 !rounded-sf-lg sm:size-40 md:size-48" />
+      <div className="relative z-[1] grid items-center gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] xl:gap-8">
+        <div className="flex items-center gap-4 sm:gap-5 md:gap-6">
+          <Cover src={t.image} alt="" priority sizes="(min-width: 640px) 160px, 96px" framed className="size-24 shrink-0 !rounded-sf-lg ring-1 ring-white/[0.1] shadow-[0_24px_52px_-12px_rgba(0,0,0,0.68)] sm:size-40 md:size-44" />
           <div className="min-w-0 flex-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-sf-accent/25 bg-sf-accent-soft px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-sf-accent">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-sf-accent/25 bg-sf-accent-soft px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-sf-accent backdrop-blur-md">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent shadow-[0_0_8px_var(--sf-accent)]" />
               <span>Trending · #1</span>
             </div>
-            <h2 className="mt-2.5 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-sf-fg sm:text-2xl md:text-3xl">
+            <h2 className="mt-2.5 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-sf-fg sm:text-2xl md:text-[1.95rem]">
               {t.title}
             </h2>
-            <p className="mt-1 line-clamp-1 text-xs text-sf-fg-muted sm:text-sm">
+            <p className="mt-1.5 line-clamp-1 text-xs text-sf-fg-muted sm:text-sm">
               {t.artist}
               {t.album && t.album.toLowerCase() !== t.title.toLowerCase() ? ` · ${t.album}` : ''}
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <Button variant="primary" size="sm" icon={isHeroActive && isPlaying ? Pause : Play} onClick={onPlay} className="px-4 sm:h-9 sm:px-5">
                 {isHeroActive && isPlaying ? 'Pause' : 'Play'}
               </Button>
-              <Button variant="secondary" size="sm" icon={Shuffle} onClick={onShuffle} aria-label={`Shuffle ${list.length} songs`} className="px-3.5 sm:h-9 sm:px-4">
+              <Button variant="secondary" size="sm" icon={Shuffle} onClick={onShuffle} aria-label={`Shuffle ${list.length} songs`} className="bg-sf-surface-2/60 px-3.5 backdrop-blur-md sm:h-9 sm:px-4">
                 <span className="hidden sm:inline">Shuffle</span>
               </Button>
             </div>
@@ -95,11 +99,11 @@ function FeaturedTrack({ song, list, currentSongId, isPlaying, onPlay, onPlayIte
         </div>
 
         {upNextTrending.length > 0 && (
-          <div className="hidden border-l border-sf-border/80 pl-6 xl:block">
-            <p className="mb-2 sf-eyebrow">
+          <div className="sf-featured-divider hidden pl-7 xl:block">
+            <p className="mb-2.5 px-2 sf-eyebrow">
               Also trending
             </p>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {upNextTrending.map((item, idx) => {
                 const tr = toTrack(item)
                 const active = currentSongId === item.id
@@ -109,15 +113,15 @@ function FeaturedTrack({ song, list, currentSongId, isPlaying, onPlay, onPlayIte
                     type="button"
                     onClick={() => onPlayItem(item)}
                     className={cn(
-                      'group flex w-full items-center gap-3 rounded-sf-md px-2 py-1.5 text-left cursor-pointer sf-transition hover:bg-sf-surface-3/60',
-                      active && 'bg-sf-surface-3/70',
+                      'group flex w-full items-center gap-3 rounded-sf-md border border-transparent px-2 py-1.5 text-left cursor-pointer sf-transition hover:border-sf-border/80 hover:bg-sf-surface-3/60',
+                      active && 'border-sf-accent/20 bg-sf-surface-3/70',
                       FOCUS_RING,
                     )}
                   >
-                    <span className="w-4 text-center text-xs font-semibold tabular-nums text-sf-fg-subtle">
+                    <span className={cn('w-4 text-center text-xs font-semibold tabular-nums', active ? 'text-sf-accent' : 'text-sf-fg-subtle')}>
                       {idx + 2}
                     </span>
-                    <Cover src={tr.image} className="size-11 shrink-0 !rounded-sf-sm" />
+                    <Cover src={tr.image} className="size-11 shrink-0 !rounded-sf-sm ring-1 ring-white/[0.09] shadow-sf-1 sf-transition group-hover:scale-[1.03]" />
                     <span className="min-w-0 flex-1">
                       <span className={cn('block truncate text-[13px] font-semibold', active ? 'text-sf-accent' : 'text-sf-fg')}>
                         {tr.title}
@@ -148,14 +152,14 @@ function QuickPick({ song, active, playing, onPlay }) {
       onClick={onPlay}
       aria-label={`${active && playing ? 'Pause' : 'Play'} ${t.title} by ${t.artist}`}
       className={cn(
-        'group flex h-16 items-center gap-3 overflow-hidden rounded-sf-md border pr-3 text-left cursor-pointer sf-transition',
-        active
-          ? 'border-sf-accent/30 bg-sf-surface-2 shadow-sf-1'
-          : 'border-sf-border/80 bg-sf-surface-2/80 hover:border-sf-border-strong hover:bg-sf-surface-3/85 hover:shadow-sf-1',
+        'sf-quick-pick group flex h-16 items-center gap-3 overflow-hidden rounded-sf-md border pr-3 text-left cursor-pointer sf-transition active:scale-[0.99]',
+        active ? 'sf-quick-pick--active' : 'hover:-translate-y-px',
         FOCUS_RING,
       )}
     >
-      <Cover src={t.image} className="size-16 shrink-0 !rounded-none" />
+      <div className="relative size-16 shrink-0 overflow-hidden">
+        <Cover src={t.image} sizes="64px" className="size-16 !rounded-none sf-transition group-hover:scale-[1.05]" />
+      </div>
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-[13px] font-semibold', active ? 'text-sf-accent' : 'text-sf-fg')}>
           {t.title}
@@ -169,11 +173,11 @@ function QuickPick({ song, active, playing, onPlay }) {
       ) : (
         <span
           className={cn(
-            'grid size-7 shrink-0 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-2 sf-transition',
-            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+            'grid size-8 shrink-0 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-2 sf-transition group-hover:scale-105',
+            active ? 'opacity-100' : 'translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100',
           )}
         >
-          <Play size={12} fill="currentColor" className="translate-x-[0.5px]" aria-hidden="true" />
+          <Play size={13} fill="currentColor" className="translate-x-[0.5px]" aria-hidden="true" />
         </span>
       )}
     </button>
@@ -183,16 +187,33 @@ function QuickPick({ song, active, playing, onPlay }) {
 export default function HomePage() {
   const navigate = useNavigate()
   const { user } = useOutletContext()
-  const { listeningHistory = [], playlists = [], recommendations = [], currentSong, isPlaying, playSong, togglePlay } = usePlayer()
+  const { listeningHistory = [], playlists = [], likedSongs = [], currentSong, isPlaying, playSong, togglePlay } = usePlayer()
   const [feeds, setFeeds] = useState({})
   const [mix, setMix] = useState(null)
   const [publicLists, setPublicLists] = useState([])
+  const [attempt, setAttempt] = useState(0)
+  const [taste, setTaste] = useState(readTaste)
+  const [tasteOpen, setTasteOpen] = useState(false)
 
   useEffect(() => {
+    const sync = () => setTaste(readTaste())
+    window.addEventListener('saafy-taste', sync)
+    return () => window.removeEventListener('saafy-taste', sync)
+  }, [])
+  // First visit: ask once, a moment after the page settles.
+  useEffect(() => {
+    if (readTaste().done) return undefined
+    const t = setTimeout(() => setTasteOpen(true), 1200)
+    return () => clearTimeout(t)
+  }, [])
+  useEffect(() => {
     let alive = true
+    setMix(null)
+    setFeeds({})
     getForYouMix(12).then((r) => alive && setMix(r?.songs || [])).catch(() => alive && setMix([]))
     // a few from each language, so the row isn't all one kind
-    Promise.allSettled(['bollywood', 'marathi', 'punjabi', 'english'].map((q) => searchPlaylists(q, 0, 4))).then((results) => {
+    const chosen = readTaste().languages.map((l) => (l === 'Hindi' ? 'bollywood' : l.toLowerCase()))
+    Promise.allSettled((chosen.length ? chosen.slice(0, 4) : ['bollywood', 'marathi', 'punjabi', 'english']).map((q) => searchPlaylists(q, 0, 4))).then((results) => {
       if (!alive) return
       const lists = results.flatMap((r) => (r.status === 'fulfilled' ? r.value?.data?.results || [] : []))
       setPublicLists([...new Map(lists.filter((p) => !isImitation(p)).map((p) => [p.id, p])).values()])
@@ -203,7 +224,9 @@ export default function HomePage() {
         .catch(() => alive && setFeeds((f) => ({ ...f, [id]: [] })))
     })
     return () => { alive = false }
-  }, [])
+  }, [attempt, taste.languages.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rows = useHomeRows(taste, listeningHistory, likedSongs)
 
   const recent = useMemo(() => {
     const seen = new Set()
@@ -264,9 +287,15 @@ export default function HomePage() {
     </div>
   )
 
+  // everything came back empty: the API is unreachable, not "no music"
+  const allFailed = mix && mix.length === 0 && SHELVES.every(({ id }) => feeds[id] && feeds[id].length === 0)
+  if (allFailed) {
+    return <ErrorState title="Couldn't load your music" message="We couldn't reach the music service." onRetry={() => setAttempt((n) => n + 1)} className="mt-10" />
+  }
+
   return (
     <div>
-      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <header className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <p className="sf-eyebrow">
             {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
@@ -277,18 +306,17 @@ export default function HomePage() {
         </div>
 
         {/* Mood quick-launchers */}
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 sf-no-scrollbar" role="group" aria-label="Play a mood">
+        <div className="sf-mood-strip flex min-w-0 gap-2 overflow-x-auto pb-0.5 sf-no-scrollbar" role="group" aria-label="Play a mood">
           {MOODS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => playMood(id)}
-              className={cn(
-                'sf-chip shrink-0',
-                FOCUS_RING,
-              )}
+              className={cn('sf-chip sf-mood-chip shrink-0', FOCUS_RING)}
             >
-              <Icon size={14} aria-hidden="true" className="text-sf-fg-muted" />
+              <span className="sf-mood-chip-icon" aria-hidden="true">
+                <Icon size={15} strokeWidth={2.25} />
+              </span>
               <span>{label}</span>
             </button>
           ))}
@@ -311,8 +339,8 @@ export default function HomePage() {
 
       {/* Quick picks */}
       {quick.length > 0 && (
-        <section aria-label={hasRecent ? 'Jump back in' : 'Quick picks'} className="mb-6">
-          <h2 className="sf-section-title mb-3 px-1">
+        <section aria-label={hasRecent ? 'Jump back in' : 'Quick picks'} className="mb-7">
+          <h2 className="sf-section-title sf-section-head mb-3 px-1">
             {hasRecent ? 'Jump back in' : 'Quick picks'}
           </h2>
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -327,6 +355,24 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+      )}
+
+      {rows.artists?.songs.length > 0 && (
+        <Shelf
+          title="From your artists"
+          subtitle={rows.artists.names.slice(0, 3).join(' · ')}
+          action={<Button variant="ghost" size="sm" onClick={() => setTasteOpen(true)}>Tune</Button>}
+        >
+          {songShelf(rows.artists.songs)}
+        </Shelf>
+      )}
+
+      {rows.fresh.map(({ language, songs }) => (
+        <Shelf key={language} title={`New in ${language}`} subtitle="Recent releases">{songShelf(songs)}</Shelf>
+      ))}
+
+      {rows.because?.songs.length >= 4 && (
+        <Shelf title={`Because you played ${rows.because.title}`} subtitle="Songs you haven’t heard here yet">{songShelf(rows.because.songs)}</Shelf>
       )}
 
       {mix === null ? shelfSkeleton : forYou.length > 0 && (
@@ -353,18 +399,13 @@ export default function HomePage() {
         </Shelf>
       )}
 
-      {recommendations.length > 0 && (
-        <Shelf title="Because you listened" subtitle="Recommended from your recent plays">
-          {songShelf(recommendations.filter((s) => !isImitation(s)).slice(0, 12))}
-        </Shelf>
-      )}
-
       {SHELVES.map(({ id, title, subtitle }) => {
         const list = id === 'trending' ? trending.slice(5) : feeds[id]
         if (list === undefined) return <div key={id}>{shelfSkeleton}</div>
         if (!list.length) return null
         return <Shelf key={id} title={title} subtitle={subtitle}>{songShelf(list)}</Shelf>
       })}
+      <TastePicker open={tasteOpen} onClose={() => setTasteOpen(false)} initial={taste} />
     </div>
   )
 }

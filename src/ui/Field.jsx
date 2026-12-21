@@ -8,12 +8,12 @@ const CONTROL = cn(
 )
 
 /** Labelled input / textarea / select. `as` = 'input' | 'textarea' | 'select'. */
-export function Field({ label, hint, as = 'input', className, children, ...rest }) {
+export function Field({ label, hint, hideLabel, as = 'input', className, children, ...rest }) {
   const id = useId()
   const Tag = as
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 block text-xs font-semibold text-sf-fg-muted">{label}</label>
+      <label htmlFor={id} className={cn('block text-xs font-semibold text-sf-fg-muted', hideLabel ? 'sr-only' : 'mb-2')}>{label}</label>
       <Tag id={id} className={cn(CONTROL, as === 'textarea' ? 'min-h-24 py-2' : 'h-10')} aria-describedby={hint ? `${id}-hint` : undefined} {...rest}>
         {children}
       </Tag>

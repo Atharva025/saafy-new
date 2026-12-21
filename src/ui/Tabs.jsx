@@ -25,7 +25,15 @@ export function Tabs({ tabs, value, onChange, label = 'Sections', className }) {
   }
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn('flex flex-wrap gap-2', className)}>
+    <div
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'sf-tabs inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto sf-no-scrollbar',
+        className,
+      )}
+    >
       {tabs.map((t) => {
         const selected = t.id === value
         return (
@@ -39,11 +47,9 @@ export function Tabs({ tabs, value, onChange, label = 'Sections', className }) {
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cn(
-              'h-8 rounded-full px-4 text-xs font-semibold cursor-pointer sf-transition',
+              'sf-tab shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold sf-transition sm:px-4',
               FOCUS_RING,
-              selected
-                ? 'bg-sf-fg text-sf-bg shadow-sf-2'
-                : 'sf-panel bg-sf-surface-2 text-sf-fg hover:border-sf-border-strong hover:shadow-sf-1',
+              selected && 'sf-tab--active',
             )}
           >
             {t.label}

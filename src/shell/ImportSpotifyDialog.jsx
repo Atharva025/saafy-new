@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CircleAlert, CheckCircle2, ClipboardPaste } from 'lucide-react'
 import { Button, Cover, Field, IconButton, Modal } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { playlistCover } from './playlistArt'
 
@@ -90,7 +90,7 @@ export default function ImportSpotifyDialog({ isOpen, onClose, userId }) {
             <IconButton icon={ClipboardPaste} label="Paste from clipboard" onClick={paste} disabled={busy} />
           </div>
           {error && (
-            <div role="alert" className="flex items-start gap-3 rounded-sf-lg border border-sf-danger/25 bg-sf-danger/10 p-3">
+            <div role="alert" className="sf-alert sf-alert--danger flex items-start gap-3 p-3">
               <CircleAlert size={18} className="mt-0.5 shrink-0 text-sf-danger" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-sf-fg">That didn&apos;t work</p>
@@ -101,7 +101,7 @@ export default function ImportSpotifyDialog({ isOpen, onClose, userId }) {
           {busy ? (
             <p role="status" className="text-sm text-sf-fg-muted">Reading the playlist. Long ones can take a minute.</p>
           ) : (
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-sf-fg-muted">
+            <ol className="sf-import-steps list-decimal space-y-1.5 pl-5 text-sm text-sf-fg-muted">
               <li>In Spotify, open the playlist and make sure it is public.</li>
               <li>Choose Share, then Copy link to playlist.</li>
               <li>Paste it here. The track list is copied, and songs play from Saafy&apos;s catalogue.</li>

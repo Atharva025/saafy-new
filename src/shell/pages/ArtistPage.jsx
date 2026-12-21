@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, BadgeCheck, ExternalLink } from 'lucide-react'
+import { BadgeCheck, ExternalLink } from 'lucide-react'
 import { Button, Surface, TrackRow, Shelf, MediaCard, cn, FOCUS_RING } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { getArtist, getArtistSongs, searchAlbums } from '@/lib/api'
 import { toTrack, coverOf } from '../track'
 import { MediaHero, MediaHeroSkeleton } from '../MediaHero'
+import { ErrorState } from '../ErrorState'
 import { usePlaySet } from '../usePlaySet'
 import { BASE } from '../nav'
 
@@ -81,6 +82,7 @@ export default function ArtistPage() {
   const { currentSong, isPlaying, togglePlay, playSong } = usePlayer()
   const [state, setState] = useState({ loading: true, error: null, artist: null, songs: [], albums: [] })
   const [visible, setVisible] = useState(5)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -99,11 +101,11 @@ export default function ArtistPage() {
           if (!cancelled) setState((s) => ({ ...s, albums: alb?.data?.results || [] }))
         }
       } catch {
-        if (!cancelled) setState((s) => ({ ...s, loading: false, error: 'Could not load this artist.' }))
+        if (!cancelled) setState((s) => ({ ...s, loading: false, error: 'Check your connection and try again.' }))
       }
     })()
     return () => { cancelled = true }
-  }, [id])
+  }, [id, attempt])
 
   const { loading, error, artist, songs, albums } = state
   const { playAll, shuffleAll } = usePlaySet(songs)
@@ -115,13 +117,7 @@ export default function ArtistPage() {
   }, [artist, albums])
 
   if (loading) return <MediaHeroSkeleton round />
-  if (error) {
-    return (
-      <Surface level={1} className="flex items-center gap-3 px-5 py-4 text-sm text-sf-fg-muted" role="alert">
-        <AlertCircle size={20} aria-hidden="true" className="text-sf-danger" /> {error}
-      </Surface>
-    )
-  }
+  if (error) return <ErrorState title="Couldn't load this artist" message={error} onRetry={() => setAttempt((a) => a + 1)} />
 
   const followers = artist.followerCount ? `${compact(Number(artist.followerCount))} followers` : null
 
@@ -145,7 +141,7 @@ export default function ArtistPage() {
         {songs.length === 0 ? (
           <p className="text-sm text-sf-fg-muted">No songs available for this artist.</p>
         ) : (
-          <Surface level={1} className="p-2">
+          <Surface level={1} className="sf-list-panel p-1.5">
             {songs.slice(0, visible).map((s, i) => (
               <TrackRow
                 key={s.id}

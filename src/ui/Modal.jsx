@@ -45,34 +45,39 @@ export function Modal({ open, onClose, title, children, footer, className, size 
       document.body.style.overflow = prevOverflow
       previouslyFocused?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[1100] grid place-items-center p-4">
-      <div className="absolute inset-0 bg-sf-overlay backdrop-blur-md" onClick={onClose} aria-hidden="true" />
+    <div className="sf-dialog-root fixed inset-0 z-[1100] grid place-items-center p-4">
+      <div className="sf-dialog-scrim absolute inset-0 bg-sf-overlay" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cn('sf-dialog sf-elevated relative flex max-h-[90vh] w-full flex-col overflow-hidden', SIZES[size], 'rounded-sf-xl bg-sf-surface-1 shadow-sf-3 animate-[sf-rise_var(--sf-dur-3)_var(--sf-ease)]', className)}
+        className={cn(
+          'sf-dialog sf-elevated relative flex bg-[var(--sf-surface-1)] max-h-[90dvh] w-full flex-col overflow-hidden rounded-sf-xl shadow-sf-3 animate-[sf-rise_var(--sf-dur-3)_var(--sf-ease)]',
+          SIZES[size],
+          bare && 'sf-dialog--bare',
+          className,
+        )}
       >
         {bare ? (
           <>
             <h2 id={titleId} className="sr-only">{title}</h2>
             {children}
             {/* after children so initial focus lands on the first field, not on Close */}
-            <IconButton icon={X} label="Close dialog" size="sm" onClick={onClose} className="absolute right-3 top-3 z-10" />
+            <IconButton icon={X} label="Close dialog" size="sm" onClick={onClose} className="absolute right-3 top-3 z-10 border border-sf-border bg-sf-surface-2/90" />
           </>
         ) : (
           <>
-            <header className="flex items-center justify-between gap-4 px-6 pb-1 pt-5">
-              <h2 id={titleId} className="text-lg font-bold text-sf-fg">{title}</h2>
-              <IconButton icon={X} label="Close dialog" size="sm" onClick={onClose} />
+            <header className="sf-dialog-header flex items-center justify-between gap-4 px-6 py-4">
+              <h2 id={titleId} className="text-lg font-bold tracking-tight text-sf-fg">{title}</h2>
+              <IconButton icon={X} label="Close dialog" size="sm" onClick={onClose} className="border border-sf-border bg-sf-surface-2/60" />
             </header>
-            <div className="sf-scroll overflow-y-auto px-6 py-4 text-sm text-sf-fg-muted">{children}</div>
-            {footer && <footer className="flex justify-end gap-2 px-6 pb-5">{footer}</footer>}
+            <div className="sf-dialog-body sf-scroll overflow-y-auto px-6 py-5 text-sm text-sf-fg-muted">{children}</div>
+            {footer && <footer className="sf-dialog-footer flex justify-end gap-2 px-6 py-4">{footer}</footer>}
           </>
         )}
       </div>

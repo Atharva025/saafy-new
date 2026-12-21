@@ -20,15 +20,15 @@ export function MediaCard({ image, title, subtitle, round = false, active = fals
   return (
     <div
       className={cn(
-        'group relative w-[164px] shrink-0 rounded-sf-lg border p-2.5 sf-transition sm:w-[172px]',
+        'sf-media-card group relative w-[164px] shrink-0 rounded-sf-lg border p-2.5 sf-transition sm:w-[172px]',
         active
           ? 'border-sf-accent/25 bg-sf-surface-2/90 shadow-sf-1'
-          : 'border-transparent hover:border-sf-border hover:bg-sf-surface-2/80 hover:shadow-sf-2',
+          : 'border-transparent hover:-translate-y-0.5 hover:border-sf-border hover:bg-sf-surface-2/80 hover:shadow-sf-2',
         className,
       )}
     >
       <div className={cn('relative overflow-hidden', round ? 'rounded-full' : 'rounded-sf-md', 'ring-1 ring-white/[0.06]')}>
-        <Cover src={image} alt="" round={round} framed className="w-full sf-transition group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
+        <Cover src={image} alt="" round={round} sizes="(max-width: 767px) 45vw, 220px" framed className="w-full sf-transition group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
         {onPlay && (
           <>
             <div

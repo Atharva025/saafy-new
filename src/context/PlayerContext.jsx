@@ -27,6 +27,10 @@ const log = {
 // ============================================================================
 
 const PlayerContext = createContext()
+// Same value without `progress`, so only the few components that draw the seek bar
+// re-render on every playback tick instead of the whole app.
+const PlayerCoreContext = createContext()
+const PlayerProgressContext = createContext(0)
 
 const getSafeLocalStorage = (key, fallback) => {
     try {
@@ -254,6 +258,25 @@ const playerReducer = (state, action) => {
                 queue: [],
                 originalQueue: []
             }
+
+        // Puts several songs in at once: at the front, or at the end.
+        case 'QUEUE_SONGS': {
+            const { songs, next } = action.payload
+            const ids = new Set(songs.map(s => s.id))
+            const add = (list) => {
+                const current = Array.isArray(list) ? list : []
+                if (next) return [...songs, ...current.filter(s => !ids.has(s.id))]
+                const have = new Set(current.map(s => s.id))
+                return [...current, ...songs.filter(s => !have.has(s.id))]
+            }
+            const queue = add(state.queue)
+            return { ...state, queue, originalQueue: state.shuffleMode ? add(state.originalQueue) : queue }
+        }
+
+        case 'UNQUEUE_SONGS': {
+            const without = (list) => (Array.isArray(list) ? list : []).filter(s => !action.payload.includes(s.id))
+            return { ...state, queue: without(state.queue), originalQueue: without(state.originalQueue) }
+        }
 
         case 'SET_QUEUE':
             return {
@@ -1261,13 +1284,13 @@ export function PlayerProvider({ children }) {
         }
     }, [setPlaylists, setPlaylistsLoading])
 
-    const createPlaylist = useCallback(async (userId, name, image = null) => {
+    const createPlaylist = useCallback(async (userId, name, image = null, songs = undefined) => {
         if (!userId || !name) return false
         try {
             const response = await authenticatedFetch('/api/playlists/create', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId, name, image })
+                body: JSON.stringify({ userId, name, image, songs })
             })
             const data = await response.json()
             if (data.success) {
@@ -1281,14 +1304,14 @@ export function PlayerProvider({ children }) {
         }
     }, [loadPlaylists])
 
-    const updatePlaylist = useCallback(async (userId, playlistId, name, image = null) => {
+    const updatePlaylist = useCallback(async (userId, playlistId, name, image = null, extra = {}) => {
         if (playlistId === 'liked-songs-playlist-id') return false
         if (!userId || !playlistId) return false
         try {
             const response = await authenticatedFetch('/api/playlists/update', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId, playlistId, name, image })
+                body: JSON.stringify({ userId, playlistId, name, image, ...extra })
             })
             const data = await response.json()
             if (data.success) {
@@ -2078,6 +2101,18 @@ export function PlayerProvider({ children }) {
         dispatch({ type: 'ADD_TO_QUEUE', payload: normalized })
     }, [])
 
+    /** Returns the ids that weren't in the queue before, so the change can be undone. */
+    const queueSongs = useCallback((songs, next = false) => {
+        const list = songs.filter(s => s?.id).map(normalizeImageForSong)
+        const have = new Set((state.queue || []).map(s => s.id))
+        dispatch({ type: 'QUEUE_SONGS', payload: { songs: list, next } })
+        return list.filter(s => !have.has(s.id)).map(s => s.id)
+    }, [state.queue])
+
+    const unqueueSongs = useCallback((ids) => {
+        dispatch({ type: 'UNQUEUE_SONGS', payload: ids })
+    }, [])
+
     const removeFromQueue = useCallback((index) => {
         if (typeof index !== 'number' || index < 0) return
         dispatch({ type: 'REMOVE_FROM_QUEUE', payload: index })
@@ -2641,6 +2676,27 @@ export function PlayerProvider({ children }) {
         }
     }, [toast])
 
+    const [playbackRate, setPlaybackRateState] = useState(() => {
+        try {
+            const v = Number(localStorage.getItem('saafy_playback_rate'))
+            return v >= 0.5 && v <= 2 ? v : 1
+        } catch { return 1 }
+    })
+    const setPlaybackRate = useCallback((rate) => {
+        const r = Math.min(2, Math.max(0.5, Number(rate) || 1))
+        setPlaybackRateState(r)
+        try { localStorage.setItem('saafy_playback_rate', String(r)) } catch { /* private mode */ }
+    }, [])
+    // A new source resets the element's rate, so re-apply on song / deck changes too.
+    useEffect(() => {
+        ;[audio1Ref.current, audio2Ref.current].forEach((a) => {
+            if (!a) return
+            a.defaultPlaybackRate = playbackRate
+            a.playbackRate = playbackRate
+            a.preservesPitch = true
+        })
+    }, [playbackRate, activeAudioIndex, state.currentSong?.id])
+
     const resetPlayerStateOnLogout = useCallback(() => {
         setCustomEqPresets([])
         localStorage.removeItem('saafy_dsp_custom_eq_presets')
@@ -2687,6 +2743,8 @@ export function PlayerProvider({ children }) {
         toggleRepeat,
         toggleShuffle,
         addToQueue,
+        queueSongs,
+        unqueueSongs,
         removeFromQueue,
         reorderQueue,
         clearQueue,
@@ -2752,6 +2810,8 @@ export function PlayerProvider({ children }) {
         sleepTimerTimeLeft,
         sleepTimerType,
         setSleepTimer,
+        playbackRate,
+        setPlaybackRate,
         // Custom EQ Presets
         customEqPresets,
         saveCustomEqPreset,
@@ -2766,7 +2826,31 @@ export function PlayerProvider({ children }) {
         audioRef.current = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
     }, [activeAudioIndex])
 
+    // Stable view of `value` that ignores `progress`. Functions are wrapped once so their
+    // identity never changes (they always call the latest version).
+    const latestValue = useRef(value)
+    latestValue.current = value
+    const stableFns = useRef({})
+    const coreRef = useRef(null)
+    const core = {}
+    for (const key of Object.keys(value)) {
+        if (key === 'progress') continue
+        const v = value[key]
+        if (typeof v === 'function') {
+            core[key] = stableFns.current[key] || (stableFns.current[key] = (...args) => latestValue.current[key]?.(...args))
+        } else {
+            core[key] = v
+        }
+    }
+    const prevCore = coreRef.current
+    const same = prevCore && Object.keys(core).length === Object.keys(prevCore).length &&
+        Object.keys(core).every((k) => Object.is(core[k], prevCore[k]))
+    const coreValue = same ? prevCore : core
+    coreRef.current = coreValue
+
     return (
+        <PlayerCoreContext.Provider value={coreValue}>
+        <PlayerProgressContext.Provider value={state.progress}>
         <PlayerContext.Provider value={value}>
             {children}
             <audio
@@ -2784,6 +2868,8 @@ export function PlayerProvider({ children }) {
                 onPause={() => dispatch({ type: 'SET_PLAYING', payload: false })}
             />
         </PlayerContext.Provider>
+        </PlayerProgressContext.Provider>
+        </PlayerCoreContext.Provider>
     )
 }
 
@@ -2798,3 +2884,15 @@ export const usePlayer = () => {
     }
     return context
 }
+
+/** Everything except playback position; does not re-render on every tick. */
+export const usePlayerCore = () => {
+    const context = useContext(PlayerCoreContext)
+    if (!context) {
+        throw new Error('usePlayerCore must be used within a PlayerProvider')
+    }
+    return context
+}
+
+/** Playback position in seconds; updates several times a second. */
+export const usePlayerProgress = () => useContext(PlayerProgressContext)

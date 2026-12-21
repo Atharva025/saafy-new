@@ -15,6 +15,20 @@ export function useAccount() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
 
+  // The server no longer accepts this session: show the signed-out state.
+  useEffect(() => {
+    const expired = () => {
+      setUser(null)
+      loadPlaylists(null)
+      loadListeningHistory('guest')
+      loadLikedSongs(null)
+      resetPlayerStateOnLogout()
+      toast.info('Your session ended. Please sign in again.')
+    }
+    window.addEventListener('saafy-auth-expired', expired)
+    return () => window.removeEventListener('saafy-auth-expired', expired)
+  }, [loadPlaylists, loadListeningHistory, loadLikedSongs, resetPlayerStateOnLogout, toast])
+
   const onLoginSuccess = useCallback((u) => {
     setUser(u)
     const id = u.id || u._id

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import { Surface, TrackRow } from '@/ui'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { getPlaylist, formatSongs } from '@/lib/api'
 import { toTrack, coverOf, playlistName } from '../track'
 import { MediaHero, MediaHeroSkeleton } from '../MediaHero'
@@ -54,7 +54,7 @@ export default function PublicPlaylistPage() {
       {songs.length === 0 ? (
         <p className="text-sm text-sf-fg-muted">This playlist has no songs.</p>
       ) : (
-        <Surface level={1} className="p-2">
+        <Surface level={1} className="sf-list-panel p-1.5">
           {songs.map((s, i) => (
             <TrackRow
               key={`${s.id}-${i}`}
