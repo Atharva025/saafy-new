@@ -30,8 +30,8 @@ coverage/
 .env
 .env.local
 .env.*
-!.env.example
-!.env.desktop
+.env.example
+.env.desktop
 
 # =========================
 # Cache Files
