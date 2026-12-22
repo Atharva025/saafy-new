@@ -7,11 +7,11 @@ import { playlistCover } from './playlistArt'
 
 const linkClass = ({ isActive }) =>
   cn(
-    'group relative flex h-9 items-center gap-3 rounded-sf-md border px-2.5 text-[13px] font-medium sf-transition max-lg:size-11 max-lg:justify-center max-lg:px-0',
+    'group relative flex h-9 items-center gap-3 overflow-hidden rounded-sf-md px-2.5 text-[13px] font-medium sf-transition max-lg:size-11 max-lg:justify-center max-lg:px-0',
     FOCUS_RING,
     isActive
-      ? 'sf-nav-link--active border-sf-border bg-sf-surface-2 text-sf-fg font-semibold shadow-sf-1'
-      : 'border-transparent text-sf-fg-muted hover:bg-sf-surface-2/75 hover:text-sf-fg',
+      ? 'sf-nav-link--active text-sf-fg font-semibold'
+      : 'text-sf-fg-muted hover:bg-sf-surface-2/75 hover:text-sf-fg',
   )
 
 function NavItem({ item }) {
@@ -22,7 +22,6 @@ function NavItem({ item }) {
         <>
           <Icon size={17} aria-hidden="true" className={isActive ? 'text-sf-accent' : 'text-sf-fg-muted group-hover:text-sf-fg'} />
           <span className="truncate max-lg:hidden">{item.label}</span>
-          
         </>
       )}
     </NavLink>
@@ -40,10 +39,10 @@ export function Sidebar({ onCreatePlaylist }) {
       className="sf-sidebar relative z-10 hidden w-sidebar shrink-0 flex-col gap-5 p-3 max-lg:items-center max-lg:px-2 md:flex"
     >
       <NavLink to="/" className={cn('flex items-center gap-2.5 rounded-sf-md px-2 py-1.5 max-lg:px-0', FOCUS_RING)}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-sf-md border border-sf-accent/25 bg-sf-accent-soft text-sf-accent shadow-[0_0_20px_-6px_var(--sf-accent)]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-sf-md border border-sf-accent/25 bg-sf-accent-soft text-sf-accent">
           <AudioLines size={17} aria-hidden="true" />
         </span>
-        <span className="sf-gradient-headline text-xl font-bold tracking-tight max-lg:hidden">Saafy</span>
+        <span className="text-xl text-sf-fg font-bold tracking-tight max-lg:hidden">Saafy</span>
       </NavLink>
 
       <nav aria-label="Primary" className="flex flex-col gap-0.5 max-lg:items-center">

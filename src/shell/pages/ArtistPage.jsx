@@ -44,8 +44,8 @@ function About({ artist, sections }) {
   if (!sections.length && !facts.length) return null
 
   return (
-    <section aria-label="About" className="py-4">
-      <h2 className="sf-section-title mb-2 px-1">About</h2>
+    <section aria-label="About" className="py-5">
+      <h2 className="sf-section-title mb-3">About</h2>
       <Surface level={1} className="grid grid-cols-1 gap-8 p-5 md:p-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="min-w-0">
           {(open ? sections : sections.slice(0, 1)).map((b, i) => (
@@ -136,8 +136,8 @@ export default function ArtistPage() {
         disabled={!songs.length}
       />
 
-      <section aria-label="Popular songs" className="py-2">
-        <h2 className="sf-section-title mb-2 px-1">Popular</h2>
+      <section aria-label="Popular songs" className="py-5">
+        <h2 className="sf-section-title mb-3">Popular</h2>
         {songs.length === 0 ? (
           <p className="text-sm text-sf-fg-muted">No songs available for this artist.</p>
         ) : (

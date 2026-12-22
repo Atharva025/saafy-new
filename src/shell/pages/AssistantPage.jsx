@@ -58,7 +58,7 @@ export default function AssistantPage() {
               <Sparkles size={24} aria-hidden="true" />
             </span>
             <p className="sf-eyebrow mt-5">AI Assistant</p>
-            <h1 className="sf-gradient-headline mt-2 text-balance text-2xl font-bold tracking-tight md:text-3xl">Ask for music in your own words</h1>
+            <h1 className="text-sf-fg mt-2 text-balance text-2xl font-bold tracking-tight md:text-3xl">Ask for music in your own words</h1>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-sf-fg-muted">Sign in and the assistant can suggest songs from your taste and build playlists with you.</p>
             <Button variant="primary" className="mt-7" onClick={openAuth}>Sign in</Button>
           </div>

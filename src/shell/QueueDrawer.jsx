@@ -58,7 +58,7 @@ export default function QueueDrawer({ isOpen, onClose }) {
           </div>
         </header>
 
-        <div className="sf-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        <div className="sf-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-4">
           {now && (
             <section aria-label="Now playing" className="mb-4">
               <p className="px-2 pb-2 sf-eyebrow">Now playing</p>
@@ -69,7 +69,7 @@ export default function QueueDrawer({ isOpen, onClose }) {
                   <p className="truncate text-xs text-sf-fg-muted">{now.artist}</p>
                 </div>
                 <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', isPlaying ? 'bg-sf-accent-soft text-sf-accent' : 'bg-sf-surface-3 text-sf-fg-muted')}>
-                  {isPlaying ? 'Live' : 'Paused'}
+                  {isPlaying ? 'Playing' : 'Paused'}
                 </span>
               </div>
             </section>

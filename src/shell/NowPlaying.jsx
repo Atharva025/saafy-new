@@ -739,7 +739,7 @@ export default function NowPlaying({ isOpen, onClose }) {
                     icon={SkipBack}
                     label="Previous"
                     onClick={handlePrevious}
-                    className={cn('!size-9', chromeBtn)}
+                    className={cn('!size-9 [&_svg]:fill-current', chromeBtn)}
                   />
 
                   <IconButton
@@ -747,14 +747,14 @@ export default function NowPlaying({ isOpen, onClose }) {
                     label={isPlaying ? 'Pause' : 'Play'}
                     solid
                     onClick={togglePlay}
-                    className="!size-12 !bg-[var(--np-fg)] !text-[#0a0a0a] !shadow-[0_10px_28px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.2)] hover:!scale-[1.05]"
+                    className="!size-12 [&_svg]:fill-current !bg-[var(--np-fg)] !text-[#0a0a0a] !shadow-[0_10px_28px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.2)] hover:!scale-[1.05]"
                   />
 
                   <IconButton
                     icon={SkipForward}
                     label="Next"
                     onClick={handleNext}
-                    className={cn('!size-9', chromeBtn)}
+                    className={cn('!size-9 [&_svg]:fill-current', chromeBtn)}
                   />
 
                   <div className="relative flex flex-col items-center">

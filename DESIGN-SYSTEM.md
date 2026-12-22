@@ -39,7 +39,7 @@ Exceptions: the full-screen player and its popovers are dark in both themes and 
 
 ## Type
 
-Font: Geist (`--font-sf`, applied by `.sf-app`). Numbers are tabular.
+Font: Inter (`--font-sf`, applied by `.sf-app`). Put `tabular-nums` on times and counts only; Inter's tabular set also widens hyphens, which looks wrong in names.
 
 | Level | Use |
 |---|---|
@@ -54,6 +54,9 @@ Font: Geist (`--font-sf`, applied by `.sf-app`). Numbers are tabular.
 - Radius: `rounded-sf-sm` 6px, `md` 10px (art, rows), `lg` 14px (cards), `xl` 20px (dialogs). Buttons and chips are `rounded-full`.
 - Shadow: `shadow-sf-1`, `shadow-sf-2`, `shadow-sf-3`.
 - Spacing: Tailwind scale. Page sections are 24 to 32px apart; rows stay compact.
+- Alignment: page titles, section titles, artwork and panels share one left edge. `Shelf` pulls its cards out by their own padding to keep it.
+- Sections are separated by space. No rules under section titles, and no resting fill behind media cards.
+- A selected chip is monochrome (`aria-pressed`); a selected segment uses `Tabs` or `sf-tab--active`. Neither is orange.
 - Motion: `sf-transition` (150 to 240ms). It answers an action, and respects reduced motion.
 
 ## Components
@@ -69,8 +72,10 @@ Import from `@/ui`. Use these before writing new markup.
 | Song in a list | `TrackRow` |
 | Horizontal row | `Shelf` |
 | Form controls | `Field`, `Switch`, `Slider`, `Tabs` |
+| Nothing to show | `EmptyState` (icon, title, one sentence, next step) |
 | Loading | `Skeleton`, shaped like the content |
 | Dialog | `Modal` |
+| Announce a release | an entry in `src/changelog.js` (never a one-off popup) |
 
 Also: `sf-chip` for filter and mood pills (`aria-pressed` marks the chosen one), `ErrorState` in `src/shell`, icons from `lucide-react`.
 
@@ -82,8 +87,9 @@ Also: `sf-chip` for filter and mood pills (`aria-pressed` marks the chosen one),
 
 ## Pitfalls
 
+- Slow devices get `html[data-perf="low"]`, which turns blur off. Any new glass that sits over content needs a near-opaque fallback there.
 - `src/index.css` styles anything with `role="dialog"` that lacks `sf-app`, `sf-dialog` or `sf-glass-pop`, and adds boxes around its children. Give new popovers one of these classes.
-- Portals render outside `.sf-app`, so `.sf-app …` styles don't reach them.
+- Portals render outside `.sf-app`, so `.sf-app …` styles don't reach them. That includes `sf-eyebrow` inside a `Modal`: use `text-xs font-medium text-sf-fg-muted` there.
 - ESLint (`npx eslint src/shell src/ui`) does not catch a JSX component used without an import. Open the page you changed.
 - A `Modal` needs a stable `onClose` (`useCallback`), or focus jumps on every render.
 

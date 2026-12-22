@@ -5,16 +5,16 @@ import { Button, IconButton, ShellSearch, cn, FOCUS_RING } from '@/ui'
 import { useTheme } from '@/context/ThemeContext'
 import { talk } from './voice/talk'
 import { voiceSupported } from './voice/voiceStore'
-import { installApp, usePwa } from './usePwa'
+import { usePwa } from './usePwa'
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '')
 
-export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
+export function TopBar({ user, onSignIn, onSignOut, onOpenPalette, onInstall }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
   const { isDark, toggleTheme } = useTheme()
-  const { canInstall } = usePwa()
+  const { installed } = usePwa()
   const onSearchPage = location.pathname === '/search'
   const [query, setQuery] = useState(onSearchPage ? params.get('q') || '' : '')
 
@@ -48,7 +48,7 @@ export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
   }, [])
 
   return (
-    <header className="sf-topbar sf-glass-strong relative sticky top-0 z-20 !border-x-0 !border-t-0 pt-[env(safe-area-inset-top)]">
+    <header className="sf-topbar sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
       <div className="flex h-[3.75rem] land:h-12 items-center gap-2.5 px-3 md:gap-4 md:px-5">
         <button
           type="button"
@@ -83,8 +83,17 @@ export function TopBar({ user, onSignIn, onSignOut, onOpenPalette }) {
           {import.meta.env.DEV && user && voiceSupported() && (
             <IconButton icon={Mic} label="Talk to the assistant" title="Talk to the assistant (V)" size="sm" onClick={talk} className="!size-8" />
           )}
-          {canInstall && (
-            <IconButton icon={Download} label="Install Saafy as an app" title="Install Saafy as an app" size="sm" onClick={installApp} className="!size-8" />
+          {!installed && (
+            <button
+              type="button"
+              onClick={onInstall}
+              aria-label="Install app"
+              title="Install Saafy as an app"
+              className={cn('inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-sf-fg-muted sf-transition hover:bg-sf-surface-2 hover:text-sf-fg active:scale-[0.97] lg:px-3 lg:text-sf-fg', FOCUS_RING)}
+            >
+              <Download size={16} aria-hidden="true" />
+              <span className="whitespace-nowrap max-lg:hidden">Install app</span>
+            </button>
           )}
           <IconButton
             icon={Command}

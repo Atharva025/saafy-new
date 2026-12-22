@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { Heart, Plus, ListMusic, Download } from 'lucide-react'
-import { Button, Tabs, Surface, TrackRow, MediaCard } from '@/ui'
+import { Heart, History, Plus, ListMusic, Download, SearchX } from 'lucide-react'
+import { Button, Tabs, Surface, TrackRow, MediaCard, EmptyState } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { toTrack } from '../track'
 import { playlistCover } from '../playlistArt'
@@ -14,19 +14,22 @@ const TABS = [
   { id: 'history', label: 'History' },
 ]
 
-function SongTable({ songs: all, empty, label }) {
+function SongTable({ songs: all, empty, emptyIcon, label }) {
   const { currentSong, isPlaying, playSong, togglePlay } = usePlayer()
+  const navigate = useNavigate()
   const { query, setQuery, sort, setSort, list: songs, filtered } = useSongList(all)
   return (
     <section className="sf-shelf" aria-label={label}>
-      <h2 className="sf-section-title mb-3 px-1">{label}</h2>
+      <h2 className="sf-section-title mb-3">{label}</h2>
       {all.length > 6 && (
         <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={SONG_SORTS} placeholder={`Filter ${label.toLowerCase()}`} shown={songs.length} total={all.length} />
       )}
       {!songs.length ? (
-        <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-10 text-center text-sm text-sf-fg-muted">
-          {filtered ? `Nothing in ${label.toLowerCase()} matches “${query.trim()}”.` : empty}
-        </div>
+        filtered ? (
+          <EmptyState icon={SearchX} title={`No matches for “${query.trim()}”`} action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>} />
+        ) : (
+          <EmptyState icon={emptyIcon} title={empty} action={<Button variant="secondary" onClick={() => navigate('/search')}>Find songs</Button>} />
+        )
       ) : (
     <Surface level={1} className="sf-list-panel p-2 sm:p-2.5">
       {songs.map((s, i) => (
@@ -67,11 +70,9 @@ export default function LibraryPage() {
   const setTab = (id) => setParams({ tab: id })
 
   const signedOutNote = !user && tab !== 'history' && (
-    <Surface level={1} className="sf-empty sf-empty-state flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <Heart size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-      <p className="max-w-sm text-sm text-sf-fg-muted">Sign in to see your playlists and liked songs on every device.</p>
-      <Button variant="primary" onClick={openAuth}>Sign in</Button>
-    </Surface>
+    <EmptyState icon={tab === 'liked' ? Heart : ListMusic} title={tab === 'liked' ? 'Sign in to see your liked songs' : 'Sign in to see your playlists'} action={<Button variant="primary" onClick={openAuth}>Sign in</Button>}>
+      Your library stays the same on every device.
+    </EmptyState>
   )
 
   return (
@@ -95,7 +96,7 @@ export default function LibraryPage() {
       {user && tab === 'playlists' && (
         mine.length ? (
           <section className="sf-shelf" aria-label="Your playlists">
-            <h2 className="sf-section-title mb-3 px-1">Playlists</h2>
+            <h2 className="sf-section-title mb-3">Playlists</h2>
             {mine.length > 4 && (
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <ListTools
@@ -112,7 +113,7 @@ export default function LibraryPage() {
               </div>
             )}
           {!shownPlaylists.length && <p className="px-1 py-6 text-sm text-sf-fg-muted">No playlist matches “{plQuery.trim()}”.</p>}
-          <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:flex md:flex-wrap md:gap-1">
+          <div className="-mx-2.5 grid grid-cols-2 gap-y-2 min-[560px]:grid-cols-3 md:flex md:flex-wrap md:gap-1">
             {shownPlaylists.map((p) => (
               <MediaCard
                 key={p._id}
@@ -126,22 +127,26 @@ export default function LibraryPage() {
           </div>
           </section>
         ) : (
-          <Surface level={1} className="sf-empty sf-empty-state flex flex-col items-center gap-3 px-6 py-12 text-center">
-            <ListMusic size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-            <p className="text-sm text-sf-fg-muted">You haven't created any playlists yet.</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="primary" icon={Plus} onClick={openCreate}>Create playlist</Button>
-              <Button variant="secondary" icon={Download} onClick={openImport}>Import from Spotify</Button>
-            </div>
-          </Surface>
+          <EmptyState
+            icon={ListMusic}
+            title="No playlists yet"
+            action={(
+              <>
+                <Button variant="primary" icon={Plus} onClick={openCreate}>Create playlist</Button>
+                <Button variant="secondary" icon={Download} onClick={openImport}>Import from Spotify</Button>
+              </>
+            )}
+          >
+            Start one from scratch, or bring over the ones you already have.
+          </EmptyState>
         )
       )}
 
       {user && tab === 'liked' && (
-        <SongTable songs={likedSongs} label="Liked songs" empty="Songs you like will show up here." />
+        <SongTable songs={likedSongs} label="Liked songs" emptyIcon={Heart} empty="Songs you like will show up here" />
       )}
       {tab === 'history' && (
-        <SongTable songs={listeningHistory} label="Recently played" empty="Nothing played yet." />
+        <SongTable songs={listeningHistory} label="Recently played" emptyIcon={History} empty="Nothing played yet" />
       )}
     </div>
   )

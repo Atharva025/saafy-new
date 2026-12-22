@@ -1,0 +1,56 @@
+# Builds the Windows app when a version tag (v1.2.0) is pushed, and publishes it as a GitHub Release.
+# Installed apps read latest.json from the newest release to find updates. Steps: "Releasing" in README.md.
+name: Release Windows app
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the version and signing setup
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node scripts/release.mjs check "$GITHUB_REF_NAME"
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::The TAURI_SIGNING_PRIVATE_KEY secret is missing. See Releasing in README.md."
+            exit 1
+          fi
+
+      - name: Build and sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --config src-tauri/tauri.release.conf.json
+
+      # The release stays a draft until every file is attached, so apps never see a half-finished one.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release.mjs files "$GITHUB_REF_NAME"
+          cd src-tauri/target/release/bundle/nsis
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Saafy ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            "Saafy_${GITHUB_REF_NAME#v}_x64-setup.exe" latest.json

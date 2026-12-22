@@ -85,7 +85,7 @@ export function Welcome({ user, action, preferences, onEdit }) {
           <p className="sf-eyebrow">{greeting()}{name ? `, ${name}` : ''}</p>
           {action}
         </div>
-        <h1 className="sf-gradient-headline mt-1.5 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-[1.12]">What do you want to hear?</h1>
+        <h1 className="text-sf-fg mt-1.5 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-[1.12]">What do you want to hear?</h1>
         {notes.length > 0 && (
           <button
             type="button"

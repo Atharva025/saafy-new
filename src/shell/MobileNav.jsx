@@ -20,7 +20,7 @@ export function MobileNav() {
           end={end}
           className={({ isActive }) =>
             cn(
-              'relative flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium sf-transition',
+              'relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium sf-transition',
               FOCUS_RING,
               isActive ? 'text-sf-fg' : 'text-sf-fg-subtle',
               isActive && 'after:absolute after:top-1 after:h-0.5 after:w-6 after:rounded-full after:bg-sf-accent after:content-[""]',

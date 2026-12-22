@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { Pencil, Trash2, Users, X, ListMusic, Search as SearchIcon, UserMinus, ArrowUpDown, Check, Globe } from 'lucide-react'
-import { Button, IconButton, Surface, TrackRow, Modal, Skeleton, Field } from '@/ui'
+import { Button, IconButton, Surface, TrackRow, Modal, Skeleton, Field, EmptyState } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { addCollaborator, removeCollaborator, reorderPlaylist } from '@/lib/api'
@@ -45,11 +45,7 @@ export default function PlaylistPage() {
 
   if (!user) {
     return (
-      <Surface level={1} className="sf-empty flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <ListMusic size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-        <p className="text-sm text-sf-fg-muted">Sign in to view your playlists.</p>
-        <Button variant="primary" onClick={openAuth}>Sign in</Button>
-      </Surface>
+      <EmptyState icon={ListMusic} title="Sign in to view your playlists" action={<Button variant="primary" onClick={openAuth}>Sign in</Button>} />
     )
   }
 
@@ -57,11 +53,9 @@ export default function PlaylistPage() {
     return playlistsLoading ? (
       <div aria-busy="true" aria-label="Loading playlist"><Skeleton className="h-56 w-full" /></div>
     ) : (
-      <Surface level={1} className="sf-empty flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <ListMusic size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-        <p className="text-sm text-sf-fg-muted">This playlist doesn't exist or you don't have access to it.</p>
-        <Button variant="secondary" onClick={() => navigate('/library')}>Back to library</Button>
-      </Surface>
+      <EmptyState icon={ListMusic} title="Playlist not available" action={<Button variant="secondary" onClick={() => navigate('/library')}>Back to library</Button>}>
+        It doesn't exist, or you don't have access to it.
+      </EmptyState>
     )
   }
 
@@ -143,15 +137,11 @@ export default function PlaylistPage() {
         )}
       </MediaHero>
       {isOwner && playlist.isPublic && (
-        <p className="-mt-6 mb-6 flex items-center gap-1.5 text-xs text-sf-fg-subtle"><Globe size={13} aria-hidden="true" /> Anyone with the link can listen.</p>
+        <p className="-mt-2 mb-6 flex items-center gap-1.5 text-xs text-sf-fg-subtle"><Globe size={13} aria-hidden="true" /> Anyone with the link can listen.</p>
       )}
 
       {songs.length === 0 ? (
-        <Surface level={1} className="sf-empty flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <ListMusic size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-          <p className="text-sm text-sf-fg-muted">{isLiked ? 'Songs you like will show up here.' : 'This playlist is empty. Find songs and add them.'}</p>
-          <Button variant="primary" icon={SearchIcon} onClick={() => navigate('/search')}>Find songs</Button>
-        </Surface>
+        <EmptyState icon={ListMusic} title={isLiked ? 'Songs you like will show up here' : 'This playlist is empty'} action={<Button variant="primary" icon={SearchIcon} onClick={() => navigate('/search')}>Find songs</Button>} />
       ) : (
         order ? (
           <Surface level={1} className="sf-list-panel p-1.5">
@@ -170,7 +160,7 @@ export default function PlaylistPage() {
           <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={SONG_SORTS} placeholder="Filter this playlist" shown={shownSongs.length} total={songs.length} />
         )}
         {shownSongs.length === 0 && filtered ? (
-          <Surface level={1} className="sf-empty-state px-6 py-10 text-center text-sm text-sf-fg-muted">Nothing in this playlist matches “{query.trim()}”.</Surface>
+          <EmptyState icon={SearchIcon} title={`No matches for “${query.trim()}”`} action={<Button variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>} />
         ) : (
         <Surface level={1} className="sf-list-panel p-1.5">
           {shownSongs.map((s, i) => (

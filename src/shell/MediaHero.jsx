@@ -8,12 +8,12 @@ import { Button, Cover, Skeleton, cn } from '@/ui'
  */
 export function MediaHero({ image, eyebrow, title, meta, description, round = false, onPlay, onShuffle, disabled, children }) {
   return (
-    <header className="sf-hero-bg relative -mx-4 -mt-6 mb-10 px-4 pb-10 pt-14 md:-mx-8 md:px-8 md:pt-16">
+    <header className="sf-hero-bg -mx-4 mb-4 px-4 pb-8 md:-mx-8 md:px-8">
       {image && (
-        <div aria-hidden="true" className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,black_35%,transparent)]">
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,black_25%,transparent)]">
           {/* backgroundImage is runtime artwork data, so it can't be a class */}
           <div className="sf-wash absolute inset-0 scale-110 bg-cover bg-center opacity-50 blur-3xl saturate-150" style={{ backgroundImage: `url("${image}")` }} />
-                  </div>
+        </div>
       )}
       <div className="relative flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:text-left">
         <div className="sf-hero-cover shrink-0">
@@ -37,7 +37,7 @@ export function MediaHero({ image, eyebrow, title, meta, description, round = fa
 
 export function MediaHeroSkeleton({ round = false }) {
   return (
-    <div className="sf-hero-bg mb-10 flex flex-col items-center gap-6 px-4 pb-8 pt-14 sm:flex-row sm:items-end md:px-8" aria-busy="true" aria-label="Loading">
+    <div className="sf-hero-bg -mx-4 mb-4 flex flex-col items-center gap-6 px-4 pb-8 sm:flex-row sm:items-end md:-mx-8 md:px-8" aria-busy="true" aria-label="Loading">
       <Skeleton round={round} className={cn('size-48 shrink-0 md:size-56', !round && '!rounded-sf-md')} />
       <div className="w-full max-w-md space-y-3">
         <Skeleton className="h-3 w-16" />

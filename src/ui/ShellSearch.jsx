@@ -53,7 +53,7 @@ export const ShellSearch = forwardRef(function ShellSearch({
           spellCheck={false}
           enterKeyHint="search"
           className={cn(
-            'sf-search-input min-h-0 min-w-0 flex-1 border-0 bg-transparent py-2 text-[15px] font-medium leading-normal text-sf-fg',
+            'sf-search-input min-h-0 min-w-0 flex-1 text-ellipsis border-0 bg-transparent py-2 text-[15px] font-medium leading-normal text-sf-fg',
             'placeholder:font-normal placeholder:text-sf-fg-muted',
             '[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none',
           )}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { History, X } from 'lucide-react'
-import { Surface, TrackRow, Skeleton, Shelf, MediaCard, Button, cn, FOCUS_RING } from '@/ui'
+import { History, SearchX, X } from 'lucide-react'
+import { Surface, TrackRow, Skeleton, Shelf, MediaCard, Button, EmptyState, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchSongs, searchArtists, searchAlbums, searchPlaylists } from '@/lib/api'
 import { PublicPlaylistCard } from '../publicPlaylist'
@@ -19,7 +19,7 @@ const readRecent = () => {
 function Chips({ title, items, icon: Icon, onPick, action }) {
   return (
     <section aria-label={title} className="sf-chip-section mb-8">
-      <div className="mb-3 flex items-center justify-between gap-4 px-1">
+      <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="sf-section-title">{title}</h2>
         {action}
       </div>
@@ -126,7 +126,7 @@ export default function SearchPage() {
       {q && !error && (songs.length > 0 || artists.length + extra.albums.length + extra.playlists.length > 0) && (
         <div role="group" aria-label="Filter results" className="sf-filter-row -mt-3 mb-6 flex flex-wrap gap-2">
           {FILTERS.filter(([k]) => k === 'all' || counts[k] > 0).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={cn('sf-chip', FOCUS_RING, type === k && '!border-sf-accent !bg-sf-accent !text-white')}>
+            <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={cn('sf-chip', FOCUS_RING)}>
               {label}{k !== 'all' && <span className="ml-1.5 text-xs tabular-nums opacity-70">{counts[k]}</span>}
             </button>
           ))}
@@ -157,14 +157,14 @@ export default function SearchPage() {
       {error && !loading && <ErrorState title="Search didn't load" message={error} onRetry={() => setAttempt((a) => a + 1)} className="mb-6" />}
 
       {q && !loading && !error && songs.length === 0 && (
-        <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-12 text-center">
-          <p className="text-sm text-sf-fg-muted">No songs found for “{q}”. Try a different spelling or browse suggestions above.</p>
-        </div>
+        <EmptyState icon={SearchX} title={`No songs found for “${q}”`} action={<Button variant="secondary" onClick={() => navigate(`${BASE}/search`)}>Browse suggestions</Button>}>
+          Check the spelling, or try the artist or album name.
+        </EmptyState>
       )}
 
       {!loading && show('songs') && songs.length > 0 && (
         <section aria-label="Songs" className="sf-shelf mb-6">
-          <h2 className="sf-section-title mb-3 px-1">Songs</h2>
+          <h2 className="sf-section-title mb-3">Songs</h2>
           <Surface level={1} className="sf-list-panel p-1.5">
             {(showAll || onlySongs ? songs : songs.slice(0, 5)).map((s, i) => (
               <TrackRow

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Sun, Moon, FolderOpen, Download, Trash2, User, Palette, Play, Monitor, ShieldCheck, Sparkles, SquareArrowDown } from 'lucide-react'
+import { Sun, Moon, FolderOpen, Download, Trash2, User, Palette, Play, Monitor, ShieldCheck, Sparkles, SquareArrowDown, Info, Gift, RefreshCw } from 'lucide-react'
 import { Button, Surface, Switch, Field, Slider, Modal, cn, FOCUS_RING } from '@/ui'
 import { useTheme } from '@/context/ThemeContext'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
@@ -10,7 +10,10 @@ import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { updateUserProfile } from '@/lib/api'
 import TastePicker from '../TastePicker'
 import { readTaste } from '../taste'
-import { installApp, usePwa } from '../usePwa'
+import { applyUpdate, usePwa } from '../usePwa'
+import { downloadWindowsApp, useWindowsApp } from '../windowsApp'
+import { isDesktop } from '@/lib/desktop'
+import { APP_VERSION, CHANGELOG, releaseDate } from '@/changelog'
 
 const AVATARS = [
   'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)',
@@ -31,13 +34,14 @@ const NAV = [
   ['appearance', 'Appearance', Palette],
   ['playback', 'Playback', Play],
   ['data', 'Data & privacy', ShieldCheck],
+  ['about', 'About', Info],
 ]
 
-function Section({ id, title, icon: Icon, children }) {
+function Section({ id, title, children }) {
   return (
     <section id={`set-${id}`} aria-labelledby={id} className="scroll-mt-24">
-      <h2 id={id} className="mb-3 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-sf-fg-subtle">
-        <Icon size={14} aria-hidden="true" /> {title}
+      <h2 id={id} className="sf-section-title mb-3">
+        {title}
       </h2>
       <Surface level={1} className="sf-settings-panel divide-y divide-sf-border px-5">{children}</Surface>
     </section>
@@ -52,18 +56,19 @@ function Row({ title, description, children }) {
         <p className="text-sm font-medium text-sf-fg">{title}</p>
         {description && <p className="mt-0.5 break-words text-sm text-sf-fg-muted">{description}</p>}
       </div>
-      {children && <div className="shrink-0 sm:w-56 sm:max-w-[45%]">{children}</div>}
+      {children && <div className="flex shrink-0 sm:w-56 sm:max-w-[45%] sm:justify-end">{children}</div>}
     </div>
   )
 }
 
-const ToggleRow = (props) => <div className="py-1.5"><Switch {...props} /></div>
+const ToggleRow = (props) => <div className="py-1.5"><Switch {...props} className="!px-0" /></div>
 
 export default function SettingsPage() {
   const { isDark, toggleTheme } = useTheme()
-  const { openAuth, user: account } = useOutletContext()
+  const { openAuth, openNews, install, user: account } = useOutletContext()
   const toast = useToast()
   const pwa = usePwa()
+  const windowsApp = useWindowsApp()
   const { premiumSettings, togglePremiumSetting, crossfadeTime, setCrossfadeTime, syncSettingsToCloud } = usePlayer()
 
   const [user, setUser] = useState(() => encryptedGetItem('saafy_user', null))
@@ -149,8 +154,26 @@ export default function SettingsPage() {
     toast.success('Cache cleared')
   }
 
+  // highlight the section being read
+  const [section, setSection] = useState(NAV[0][0])
+  useEffect(() => {
+    const scroller = document.getElementById('main-content')
+    if (!scroller) return undefined
+    const sync = () => {
+      const atEnd = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8
+      const passed = NAV.filter(([id]) => (document.getElementById(`set-${id}`)?.getBoundingClientRect().top ?? Infinity) < 160)
+      setSection((atEnd ? NAV.at(-1) : passed.at(-1) || NAV[0])[0])
+    }
+    scroller.addEventListener('scroll', sync, { passive: true })
+    return () => scroller.removeEventListener('scroll', sync)
+  }, [])
+
   const go = (id) => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const navItems = NAV
+  const versionNote = pwa.updateFailed
+    ? 'The update did not work. Check your connection and try again.'
+    : pwa.updateReady
+      ? `A new version is ready. Updating ${isDesktop ? 'restarts Saafy' : 'reloads the page'}.`
+      : 'Saafy looks for new versions by itself and asks before updating.'
   const tasteCount = taste.languages.length + taste.artists.length
 
   return (
@@ -162,15 +185,15 @@ export default function SettingsPage() {
 
       <div className="grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
         <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0">
-          {navItems.map(([id, label, Icon]) => (
-            <button key={id} type="button" onClick={() => go(id)} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-sf-fg-muted transition-colors hover:bg-sf-surface-2 hover:text-sf-fg lg:rounded-sf-md', FOCUS_RING)}>
+          {NAV.map(([id, label, Icon]) => (
+            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => go(id)} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium sf-transition hover:bg-sf-surface-2 hover:text-sf-fg lg:rounded-sf-md lg:px-3', FOCUS_RING, section === id ? 'bg-sf-surface-3 text-sf-fg' : 'text-sf-fg-muted')}>
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           ))}
         </nav>
 
         <div className="flex min-w-0 max-w-2xl flex-col gap-10">
-          <Section id="account" title="Account" icon={User}>
+          <Section id="account" title="Account">
             {user && account ? (
               <form onSubmit={saveProfile} className="space-y-5 py-5">
                 <div className="flex items-center gap-4">
@@ -206,32 +229,27 @@ export default function SettingsPage() {
             )}
           </Section>
 
-          <Section id="appearance" title="Appearance" icon={Palette}>
+          <Section id="appearance" title="Appearance">
             <Row title="Theme">
-              <div role="group" aria-label="Theme" className="inline-flex rounded-full border border-sf-border bg-sf-surface-2 p-0.5">
+              <div role="group" aria-label="Theme" className="sf-tabs inline-flex gap-0.5">
                 {[['light', 'Light', Sun], ['dark', 'Dark', Moon]].map(([k, label, Icon]) => {
                   const on = (k === 'dark') === isDark
                   return (
-                    <button key={k} type="button" aria-pressed={on} onClick={() => !on && toggleTheme()} className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors', FOCUS_RING, on ? 'bg-sf-accent text-white' : 'text-sf-fg-muted hover:text-sf-fg')}>
+                    <button key={k} type="button" aria-pressed={on} onClick={() => !on && toggleTheme()} className={cn('sf-tab inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold', FOCUS_RING, on && 'sf-tab--active')}>
                       <Icon size={14} aria-hidden="true" /> {label}
                     </button>
                   )
                 })}
               </div>
             </Row>
-            {!pwa.installed && (
-              <Row title="Install Saafy" description={pwa.canInstall ? 'Open it in its own window, with its own icon, like a regular app.' : 'In your browser menu, choose Install app or Add to Home Screen.'}>
-                <Button variant="secondary" size="sm" icon={SquareArrowDown} disabled={!pwa.canInstall} onClick={async () => { if (await installApp()) toast.success('Saafy installed') }}>Install</Button>
-              </Row>
-            )}
             <Row title="Your music taste" description={tasteCount ? `${tasteCount} picked. Used for “Picked for you” on Home.` : 'Pick languages and artists to personalise Home.'}>
               <Button variant="secondary" size="sm" icon={Sparkles} onClick={() => setTasteOpen(true)}>{tasteCount ? 'Edit' : 'Choose'}</Button>
             </Row>
           </Section>
 
-          <Section id="playback" title="Playback" icon={Play}>
+          <Section id="playback" title="Playback">
             <Row title="Streaming quality" description="Lower quality uses less data.">
-              <Field as="select" label="Streaming quality" hideLabel value={prefs.audioQuality} onChange={(e) => setPref({ audioQuality: e.target.value })}>
+              <Field as="select" className="w-full" label="Streaming quality" hideLabel value={prefs.audioQuality} onChange={(e) => setPref({ audioQuality: e.target.value })}>
                 <option value="low">Low · 96 kbps</option>
                 <option value="medium">Medium · 128 kbps</option>
                 <option value="high">High · 320 kbps</option>
@@ -245,12 +263,31 @@ export default function SettingsPage() {
             ))}
           </Section>
 
-          <Section id="data" title="Data & privacy" icon={ShieldCheck}>
+          <Section id="data" title="Data & privacy">
             <Row title="Export your data" description="Settings and listening history, as a JSON file.">
               <Button variant="secondary" size="sm" icon={Download} onClick={exportData}>Export</Button>
             </Row>
             <Row title="Clear local cache" description="Removes data stored on this device. Your account is not affected.">
               <Button variant="danger" size="sm" icon={Trash2} onClick={() => setConfirmClear(true)}>Clear</Button>
+            </Row>
+          </Section>
+
+          <Section id="about" title="About">
+            {!pwa.installed && (
+              <Row title="Install Saafy" description="Open it in its own window, with its own icon, like a regular app.">
+                <Button variant="secondary" size="sm" icon={SquareArrowDown} onClick={install}>Install</Button>
+              </Row>
+            )}
+            {windowsApp && (
+              <Row title="Saafy for Windows" description="A separate app that keeps playing in the tray and works with your media keys.">
+                <Button variant="secondary" size="sm" icon={Download} onClick={() => downloadWindowsApp(windowsApp)}>Download for Windows</Button>
+              </Row>
+            )}
+            <Row title={`Version ${APP_VERSION}`} description={versionNote}>
+              {pwa.updateReady && <Button variant="primary" size="sm" icon={RefreshCw} loading={pwa.updating} onClick={applyUpdate}>{pwa.updating ? 'Updating…' : 'Update'}</Button>}
+            </Row>
+            <Row title="What's new" description={`${CHANGELOG[0].title}, ${releaseDate(CHANGELOG[0].date)}`}>
+              <Button variant="secondary" size="sm" icon={Gift} onClick={openNews}>See changes</Button>
             </Row>
           </Section>
 

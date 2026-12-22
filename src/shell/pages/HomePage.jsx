@@ -77,7 +77,7 @@ function FeaturedTrack({ song, list, currentSongId, isPlaying, onPlay, onPlayIte
           <Cover src={t.image} alt="" priority sizes="(min-width: 640px) 160px, 96px" framed className="size-24 shrink-0 !rounded-sf-lg ring-1 ring-white/[0.1] shadow-[0_24px_52px_-12px_rgba(0,0,0,0.68)] sm:size-40 md:size-44" />
           <div className="min-w-0 flex-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-sf-accent/25 bg-sf-accent-soft px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-sf-accent backdrop-blur-md">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent shadow-[0_0_8px_var(--sf-accent)]" />
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-sf-accent" />
               <span>Trending · #1</span>
             </div>
             <h2 className="mt-2.5 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-sf-fg sm:text-2xl md:text-[1.95rem]">
@@ -276,14 +276,17 @@ export default function HomePage() {
     })
 
   const shelfSkeleton = (
-    <div className="flex gap-2 py-3" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="w-[164px] shrink-0 p-2.5 sm:w-[172px]">
-          <Skeleton className="aspect-square w-full !rounded-sf-md" />
-          <Skeleton className="mt-2.5 h-3.5 w-3/4" />
-          <Skeleton className="mt-1.5 h-3 w-1/2" />
-        </div>
-      ))}
+    <div className="py-5" aria-hidden="true">
+      <Skeleton className="mb-3 h-6 w-40" />
+      <div className="-mx-2.5 flex gap-1 overflow-hidden">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="w-[164px] shrink-0 p-2.5 sm:w-[172px]">
+            <Skeleton className="aspect-square w-full !rounded-sf-md" />
+            <Skeleton className="mt-2.5 h-3.5 w-3/4" />
+            <Skeleton className="mt-1.5 h-3 w-1/2" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 
@@ -300,13 +303,13 @@ export default function HomePage() {
           <p className="sf-eyebrow">
             {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="sf-gradient-headline sf-page-title mt-1">
+          <h1 className="sf-page-title mt-1.5">
             {greeting()}{user ? `, ${user.displayName || user.username}` : ''}
           </h1>
         </div>
 
         {/* Mood quick-launchers */}
-        <div className="sf-mood-strip flex min-w-0 gap-2 overflow-x-auto pb-0.5 sf-no-scrollbar" role="group" aria-label="Play a mood">
+        <div className="sf-mood-strip -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-0.5 sf-no-scrollbar md:mx-0 md:px-0" role="group" aria-label="Play a mood">
           {MOODS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -340,7 +343,7 @@ export default function HomePage() {
       {/* Quick picks */}
       {quick.length > 0 && (
         <section aria-label={hasRecent ? 'Jump back in' : 'Quick picks'} className="mb-7">
-          <h2 className="sf-section-title sf-section-head mb-3 px-1">
+          <h2 className="sf-section-title mb-3">
             {hasRecent ? 'Jump back in' : 'Quick picks'}
           </h2>
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">

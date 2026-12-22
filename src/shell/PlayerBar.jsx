@@ -28,6 +28,17 @@ function Eq({ playing }) {
   )
 }
 
+/** Add to playlist, clip, ask. Sits beside the title on tablets and with the extras on wide screens. */
+function SongActions({ song, className }) {
+  return (
+    <div className={cn('items-center gap-0.5', className)}>
+      <AddToPlaylistMenu song={song} className="inline-flex" />
+      <IconButton icon={Scissors} label="Make a clip" size="sm" onClick={() => openClip(song)} />
+      {canAsk(song) && <IconButton icon={Sparkles} label="Ask about this song" size="sm" onClick={() => askAbout(song)} />}
+    </div>
+  )
+}
+
 /**
  * Floating glass player: centered within the main workspace on desktop,
  * raised above the bottom edge (and above the mobile tab bar).
@@ -67,7 +78,7 @@ export function PlayerBar() {
     >
       <div
         className={cn(
-          'sf-player-chrome sf-glass-strong relative grid h-[var(--sf-player-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-sf-xl !border-sf-border-strong pl-3 pr-3 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1.22fr)_minmax(0,0.85fr)] lg:gap-5 lg:pl-3.5 lg:pr-4',
+          'sf-player-chrome sf-glass-strong relative grid h-[var(--sf-player-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-sf-xl !border-sf-border-strong pl-3 pr-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-5 lg:pl-3.5 lg:pr-4',
           isPlaying && 'sf-glass-glow',
         )}
       >
@@ -109,10 +120,8 @@ export function PlayerBar() {
             </p>
           </div>
           {track && currentSong && (
-            <div className="flex shrink-0 items-center gap-0.5 max-[480px]:hidden lg:max-xl:hidden">
-              <AddToPlaylistMenu song={currentSong} className="inline-flex" />
-              <IconButton icon={Scissors} label="Make a clip" size="sm" onClick={() => openClip(currentSong)} className="!size-8" />
-              {canAsk(currentSong) && <IconButton icon={Sparkles} label="Ask about this song" size="sm" onClick={() => askAbout(currentSong)} className="!size-8" />}
+            <div className="flex shrink-0 items-center gap-0.5 max-[480px]:hidden">
+              <SongActions song={currentSong} className="hidden sm:max-lg:flex" />
               <IconButton
                 icon={Heart}
                 label={liked ? 'Remove from liked songs' : 'Add to liked songs'}
@@ -167,9 +176,10 @@ export function PlayerBar() {
         </div>
 
         {/* Extras */}
-        <div className="relative hidden items-center justify-end gap-1.5 lg:flex">
+        <div className="relative hidden items-center justify-end gap-0.5 lg:flex">
+          <SongActions song={currentSong} className="hidden xl:flex" />
           <IconButton icon={ListMusic} label="Queue" active={!!isQueueOpen} size="sm" onClick={toggleQueue} className="!size-8" />
-          <div className="flex items-center gap-1 rounded-full px-1">
+          <div className="flex items-center gap-1 pr-1">
             <button
               type="button"
               onClick={() => setVolume(volume === 0 ? 0.7 : 0)}
@@ -183,7 +193,7 @@ export function PlayerBar() {
               onChange={(v) => setVolume(v / 100)}
               label="Volume"
               valueText={`${volPct} percent`}
-              className="sf-player-volume !hidden !w-[5.25rem] lg:!block"
+              className="sf-player-volume !hidden !w-[4.5rem] lg:!block"
             />
           </div>
           <IconButton

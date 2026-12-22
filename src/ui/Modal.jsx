@@ -5,7 +5,7 @@ import { cn } from './cn'
 import { IconButton } from './IconButton'
 import { useEscapeLayer } from './useEscapeLayer'
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'a[href],button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
 /**
  * Accessible dialog: portal, scroll-lock, Esc to close, focus trap, focus restore.

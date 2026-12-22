@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Play, Search, X } from 'lucide-react'
-import { Button, Cover, Skeleton, cn, FOCUS_RING } from '@/ui'
+import { CloudOff, Play, Search, SearchX, X } from 'lucide-react'
+import { Button, Cover, Skeleton, EmptyState, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchArtists, getArtistSongs } from '@/lib/api'
 import { coverOf, toTrack } from '../track'
@@ -186,7 +186,7 @@ export default function ArtistsPage() {
       </header>
 
       {!searching && (
-        <div className="sf-no-scrollbar mb-8 flex gap-2 overflow-x-auto py-1" role="group" aria-label="Filter artists">
+        <div className="sf-no-scrollbar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0" role="group" aria-label="Filter artists">
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -215,9 +215,9 @@ export default function ArtistsPage() {
         ) : shown.length ? (
           <ArtistGrid artists={shown} onPlay={play} />
         ) : (
-          <div className="sf-empty-state rounded-sf-xl border border-sf-border bg-sf-surface-2/60 px-6 py-10 text-center text-sm text-sf-fg-muted">
-            {searching ? `No artists match “${term}”.` : 'Artists could not be loaded. Check your connection and reload.'}
-          </div>
+          <EmptyState icon={searching ? SearchX : CloudOff} title={searching ? `No artists match “${term}”` : "Couldn't load artists"}>
+            {searching ? 'Check the spelling, or try another name.' : 'Check your connection and reload the page.'}
+          </EmptyState>
         )}
       </section>
 

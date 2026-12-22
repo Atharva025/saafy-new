@@ -20,10 +20,8 @@ export function MediaCard({ image, title, subtitle, round = false, active = fals
   return (
     <div
       className={cn(
-        'sf-media-card group relative w-[164px] shrink-0 rounded-sf-lg border p-2.5 sf-transition sm:w-[172px]',
-        active
-          ? 'border-sf-accent/25 bg-sf-surface-2/90 shadow-sf-1'
-          : 'border-transparent hover:-translate-y-0.5 hover:border-sf-border hover:bg-sf-surface-2/80 hover:shadow-sf-2',
+        'sf-media-card group relative w-[164px] shrink-0 rounded-sf-lg p-2.5 sf-transition sm:w-[172px]',
+        active && 'bg-sf-accent-soft',
         className,
       )}
     >
@@ -43,7 +41,7 @@ export function MediaCard({ image, title, subtitle, round = false, active = fals
                 onPlay()
               }}
               className={cn(
-                'absolute bottom-2 right-2 z-10 grid size-10 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-3 cursor-pointer hover:scale-105 hover:shadow-[var(--sf-shadow-glow)]',
+                'absolute bottom-2 right-2 z-10 grid size-10 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-3 cursor-pointer hover:scale-105',
                 'sf-transition',
                 active && playing
                   ? 'translate-y-0 opacity-100'

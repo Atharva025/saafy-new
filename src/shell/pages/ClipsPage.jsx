@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Play, Pause, Scissors, Link2, Check, Search, X } from 'lucide-react'
-import { Cover, IconButton, Skeleton, Surface, Tabs, cn, FOCUS_RING } from '@/ui'
+import { Play, Pause, Scissors, Link2, Check, Search, SearchX, X } from 'lucide-react'
+import { Cover, IconButton, Skeleton, EmptyState, Tabs, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { getThemedContent } from '@/lib/discovery'
 import { searchSongs } from '@/lib/api'
@@ -214,9 +214,7 @@ export default function ClipsPage() {
           {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-40" />)}
         </div>
       ) : songs.length === 0 ? (
-        <Surface level={1} className="px-6 py-12 text-center text-sm text-sf-fg-muted">
-          No songs found. Check your connection or try another search.
-        </Surface>
+        <EmptyState icon={SearchX} title="No songs found">Check your connection or try another search.</EmptyState>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {songs.map((s) => (

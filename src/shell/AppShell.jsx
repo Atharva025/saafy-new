@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { cn } from '@/ui/cn'
 import { TruncationTooltip } from '@/ui/Tooltip'
@@ -22,6 +22,10 @@ import { usePerfProbe } from './usePerfProbe'
 import { CommandPalette } from './CommandPalette'
 import { OfflineBanner } from './OfflineBanner'
 import { UpdateBanner } from './UpdateBanner'
+import { InstallDialog } from './InstallDialog'
+import { WhatsNewDialog } from './WhatsNewDialog'
+import { hasNews, markNewsSeen } from './whatsNew'
+import { installApp } from './usePwa'
 import { Titlebar } from './Titlebar'
 import { isDesktop } from '@/lib/desktop'
 import { ShortcutsDialog } from './ShortcutsDialog'
@@ -66,8 +70,29 @@ export default function AppShell() {
     if (navigationType !== 'POP') document.getElementById('main-content')?.scrollTo(0, 0)
   }, [pathname, navigationType])
 
+  const [newsOpen, setNewsOpen] = useState(false)
+  const openNews = useCallback(() => { setNewsOpen(true); markNewsSeen() }, [])
+  const closeNews = useCallback(() => setNewsOpen(false), [])
+
+  // After an update, say what changed once. Wait for a quiet moment: no other dialog, nobody typing,
+  // and not over a link someone was sent.
+  useEffect(() => {
+    if (!hasNews() || /^\/(shared|clip|public-playlist)\//.test(pathname)) return undefined
+    const timer = setInterval(() => {
+      const busy = document.hidden
+        || document.querySelector('[role="dialog"], [aria-label="Continue listening"]')
+        || document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')
+      if (busy) return
+      clearInterval(timer)
+      if (hasNews()) openNews() // it may have been opened from Settings meanwhile
+    }, 1200)
+    return () => clearInterval(timer)
+  }, [pathname, openNews])
+
+  const install = async () => { if (await installApp()) toast.success('Saafy is installed. Open it from your apps.') }
+
   const openImport = () => (user ? setImporting(true) : setAuthOpen(true))
-  const shell = { user, openAuth: () => setAuthOpen(true), openCreate, openImport, openPalette: () => setPaletteOpen(true) }
+  const shell = { user, openAuth: () => setAuthOpen(true), openCreate, openImport, openPalette: () => setPaletteOpen(true), openNews, install }
 
   return (
     <ShellContext.Provider value={shell}>
@@ -88,8 +113,10 @@ export default function AppShell() {
 
       {isDesktop && <Titlebar />}
       <OfflineBanner />
-      <UpdateBanner />
-      <ResumePrompt user={user} />
+      {!newsOpen && <UpdateBanner />}
+      <ResumePrompt user={user} hidden={newsOpen} />
+      <InstallDialog />
+      <WhatsNewDialog open={newsOpen} onClose={closeNews} actions={{ install, palette: () => setPaletteOpen(true) }} />
       <ClipDialog />
       <CommandPalette
         open={paletteOpen}
@@ -100,6 +127,8 @@ export default function AppShell() {
         onSignIn={() => setAuthOpen(true)}
         onSignOut={signOut}
         onShowShortcuts={() => setShortcutsOpen(true)}
+        onShowNews={openNews}
+        onInstall={install}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
@@ -114,7 +143,7 @@ export default function AppShell() {
             ? 'flex flex-col pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)+8px)] [&>:first-child]:shrink-0'
             : 'pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)*2+12px)]')}
         >
-          <TopBar user={user} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} onOpenPalette={() => setPaletteOpen(true)} />
+          <TopBar user={user} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} onOpenPalette={() => setPaletteOpen(true)} onInstall={install} />
           <main className={cn('mx-auto w-full max-w-screen-2xl sf-page px-4 md:px-8', pathname === '/assistant' ? 'flex min-h-0 flex-1 flex-col pt-2.5 md:pt-4' : 'py-6 md:py-8')}>
             <Outlet context={shell} />
           </main>

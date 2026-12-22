@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Clock, Play, Flame, CalendarDays, Sunrise, Sun, Sunset, Moon, BarChart3 } from 'lucide-react'
-import { Button, Surface, Tabs, Cover, Skeleton, cn } from '@/ui'
+import { Button, Surface, Tabs, Cover, Skeleton, EmptyState, cn } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { ErrorState } from '../ErrorState'
@@ -199,12 +199,9 @@ export default function StatsPage() {
       </header>
 
       {!user && (
-        <Surface level={1} className="sf-empty sf-empty-state flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <BarChart3 size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-          <h2 className="text-base font-semibold text-sf-fg">Sign in to see your stats</h2>
-          <p className="max-w-sm text-sm text-sf-fg-muted">Listening time, top artists and songs are tracked on your account.</p>
-          <Button variant="primary" onClick={openAuth}>Sign in</Button>
-        </Surface>
+        <EmptyState icon={BarChart3} title="Sign in to see your stats" action={<Button variant="primary" onClick={openAuth}>Sign in</Button>}>
+          Listening time, top artists and songs are tracked on your account.
+        </EmptyState>
       )}
 
       {user && loading && (
@@ -218,10 +215,9 @@ export default function StatsPage() {
       {user && error && !loading && <ErrorState title="Couldn't load your stats" message={error} onRetry={() => setAttempt((a) => a + 1)} />}
 
       {user && stats && !loading && stats.totalPlays === 0 && (
-        <Surface level={1} className="sf-empty flex flex-col items-center gap-2 px-6 py-14 text-center">
-          <BarChart3 size={28} aria-hidden="true" className="text-sf-fg-subtle" />
-          <p className="text-sm text-sf-fg-muted">Nothing played in the last {rangeLabel === 'all time' ? 'while' : rangeLabel}. Play something and it will show up here.</p>
-        </Surface>
+        <EmptyState icon={BarChart3} title={rangeLabel === 'all time' ? 'Nothing played yet' : `Nothing played in the last ${rangeLabel}`}>
+          Play something and it will show up here.
+        </EmptyState>
       )}
 
       {user && stats && !loading && stats.totalPlays > 0 && (

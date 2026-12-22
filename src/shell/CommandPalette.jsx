@@ -5,12 +5,13 @@ import { openClip } from './clip'
 import { useNavigate } from 'react-router-dom'
 import {
   CornerDownLeft, Disc3, ListMusic, LogIn, LogOut, Maximize2, Moon, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Sun, Download, User, Keyboard, Gauge, Scissors,
+  Plus, Search, SkipBack, SkipForward, Sun, Download, User, Keyboard, Gauge, Scissors, Gift, SquareArrowDown,
 } from 'lucide-react'
 import { Cover, cn } from '@/ui'
 import { useEscapeLayer } from '@/ui/useEscapeLayer'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useTheme } from '@/context/ThemeContext'
+import { usePwa } from './usePwa'
 import { searchSongs, searchArtists, searchAlbums } from '@/lib/api'
 import { PRIMARY_NAV, SECONDARY_NAV } from './nav'
 import { toTrack, coverOf } from './track'
@@ -67,9 +68,10 @@ function Row({ item, active, id, onHover, onRun }) {
  * Ctrl/Cmd+K palette: jump to a page, run an action, or find a song, artist or album.
  * Lives in the shell; `onClose` is called after every command.
  */
-export function CommandPalette({ open, onClose, user, onCreatePlaylist, onImport, onSignIn, onSignOut, onShowShortcuts }) {
+export function CommandPalette({ open, onClose, user, onCreatePlaylist, onImport, onSignIn, onSignOut, onShowShortcuts, onShowNews, onInstall }) {
   const navigate = useNavigate()
   const { isDark, toggleTheme } = useTheme()
+  const { installed } = usePwa()
   const {
     currentSong, isPlaying, playSong, togglePlay, handleNext, handlePrevious, toggleQueue, setIsImmersiveOpen,
     playbackRate, setPlaybackRate, sleepTimerType, setSleepTimer,
@@ -133,6 +135,8 @@ export function CommandPalette({ open, onClose, user, onCreatePlaylist, onImport
         : { id: 'a-sleep', label: 'Sleep timer: 30 minutes', icon: Moon, run: () => setSleepTimer(30), keywords: 'sleep timer pause later bedtime' },
       currentSong && { id: 'a-clip', label: 'Make a clip of this song', icon: Scissors, run: () => openClip(currentSong), keywords: 'clip reel short instagram best part hook share' },
       { id: 'a-keys', label: 'Keyboard shortcuts', icon: Keyboard, run: onShowShortcuts, keywords: 'keys hotkeys help' },
+      { id: 'a-news', label: "What's new", icon: Gift, run: onShowNews, keywords: 'changes changelog update version release' },
+      !installed && { id: 'a-install', label: 'Install Saafy', icon: SquareArrowDown, run: onInstall, keywords: 'download app desktop phone home screen' },
       { id: 'a-theme', label: isDark ? 'Switch to light theme' : 'Switch to dark theme', icon: isDark ? Sun : Moon, run: toggleTheme, keywords: 'appearance mode dark light theme' },
       { id: 'a-create', label: 'Create playlist', icon: Plus, run: onCreatePlaylist, keywords: 'new playlist' },
       { id: 'a-import', label: 'Import from Spotify', icon: Download, run: onImport, keywords: 'spotify playlist link' },
@@ -184,7 +188,7 @@ export function CommandPalette({ open, onClose, user, onCreatePlaylist, onImport
       items: [{ id: 'q-all', label: `Search for “${q}”`, hint: 'See all results', icon: Search, run: go(`/search?q=${encodeURIComponent(q)}`) }],
     })
     return out
-  }, [q, remote, currentSong, isPlaying, isDark, user, navigate, togglePlay, handleNext, handlePrevious, toggleQueue, setIsImmersiveOpen, toggleTheme, onCreatePlaylist, onImport, onSignIn, onSignOut, onShowShortcuts, playSong, playbackRate, setPlaybackRate, sleepTimerType, setSleepTimer])
+  }, [q, remote, currentSong, isPlaying, isDark, user, navigate, togglePlay, handleNext, handlePrevious, toggleQueue, setIsImmersiveOpen, toggleTheme, onCreatePlaylist, onImport, onSignIn, onSignOut, onShowShortcuts, onShowNews, onInstall, installed, playSong, playbackRate, setPlaybackRate, sleepTimerType, setSleepTimer])
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
 

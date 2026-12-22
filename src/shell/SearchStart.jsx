@@ -58,7 +58,7 @@ export function SearchStart() {
 
       {(songs === null || top.length > 0) && (
         <section aria-label="Trending songs" className="sf-shelf py-4">
-          <h2 className="sf-section-title mb-3 px-1">Trending songs</h2>
+          <h2 className="sf-section-title mb-3">Trending songs</h2>
           {songs === null ? (
             <Skeleton className="h-72 w-full !rounded-sf-lg" />
           ) : (

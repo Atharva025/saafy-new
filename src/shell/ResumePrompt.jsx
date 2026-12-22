@@ -12,7 +12,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
  * 15 minutes, offer to carry on from the same song and second. Asked once
  * per browser session, and never while something is already playing here.
  */
-export function ResumePrompt({ user }) {
+export function ResumePrompt({ user, hidden }) {
   const { currentSong, isPlaying, playSong, seekTo } = usePlayer()
   const [session, setSession] = useState(null)
   const uid = user ? String(user.id || user._id) : null
@@ -36,7 +36,7 @@ export function ResumePrompt({ user }) {
   // Starting something here makes the offer stale.
   useEffect(() => { if (isPlaying) setSession(null) }, [isPlaying])
 
-  if (!session) return null
+  if (!session || hidden) return null
   const t = toTrack(session.currentSong)
   const at = Math.floor(session.progressSeconds || 0)
 
