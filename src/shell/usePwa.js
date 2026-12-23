@@ -5,8 +5,9 @@ import { isDesktop } from '@/lib/desktop'
 // `canInstall` is true only while the browser is offering the install prompt (Chrome, Edge, Android).
 // `installed` is true when the app runs in its own window, or was installed from this browser.
 // `updateReady` means a new version is waiting; `updateDismissed` only hides the banner for it.
-// `updating` is true from choosing Update until the app restarts. In the Windows app the new version is
-// downloaded at that point, so `updateProgress` counts to 100 and `updateFailed` is set if it doesn't work out.
+// `updating` is true from choosing Update until the app restarts, and `updateFailed` is set if it doesn't work out.
+// The website switches to a new version by itself while it is still opening; the Windows app downloads one in the
+// background. Both ask before restarting while you use them.
 // `guideOpen` shows the manual install steps, for browsers without an install prompt.
 
 const inStandalone = () =>
@@ -31,7 +32,6 @@ let state = {
   updateReady: false,
   updateDismissed: false,
   updating: false,
-  updateProgress: null,
   updateFailed: false,
   guideOpen: false,
 }
@@ -47,6 +47,24 @@ let deferredPrompt = null
 let applyUpdateFn = null
 let started = false
 
+const AUTO_KEY = 'saafy-auto-updated'
+/** Just opened and not touched yet, so nothing is interrupted. At most once a minute, so it can never loop. */
+function canUpdateNow() {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(AUTO_KEY)) < 60_000) return false
+    const idle = performance.now() < 60_000
+      && !navigator.userActivation?.hasBeenActive
+      && !document.getElementById('main-content')?.scrollTop
+      && ![...document.querySelectorAll('audio')].some((a) => !a.paused)
+      && !document.querySelector('[role="dialog"]')
+      && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')
+    if (idle) sessionStorage.setItem(AUTO_KEY, String(Date.now()))
+    return idle
+  } catch {
+    return false
+  }
+}
+
 // Look for a new version every hour while the app stays open, and when coming back to it:
 // an installed app can sit in the background for days, where timers barely run.
 function keepChecking(look) {
@@ -58,40 +76,38 @@ function keepChecking(look) {
   })
 }
 
-/** The Windows app asks GitHub Releases for a newer version. It is only downloaded once you choose Update. */
+/** The Windows app fetches a newer GitHub Release in the background, then offers to restart into it. */
 async function startDesktopUpdates() {
   const { check } = await import('@tauri-apps/plugin-updater')
   let found = null
+  let looking = false
 
   const look = async () => {
-    if (state.updating) return
+    if (state.updating || looking) return
+    looking = true
+    let next = null
     try {
-      const next = await check()
-      if (!next) return
-      if (state.updating || next.version === found?.version) {
-        next.close().catch(() => {})
-        return
+      next = await check()
+      if (next && next.version !== found?.version) {
+        await next.download()
+        if (!state.updating) {
+          found?.close().catch(() => {})
+          found = next
+          next = null
+          set({ updateReady: true, updateDismissed: false, updateFailed: false })
+        }
       }
-      found?.close().catch(() => {})
-      found = next
-      set({ updateReady: true, updateDismissed: false, updateFailed: false })
-    } catch { /* offline, or nothing released yet */ }
+    } catch { /* offline, or nothing released yet: the next look tries again */ } finally {
+      next?.close().catch(() => {})
+      looking = false
+    }
   }
 
   applyUpdateFn = async () => {
-    let size = 0
-    let done = 0
     try {
-      // The installer closes Saafy and opens the new version, so nothing runs after this on success.
-      await found.downloadAndInstall(({ event, data }) => {
-        if (event === 'Started') size = data.contentLength || 0
-        if (event === 'Progress' && size) {
-          done += data.chunkLength
-          set({ updateProgress: Math.min(100, Math.floor((done / size) * 100)) })
-        }
-      })
+      await found.install() // closes Saafy and opens the new version, so nothing runs after this on success
     } catch {
-      set({ updating: false, updateProgress: null, updateFailed: true })
+      set({ updating: false, updateFailed: true })
     }
   }
 
@@ -126,9 +142,15 @@ export function startPwa() {
     import('virtual:pwa-register')
       .then(({ registerSW }) => {
         applyUpdateFn = registerSW({
-          onNeedRefresh: () => set({ updateReady: true, updateDismissed: false }),
+          onNeedRefresh: () => {
+            set({ updateReady: true, updateDismissed: false })
+            if (canUpdateNow()) applyUpdate()
+          },
           onRegisteredSW: (_url, reg) => {
-            if (reg) keepChecking(() => reg.update().catch(() => {}))
+            if (!reg) return
+            const look = () => reg.update().catch(() => {})
+            look() // browsers can put off their own check for a long time
+            keepChecking(look)
           },
         })
       })
@@ -149,7 +171,7 @@ export async function installApp() {
   return outcome === 'accepted'
 }
 
-/** Switches to the waiting version: a reload on the web, a download and restart in the Windows app. */
+/** Switches to the waiting version: a reload on the web, a restart in the Windows app. */
 export function applyUpdate() {
   if (state.updating) return
   set({ updating: true, updateFailed: false, updateDismissed: false })

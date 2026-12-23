@@ -269,7 +269,7 @@ const apiCall = async (endpoint, options = {}) => {
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), 15000) // 15s timeout
 
-        const proxyUrl = `/api/saavn/proxy?path=${encodeURIComponent(endpoint)}`
+        const proxyUrl = backendUrl(`/api/saavn/proxy?path=${encodeURIComponent(endpoint)}`)
         const response = await fetch(proxyUrl, {
             signal: controller.signal,
             headers: {

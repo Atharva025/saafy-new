@@ -2,10 +2,21 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
+import { readBuild } from './scripts/updates.mjs'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // the desktop app has a second window, the mini player
+  build: mode === 'desktop' ? { rollupOptions: { input: ['index.html', 'widget.html'] } } : {},
   plugins: [
     react(),
+    {
+      // the last-updated date and build number of this build
+      name: 'saafy-build',
+      resolveId: (id) => (id === 'virtual:saafy-build' ? '\0saafy-build' : null),
+      load: (id) => (id === '\0saafy-build'
+        ? Object.entries(readBuild()).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)}`).join('\n')
+        : null),
+    },
     {
       name: 'saafy-backend',
       // Loaded only for the dev server: the backend checks runtime secrets as soon as it is
@@ -77,4 +88,4 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-})
+}))

@@ -12,8 +12,8 @@ import TastePicker from '../TastePicker'
 import { readTaste } from '../taste'
 import { applyUpdate, usePwa } from '../usePwa'
 import { downloadWindowsApp, useWindowsApp } from '../windowsApp'
-import { isDesktop } from '@/lib/desktop'
-import { APP_VERSION, CHANGELOG, releaseDate } from '@/changelog'
+import { closesToTray, isDesktop, opensAtStartup, setClosesToTray, setOpensAtStartup, setWidgetWanted, useWidgetWanted } from '@/lib/desktop'
+import { APP_VERSION, LAST_UPDATED_EXACT } from '@/updates'
 
 const AVATARS = [
   'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)',
@@ -33,6 +33,7 @@ const NAV = [
   ['account', 'Account', User],
   ['appearance', 'Appearance', Palette],
   ['playback', 'Playback', Play],
+  ...(isDesktop ? [['desktop', 'Windows app', Monitor]] : []),
   ['data', 'Data & privacy', ShieldCheck],
   ['about', 'About', Info],
 ]
@@ -62,6 +63,36 @@ function Row({ title, description, wide, children }) {
 }
 
 const ToggleRow = (props) => <div className="py-1.5"><Switch {...props} className="!px-0" /></div>
+
+/** Only in the Windows app. */
+function DesktopSettings() {
+  const [startup, setStartup] = useState(false)
+  const [tray, setTray] = useState(closesToTray)
+  const widget = useWidgetWanted()
+  useEffect(() => { opensAtStartup().then(setStartup) }, [])
+  return (
+    <Section id="desktop" title="Windows app">
+      <ToggleRow
+        checked={startup}
+        onChange={async (on) => setStartup(await setOpensAtStartup(on))}
+        label="Open Saafy when Windows starts"
+        description="It waits quietly in the tray until you need it."
+      />
+      <ToggleRow
+        checked={widget}
+        onChange={setWidgetWanted}
+        label="Mini player"
+        description="A small player stays on screen while Saafy is minimised or in the tray. Drag it anywhere."
+      />
+      <ToggleRow
+        checked={tray}
+        onChange={(on) => { setClosesToTray(on); setTray(on) }}
+        label="Keep playing when the window is closed"
+        description="Saafy stays in the tray. Turn this off to quit it with the window."
+      />
+    </Section>
+  )
+}
 
 export default function SettingsPage() {
   const { isDark, toggleTheme } = useTheme()
@@ -173,7 +204,7 @@ export default function SettingsPage() {
     ? 'The update did not work. Check your connection and try again.'
     : pwa.updateReady
       ? `A new version is ready. Updating ${isDesktop ? 'restarts Saafy' : 'reloads the page'}.`
-      : 'Saafy looks for new versions by itself and asks before updating.'
+      : 'Saafy keeps itself up to date.'
   const tasteCount = taste.languages.length + taste.artists.length
 
   return (
@@ -263,6 +294,8 @@ export default function SettingsPage() {
             ))}
           </Section>
 
+          {isDesktop && <DesktopSettings />}
+
           <Section id="data" title="Data & privacy">
             <Row title="Export your data" description="Settings and listening history, as a JSON file.">
               <Button variant="secondary" size="sm" icon={Download} onClick={exportData}>Export</Button>
@@ -286,7 +319,7 @@ export default function SettingsPage() {
             <Row title={`Version ${APP_VERSION}`} description={versionNote}>
               {pwa.updateReady && <Button variant="primary" size="sm" icon={RefreshCw} loading={pwa.updating} onClick={applyUpdate}>{pwa.updating ? 'Updating…' : 'Update'}</Button>}
             </Row>
-            <Row title="What's new" description={`${CHANGELOG[0].title}, ${releaseDate(CHANGELOG[0].date)}`}>
+            <Row title="What's new" description={`Last updated ${LAST_UPDATED_EXACT}`}>
               <Button variant="secondary" size="sm" icon={Gift} onClick={openNews}>See changes</Button>
             </Row>
           </Section>

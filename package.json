@@ -13,8 +13,7 @@
     "preview": "vite preview",
     "build:desktop": "vite build --mode desktop",
     "desktop:dev": "tauri dev",
-    "desktop:build": "npm run release:version && tauri build",
-    "release:version": "node scripts/release.mjs version",
+    "desktop:build": "node scripts/release.mjs build",
     "tauri": "tauri"
   },
   "dependencies": {

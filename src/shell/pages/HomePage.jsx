@@ -12,6 +12,7 @@ import { PublicPlaylistCard } from '../publicPlaylist'
 import { isImitation } from '@/lib/isImitation'
 import { ErrorState } from '../ErrorState'
 import { toTrack } from '../track'
+import { LAST_UPDATED } from '@/updates'
 import { playlistCover } from '../playlistArt'
 
 const greeting = () => {
@@ -118,7 +119,7 @@ function QuickPick({ song, active, playing, onPlay }) {
 
 export default function HomePage() {
   const navigate = useNavigate()
-  const { user } = useOutletContext()
+  const { user, openNews } = useOutletContext()
   const { listeningHistory = [], playlists = [], likedSongs = [], currentSong, isPlaying, playSong, togglePlay } = usePlayer()
   const [feeds, setFeeds] = useState({})
   const [mix, setMix] = useState(null)
@@ -316,6 +317,11 @@ export default function HomePage() {
           {publicLists.map((p) => <PublicPlaylistCard key={p.id} playlist={p} />)}
         </Shelf>
       )}
+
+      <footer className="mt-6 flex flex-wrap items-center justify-center gap-x-1 text-sm text-sf-fg-muted">
+        <span>Last updated {LAST_UPDATED}</span>
+        <Button variant="ghost" size="sm" onClick={openNews}>What&apos;s new</Button>
+      </footer>
 
       <TastePicker open={tasteOpen} onClose={() => setTasteOpen(false)} initial={taste} />
     </div>

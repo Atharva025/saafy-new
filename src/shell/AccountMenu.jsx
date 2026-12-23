@@ -5,6 +5,7 @@ import { useIsPhone } from '@/ui/touch'
 import { useTheme } from '@/context/ThemeContext'
 import { useShell } from './shellContext'
 import { usePwa } from './usePwa'
+import { LAST_UPDATED } from '@/updates'
 import { talk } from './voice/talk'
 import { voiceSupported } from './voice/voiceStore'
 
@@ -62,6 +63,7 @@ export function AccountMenu({ open, onClose, onSignOut }) {
         {!installed && <Row icon={Download} onClick={then(install)}>Install app</Row>}
         <Row icon={Gift} onClick={then(openNews)}>What&apos;s new</Row>
         {user && <Row icon={LogOut} onClick={then(onSignOut)}>Sign out</Row>}
+        <p className="px-2 pt-3 text-xs text-sf-fg-muted">Last updated {LAST_UPDATED}</p>
       </div>
     </Modal>
   )

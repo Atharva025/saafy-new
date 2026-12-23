@@ -1,7 +1,7 @@
-import { AudioLines, Disc3, Heart, Mic2, Music2, Play, Scissors, Search } from 'lucide-react'
+import { AudioLines, Disc3, Heart, House, Library, Mic2, Music2, Pause, Play, Scissors, Search, SkipBack, SkipForward } from 'lucide-react'
 import { cn } from '@/ui'
 
-// Small pictures for the "What's new" steps, drawn with the app's own tokens so they follow the theme.
+// Small pictures for "What's new", drawn with the app's own tokens so they follow the theme.
 // Decorative: the text beside them says the same thing.
 
 const Bar = ({ className }) => <span className={cn('block h-1.5 rounded-full bg-sf-fg/15', className)} />
@@ -80,12 +80,52 @@ function DesignArt() {
   )
 }
 
-const ART = { install: InstallArt, clip: ClipArt, palette: PaletteArt, design: DesignArt }
+function MiniArt() {
+  return (
+    <div className="flex w-72 overflow-hidden rounded-2xl border border-sf-border-strong bg-sf-surface-1 shadow-sf-3">
+      <span className="grid size-24 shrink-0 place-items-center bg-gradient-to-br from-sf-accent to-sf-accent/40 text-white"><Music2 size={30} /></span>
+      <div className="flex min-w-0 flex-1 flex-col justify-between px-4 py-3">
+        <div className="space-y-1.5"><Bar className="h-2 w-24 bg-sf-fg/60" /><Bar className="w-16" /></div>
+        <span className="h-1 overflow-hidden rounded-full bg-sf-fg/15"><span className="block h-full w-2/5 rounded-full bg-sf-accent" /></span>
+        <div className="flex items-center justify-center gap-4 text-sf-fg">
+          <SkipBack size={13} className="fill-current" />
+          <span className="grid size-6 place-items-center rounded-full bg-sf-primary text-sf-on-primary"><Pause size={11} className="fill-current" /></span>
+          <SkipForward size={13} className="fill-current" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PhoneArt() {
+  return (
+    <div className="flex items-end gap-4 self-end">
+      <div className="flex h-36 w-28 flex-col gap-2.5 rounded-t-[20px] border border-b-0 border-sf-border-strong bg-sf-surface-1 px-3 pt-4 shadow-sf-3 md:h-44">
+        <Bar className="h-2 w-14 bg-sf-fg/60" />
+        <div className="grid grid-cols-2 gap-1.5">
+          {['opacity-90', 'opacity-60', 'opacity-40', 'opacity-25'].map((o) => <span key={o} className={cn('h-9 rounded-sf-sm bg-sf-accent', o)} />)}
+        </div>
+        <div className="mt-auto flex items-center justify-between px-1 pb-2.5 text-sf-fg-subtle"><House size={13} className="text-sf-accent" /><Search size={13} /><Library size={13} /></div>
+      </div>
+      <div className="flex h-40 w-28 flex-col items-center gap-2.5 rounded-t-[20px] border border-b-0 border-sf-border-strong bg-sf-surface-1 px-3 pt-4 shadow-sf-3 md:h-48">
+        <span className="grid aspect-square w-full shrink-0 place-items-center rounded-sf-md bg-gradient-to-br from-sf-accent to-sf-accent/40 text-white"><Music2 size={26} /></span>
+        <Bar className="h-2 w-16 bg-sf-fg/60" />
+        <span className="flex items-center gap-2.5 text-sf-fg">
+          <SkipBack size={12} className="fill-current" />
+          <span className="grid size-6 place-items-center rounded-full bg-sf-primary text-sf-on-primary"><Play size={10} className="fill-current" /></span>
+          <SkipForward size={12} className="fill-current" />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+const ART = { mini: MiniArt, phone: PhoneArt, install: InstallArt, clip: ClipArt, palette: PaletteArt, design: DesignArt }
 
 export function WhatsNewArt({ name, icon: Icon }) {
   const Art = ART[name]
   return (
-    <div aria-hidden="true" className="sf-news-stage grid h-40 shrink-0 select-none place-items-center overflow-hidden md:h-52">
+    <div aria-hidden="true" className="sf-news-stage grid h-44 shrink-0 select-none place-items-center overflow-hidden rounded-sf-lg border border-sf-border md:h-56">
       {Art ? <Art /> : <span className="grid size-20 place-items-center rounded-sf-xl bg-sf-accent-soft text-sf-accent"><Icon size={34} /></span>}
     </div>
   )

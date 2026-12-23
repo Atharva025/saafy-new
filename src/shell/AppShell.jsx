@@ -28,6 +28,7 @@ import { hasNews, markNewsSeen } from './whatsNew'
 import { installApp } from './usePwa'
 import { Titlebar } from './Titlebar'
 import { isDesktop } from '@/lib/desktop'
+import { WidgetBridge } from './WidgetBridge'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { useShortcuts } from './useShortcuts'
 import { barFor } from './nav'
@@ -138,6 +139,7 @@ export default function AppShell() {
       </a>
 
       {isDesktop && <Titlebar />}
+      {isDesktop && <WidgetBridge user={user} />}
       <OfflineBanner />
       {!newsOpen && <UpdateBanner />}
       <ResumePrompt user={user} hidden={newsOpen} />

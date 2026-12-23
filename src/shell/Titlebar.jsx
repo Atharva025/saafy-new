@@ -47,7 +47,7 @@ export function Titlebar() {
       <WindowButton label={maximized ? 'Restore' : 'Maximise'} onClick={run((w) => w.toggleMaximize())}>
         {maximized ? <Copy size={12} aria-hidden="true" /> : <Square size={12} aria-hidden="true" />}
       </WindowButton>
-      <WindowButton label="Close to tray" danger onClick={run((w) => w.close())}><X size={16} aria-hidden="true" /></WindowButton>
+      <WindowButton label="Close" danger onClick={run((w) => w.close())}><X size={16} aria-hidden="true" /></WindowButton>
     </header>
   )
 }

@@ -1,37 +1,28 @@
-import { APP_VERSION, CHANGELOG, compareVersions } from '@/changelog'
+import { CHANGELOG, compareVersions } from '@/changelog'
+import { isDesktop } from '@/lib/desktop'
 
-// Which releases this browser has not been told about yet.
-// Imported first in main.jsx: "used Saafy before" is judged by stored data, so it has to run before the app writes any.
+// Release notes (src/changelog.js), and whether this browser or the Windows app has shown the latest ones.
 
 // Not under the 'saafy_' prefix, so "Clear local cache" doesn't bring old news back.
-const SEEN_KEY = 'saafy-seen-version'
+const SEEN = 'saafy-seen-version'
+const LATEST = CHANGELOG[0].version
 
-function remember() {
-  try { localStorage.setItem(SEEN_KEY, APP_VERSION) } catch { /* private mode */ }
-}
-
-function findUnseen() {
-  try {
-    const seen = localStorage.getItem(SEEN_KEY)
-    if (seen) return CHANGELOG.filter((r) => compareVersions(r.version, seen) > 0)
-    if (localStorage.length > 0) return CHANGELOG.slice(0, 1) // used Saafy before releases were tracked
-  } catch {
-    return [] // without storage it would open on every visit
-  }
-  remember() // first visit: everything is new, so there is nothing to announce
-  return []
-}
-
-const unseen = findUnseen()
-let announced = unseen.length === 0
+let unseen = false
+try {
+  const seen = localStorage.getItem(SEEN)
+  unseen = !seen || compareVersions(LATEST, seen) > 0 // someone new sees the latest news too
+} catch { /* without storage it would open on every visit */ }
 
 /** True until the news has been opened once. */
-export const hasNews = () => !announced
+export const hasNews = () => unseen
 
 export function markNewsSeen() {
-  announced = true
-  remember()
+  unseen = false
+  try { localStorage.setItem(SEEN, LATEST) } catch { /* private mode */ }
 }
 
-/** The releases to show: everything missed since the last visit, or else the latest one. */
-export const newsReleases = () => (unseen.length ? unseen : CHANGELOG.slice(0, 1))
+const forHere = (items = []) => items.filter((item) => isDesktop || !item.desktop)
+const lines = (items) => forHere(items).map((item) => item.text || item)
+
+/** The releases without what only applies to the Windows app, unless this is the Windows app. */
+export const RELEASES = CHANGELOG.map((r) => ({ ...r, features: forHere(r.features), improved: lines(r.improved), fixed: lines(r.fixed) }))

@@ -842,13 +842,16 @@ export function PlayerProvider({ children }) {
 
     // Prime the audio element on mount if a song was persisted
     useEffect(() => {
-        if (audioRef.current) {
-            audioRef.current.volume = state.volume
+        // audioRef is only filled in by a later effect, so go to the element itself
+        const audio = audio1Ref.current
+        if (audio) {
+            audio.volume = state.volume
             if (state.currentSong) {
                 const url = extractAudioUrl(state.currentSong)
-                if (url) {
-                    audioRef.current.src = url
-                    audioRef.current.load()
+                // a blob: address (offline copy) died with the last session; togglePlay finds it again
+                if (url && !url.startsWith('blob:')) {
+                    audio.src = url
+                    audio.load()
                 }
             }
         }
@@ -2266,6 +2269,12 @@ export function PlayerProvider({ children }) {
         const audio = activeAudioIndex === 1 ? audio1Ref.current : audio2Ref.current
         if (!audio || !state.currentSong) return
 
+        // Nothing loaded, or it failed to load: play() would wait forever, so load the song again.
+        if (!state.isPlaying && (!audio.getAttribute('src') || audio.error)) {
+            playSong(state.currentSong, playlistLoopSongs)
+            return
+        }
+
         initAudioAnalyser()
         resumeAudioContext()
 
@@ -2278,7 +2287,7 @@ export function PlayerProvider({ children }) {
         }
 
         dispatch({ type: 'SET_PLAYING', payload: !state.isPlaying })
-    }, [dispatch, state.isPlaying, state.currentSong, activeAudioIndex, initAudioAnalyser, resumeAudioContext])
+    }, [dispatch, state.isPlaying, state.currentSong, activeAudioIndex, initAudioAnalyser, resumeAudioContext, playSong, playlistLoopSongs])
 
     const handleNext = useCallback(async () => {
         if (state.repeatMode === 'one' && state.currentSong) {
