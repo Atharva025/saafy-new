@@ -18,12 +18,12 @@ const readRecent = () => {
 
 function Chips({ title, items, icon: Icon, onPick, action }) {
   return (
-    <section aria-label={title} className="sf-chip-section mb-8">
+    <section aria-label={title} className="sf-chip-section mb-8 phone:mb-4">
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="sf-section-title">{title}</h2>
         {action}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="sf-chip-row flex flex-wrap gap-2">
         {items.map((item) => (
           <button key={item} type="button" onClick={() => onPick(item)} className={cn('sf-chip', FOCUS_RING)}>
             {Icon && <Icon size={14} aria-hidden="true" className="text-sf-fg-muted" />}
@@ -102,7 +102,7 @@ export default function SearchPage() {
 
   return (
     <div className="sf-search-page">
-      <header className="sf-search-header mb-8">
+      <header className="sf-search-header mb-8 phone:sr-only">
         <p className="sf-eyebrow">{q ? 'Search results' : 'Discover music'}</p>
         <h1 className="sf-page-title mt-1.5">
           {q ? (
@@ -124,7 +124,7 @@ export default function SearchPage() {
       </header>
 
       {q && !error && (songs.length > 0 || artists.length + extra.albums.length + extra.playlists.length > 0) && (
-        <div role="group" aria-label="Filter results" className="sf-filter-row -mt-3 mb-6 flex flex-wrap gap-2">
+        <div role="group" aria-label="Filter results" className="sf-chip-row sf-filter-row -mt-3 mb-6 flex flex-wrap gap-2 phone:mt-1 phone:mb-3">
           {FILTERS.filter(([k]) => k === 'all' || counts[k] > 0).map(([k, label]) => (
             <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={cn('sf-chip', FOCUS_RING)}>
               {label}{k !== 'all' && <span className="ml-1.5 text-xs tabular-nums opacity-70">{counts[k]}</span>}

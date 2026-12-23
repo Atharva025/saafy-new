@@ -5,6 +5,7 @@ import path from 'path'
 import bcrypt from 'bcryptjs'
 import { runAgent, cleanHistory, AgentError } from './agent.js'
 import { listener } from './listener.js'
+import { summarise } from './stats.js'
 import { cleanPreferences, MAX_NOTES } from './preferences.js'
 
 // Load .env manually to ensure environment variables are present
@@ -1486,119 +1487,11 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'User ID is required' }, 400)
       }
 
-      const userObjectId = new mongoose.Types.ObjectId(userId)
-      const matchStage = { userId: userObjectId }
+      const logs = await PlayLog.find({ userId: new mongoose.Types.ObjectId(userId) })
+        .select('songId songName artistName duration playedAt song.image -_id')
+        .lean()
 
-      // Date filtering based on timeRange
-      if (timeRange === '7d') {
-        matchStage.playedAt = { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
-      } else if (timeRange === '30d') {
-        matchStage.playedAt = { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }
-      }
-
-      // Total Listening Time in Minutes & total play count
-      const durationStats = await PlayLog.aggregate([
-        { $match: matchStage },
-        { $group: { _id: null, totalSeconds: { $sum: "$duration" }, totalPlays: { $sum: 1 } } }
-      ])
-
-      const totalPlays = durationStats[0]?.totalPlays || 0
-      const totalMinutes = Math.round((durationStats[0]?.totalSeconds || 0) / 60)
-
-      // Top 5 Artists
-      const topArtists = await PlayLog.aggregate([
-        { $match: matchStage },
-        { $group: { _id: "$artistName", playCount: { $sum: 1 } } },
-        { $sort: { playCount: -1 } },
-        { $limit: 5 }
-      ])
-
-      // Top 5 Songs
-      const topSongs = await PlayLog.aggregate([
-        { $match: matchStage },
-        { $group: { _id: "$songId", songName: { $first: "$songName" }, artistName: { $first: "$artistName" }, playCount: { $sum: 1 } } },
-        { $sort: { playCount: -1 } },
-        { $limit: 5 }
-      ])
-
-      // Time of Day aggregation (IST +05:30)
-      const timeOfDayStats = await PlayLog.aggregate([
-        { $match: matchStage },
-        {
-          $project: {
-            hour: { $hour: { date: "$playedAt", timezone: "+05:30" } }
-          }
-        },
-        {
-          $group: {
-            _id: {
-              $cond: [
-                { $and: [{ $gte: ["$hour", 6] }, { $lt: ["$hour", 12] }] }, "morning",
-                {
-                  $cond: [
-                    { $and: [{ $gte: ["$hour", 12] }, { $lt: ["$hour", 17] }] }, "afternoon",
-                    {
-                      $cond: [
-                        { $and: [{ $gte: ["$hour", 17] }, { $lt: ["$hour", 21] }] }, "evening",
-                        "night"
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            count: { $sum: 1 }
-          }
-        }
-      ])
-
-      const timeOfDay = { morning: 0, afternoon: 0, evening: 0, night: 0 }
-      timeOfDayStats.forEach(item => {
-        if (item._id && timeOfDay.hasOwnProperty(item._id)) {
-          timeOfDay[item._id] = item.count
-        }
-      })
-
-      // Daily trend aggregation
-      const trendStats = await PlayLog.aggregate([
-        { $match: matchStage },
-        {
-          $group: {
-            _id: { $dateToString: { format: "%Y-%m-%d", date: "$playedAt", timezone: "+05:30" } },
-            count: { $sum: 1 }
-          }
-        },
-        { $sort: { _id: 1 } }
-      ])
-
-      let trend = []
-      if (timeRange === '7d' || timeRange === '30d') {
-        const days = timeRange === '7d' ? 7 : 30
-        const trendMap = new Map(trendStats.map(t => [t._id, t.count]))
-        for (let i = days - 1; i >= 0; i--) {
-          const date = new Date(Date.now() - i * 24 * 60 * 60 * 1000)
-          const localDate = new Date(date.getTime() + 5.5 * 60 * 60 * 1000)
-          const dateString = localDate.toISOString().split('T')[0]
-          trend.push({
-            date: dateString,
-            count: trendMap.get(dateString) || 0
-          })
-        }
-      } else {
-        trend = trendStats.map(t => ({ date: t._id, count: t.count }))
-      }
-
-      return sendJson(res, {
-        success: true,
-        stats: {
-          totalPlays,
-          totalMinutes,
-          topArtists: topArtists.map(a => ({ artistName: a._id, playCount: a.playCount })),
-          topSongs: topSongs.map(s => ({ songId: s._id, songName: s.songName, artistName: s.artistName, playCount: s.playCount })),
-          timeOfDay,
-          trend
-        }
-      }, 200)
+      return sendJson(res, { success: true, stats: summarise(logs, timeRange) }, 200)
     }
 
     // 9. Import Spotify Playlist: POST /api/playlists/import-spotify

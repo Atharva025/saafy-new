@@ -4,6 +4,10 @@
 @import "./ui/tokens.css";
 /* phones held sideways and other short windows */
 @custom-variant land (@media (orientation: landscape) and (max-height: 520px));
+/* Layout tiers. phone: bottom tabs. From 44rem (every iPad, and phones held sideways): a labelled rail.
+   From lg: the full sidebar. The phone query is repeated in ui/touch.js. */
+@custom-variant phone (@media ((max-width: 703.98px) and (min-height: 520.02px)) or ((max-width: 703.98px) and (orientation: portrait)));
+@theme { --breakpoint-md: 44rem; --breakpoint-lg: 68.75rem; }
 /* devices with no hover (phones, tablets): anything revealed on hover must be shown outright */
 @custom-variant touch (@media (hover: none));
 

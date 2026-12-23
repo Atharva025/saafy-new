@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { authenticatedFetch, getSong, addSongToRecommender, getRecommendations, searchSongs, syncSession, trackPlay, getFavorites, addFavorite, removeFavorite, syncCloudSettings, getCloudSettings, getListeningHistoryFromDb } from '@/lib/api'
 import { getForYouMix } from '@/lib/discovery'
+import { buildRadio } from '@/lib/radio'
 import { onMediaControl } from '@/lib/desktop'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
 import { addToSessionPlayedSongs, hasBeenPlayedInSession } from '@/utils/sessionStorage'
@@ -1227,12 +1228,6 @@ export function PlayerProvider({ children }) {
         return [song, ...rest]
     }
 
-    const appendUnique = (queue, songs) => {
-        const ids = new Set(queue.map((s) => s?.id))
-        const uniqueAdds = songs.filter((s) => s?.id && !ids.has(s.id))
-        return [...queue, ...uniqueAdds]
-    }
-
     const extendQueueIfNeeded = async () => {
         if (autoQueueingRef.current) return
         if (state.queue.length >= 2) return
@@ -1243,23 +1238,9 @@ export function PlayerProvider({ children }) {
             let tracksToAppend = []
 
             if ((settings.smartAutoplay || settings.songRadioAutoplay) && state.currentSong?.id) {
-                log.info('🧠 Smart Autoplay / Song Radio: Fetching recommendations for song:', state.currentSong.id)
-                const response = await getRecommendations(state.currentSong.id, 10)
-                if (response.success && response.recommendations && response.recommendations.length > 0) {
-                    const fullSongs = await Promise.all(
-                        response.recommendations.map(async (rec) => {
-                            try {
-                                const songResponse = await getSong(rec.song_id)
-                                if (songResponse.success && songResponse.data) {
-                                    return normalizeImageForSong(songResponse.data)
-                                }
-                            } catch (e) { }
-                            return null
-                        })
-                    )
-                    tracksToAppend = fullSongs.filter(song => song !== null)
-                    log.info(`🧠 Smart Autoplay / Song Radio resolved ${tracksToAppend.length} recommendations`)
-                }
+                const radio = await buildRadio(state.currentSong, { limit: 10, exclude: [...state.history.slice(-30), ...state.queue] })
+                tracksToAppend = radio.map(normalizeImageForSong)
+                log.info(`🧠 Smart Autoplay / Song Radio added ${tracksToAppend.length} songs`)
             }
 
             // Fallback to general mix if no recommendations found and smartAutoplay is enabled
@@ -2233,6 +2214,9 @@ export function PlayerProvider({ children }) {
         }
     }, [dispatch, activeAudioIndex, state.volume, resolveSongDetails, setPlaylistLoopSongs, initAudioAnalyser, resumeAudioContext, handleSongPlayback])
 
+    const currentSongRef = useRef(state.currentSong)
+    currentSongRef.current = state.currentSong
+
     const startRadio = useCallback(async (seedItem, type = 'song') => {
         log.info(`📻 Starting Radio seeded by ${type}:`, seedItem)
         
@@ -2242,71 +2226,29 @@ export function PlayerProvider({ children }) {
         try {
             if (type === 'song') {
                 seedSong = seedItem
-                // Fetch recommendations for the seed song
-                const response = await getRecommendations(seedSong.id, 15)
-                if (response.success && response.recommendations && response.recommendations.length > 0) {
-                    const fullSongs = await Promise.all(
-                        response.recommendations.map(async (rec) => {
-                            try {
-                                const songResponse = await getSong(rec.song_id)
-                                if (songResponse.success && songResponse.data) {
-                                    return normalizeImageForSong(songResponse.data)
-                                }
-                            } catch (e) {}
-                            return null
-                        })
-                    )
-                    queueTracks = fullSongs.filter(s => s !== null)
-                }
             } else if (type === 'artist') {
                 const artistName = typeof seedItem === 'string' ? seedItem : (seedItem.name || seedItem.title || '')
                 if (!artistName) return
-
-                // Search songs by artist
-                const searchResponse = await searchSongs(artistName, 0, 15)
-                if (searchResponse.success && searchResponse.data?.results?.length > 0) {
-                    const artistSongs = searchResponse.data.results.map(normalizeImageForSong)
-                    seedSong = artistSongs[0]
-                    queueTracks = artistSongs.slice(1)
-                    
-                    // Also fetch some recommendations for the first song to mix in
-                    try {
-                        const recResponse = await getRecommendations(seedSong.id, 8)
-                        if (recResponse.success && recResponse.recommendations) {
-                            const fullSongs = await Promise.all(
-                                recResponse.recommendations.map(async (rec) => {
-                                    try {
-                                        const songResponse = await getSong(rec.song_id)
-                                        if (songResponse.success && songResponse.data) {
-                                            return normalizeImageForSong(songResponse.data)
-                                        }
-                                    } catch (e) {}
-                                    return null
-                                })
-                            )
-                            const recSongs = fullSongs.filter(s => s !== null)
-                            // Mix them together uniquely
-                            queueTracks = appendUnique(queueTracks, recSongs)
-                        }
-                    } catch (e) {
-                        log.warn('Failed to fetch mix recommendations for artist radio seed song', e)
-                    }
-                }
+                const searchResponse = await searchSongs(artistName, 0, 1)
+                seedSong = searchResponse.data?.results?.[0] || null
             }
 
             if (seedSong) {
-                // Clear existing queue and play seed song
+                queueTracks = (await buildRadio(seedSong)).map(normalizeImageForSong)
+            }
+
+            if (queueTracks.length === 0) {
+                toast.error('Could not find enough songs for a radio')
+                return
+            }
+
+            // Starting from the song that is already on keeps it playing where it is.
+            if (seedSong.id !== currentSongRef.current?.id) {
                 dispatch({ type: 'CLEAR_QUEUE' })
                 await playSong(seedSong, [])
-                
-                if (queueTracks.length > 0) {
-                    dispatch({ type: 'SET_QUEUE', payload: queueTracks })
-                }
-                
-                toast.success(`Started radio based on "${seedSong.name || seedSong.title}"`)
-            } else {
-                toast.error('Could not find enough tracks to start radio')
             }
+            dispatch({ type: 'SET_QUEUE', payload: queueTracks })
+            toast.success(`Started radio based on "${seedSong.name || seedSong.title}"`)
         } catch (err) {
             log.error('Failed to start radio:', err)
             toast.error('Error starting radio')
@@ -2367,11 +2309,13 @@ export function PlayerProvider({ children }) {
             log.info('Queue empty - fetching random song for continuous playback')
 
             try {
-                // Try to get a random song from recommendations first
-                if (recommendations.length > 0) {
-                    const randomRec = recommendations[Math.floor(Math.random() * recommendations.length)]
-                    log.info('Playing random recommendation:', randomRec.name)
-                    await playSong(randomRec)
+                // Carry on from the song that just finished
+                const radio = state.currentSong
+                    ? await buildRadio(state.currentSong, { exclude: state.history.slice(-30) })
+                    : []
+                if (radio.length > 0) {
+                    await playSong(radio[0])
+                    dispatch({ type: 'SET_QUEUE', payload: radio.slice(1).map(normalizeImageForSong) })
                     return
                 }
 
@@ -2432,7 +2376,7 @@ export function PlayerProvider({ children }) {
             log.error('Failed to play next song in handleNext:', err)
             dispatch({ type: 'SET_PLAYING', payload: false })
         }
-    }, [dispatch, state.repeatMode, state.currentSong, playlistLoopSongs, state.queue, recommendations, playSong, resolveSongDetails, handleSongPlayback])
+    }, [dispatch, state.repeatMode, state.currentSong, playlistLoopSongs, state.queue, state.history, playSong, resolveSongDetails, handleSongPlayback])
 
     const handlePrevious = useCallback(async () => {
         // Restart if more than 3 seconds played

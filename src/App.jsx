@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { PlayerProvider, usePlayer } from '@/context/PlayerContext'
+import { PlayerProvider, usePlayer, usePlayerCore } from '@/context/PlayerContext'
 import { ThemeProvider, useTheme } from '@/context/ThemeContext'
 import { ToastProvider, useToast } from '@/context/ToastContext'
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -4114,7 +4114,7 @@ function PageWrapper({ children }) {
 }
 
 function AppContent() {
-  const { isImmersiveOpen, setIsImmersiveOpen, isQueueOpen, setIsQueueOpen } = usePlayer()
+  const { isImmersiveOpen, setIsImmersiveOpen, isQueueOpen, setIsQueueOpen } = usePlayerCore()
   const location = useLocation()
 
   // The new design-system shell is the default. The old home lives at #/legacy; #/styleguide is the design reference.

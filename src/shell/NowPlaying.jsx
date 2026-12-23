@@ -24,10 +24,12 @@ import {
   LocateFixed,
   Scissors,
   Sparkles,
+  GripVertical,
 } from 'lucide-react'
 import { IconButton, Cover, Skeleton, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer, usePlayerProgress } from '@/context/PlayerContext'
 import { useEscapeLayer } from '@/ui/useEscapeLayer'
+import { useDragSort, useMedia, useSwipeDown } from '@/ui/touch'
 import { toTrack } from './track'
 import { useLyrics } from './useLyrics'
 import { PlaybackOptions } from './PlaybackOptions'
@@ -76,7 +78,7 @@ function NowPlayingSeek({ value, max, onChange, label, valueText, disabled }) {
       disabled={disabled}
       onChange={(e) => onChange?.(Number(e.target.value))}
       style={{ '--sf-fill': `${pct}%` }}
-      className={cn('sf-np-seek h-5 w-full cursor-pointer appearance-none bg-transparent disabled:opacity-40', FOCUS_RING)}
+      className={cn('sf-np-seek h-5 w-full touch:h-8 cursor-pointer appearance-none bg-transparent disabled:opacity-40', FOCUS_RING)}
     />
   )
 }
@@ -136,7 +138,7 @@ function NowPlayingTabs({ tabs, value, onChange, idPrefix }) {
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cn(
-              'relative z-10 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-wide cursor-pointer transition-colors duration-200 sm:px-4',
+              'relative z-10 flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs touch:h-10 touch:text-sm font-semibold tracking-wide cursor-pointer transition-colors duration-200 sm:px-4',
               FOCUS_RING,
               selected ? 'text-[#0a0a0a]' : 'text-[var(--np-muted)] hover:text-[var(--np-fg)]',
             )}
@@ -234,8 +236,8 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
   }
 
   const lineClass = (i) => {
-    if (!synced) return 'text-[15px] sm:text-base font-medium leading-[1.7] text-[var(--np-fg)]/80'
-    const base = 'sf-lyric-line text-[clamp(1.05rem,1.45vw,1.375rem)] leading-[1.38] tracking-tight'
+    if (!synced) return 'text-base sm:text-lg font-medium leading-[1.6] text-[var(--np-fg)]/85'
+    const base = 'sf-lyric-line text-[clamp(1.3rem,1.45vw,1.375rem)] md:text-[clamp(1.5rem,1.45vw,1.5rem)] lg:text-[clamp(1.05rem,1.45vw,1.375rem)] land:text-[1.15rem] leading-[1.38] tracking-tight'
     if (i === active) return `${base} sf-lyric-line--active font-bold`
     const dist = Math.abs(i - active)
     if (i < active) {
@@ -263,12 +265,12 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
                 onChange={(e) => setQ(e.target.value)}
                 aria-label="Search lyrics manually"
                 placeholder="Search different lyrics version…"
-                className="h-8 min-w-0 flex-1 bg-transparent px-1 text-sm text-[var(--np-fg)] placeholder:text-[var(--np-subtle)] focus:outline-none"
+                className="h-8 touch:h-10 touch:text-base min-w-0 flex-1 bg-transparent px-1 text-sm text-[var(--np-fg)] placeholder:text-[var(--np-subtle)] focus:outline-none"
               />
               <button
                 type="submit"
                 className={cn(
-                  'h-8 rounded-full bg-[var(--np-fg)] px-3.5 text-xs font-semibold text-[#0a0a0a] cursor-pointer transition-opacity hover:opacity-90',
+                  'h-8 touch:h-10 rounded-full bg-[var(--np-fg)] px-3.5 text-xs font-semibold text-[#0a0a0a] cursor-pointer transition-opacity hover:opacity-90',
                   FOCUS_RING,
                 )}
               >
@@ -293,7 +295,7 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
           ))}
         </div>
       ) : status === 'none' ? (
-        <div className="flex min-h-[18rem] flex-1 flex-col items-center justify-center gap-5 px-4 py-10 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-4 lg:py-10 text-center">
           <div className="grid size-14 place-items-center rounded-2xl border border-white/[0.08] bg-white/[0.04] text-[var(--np-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <Mic2 size={24} aria-hidden="true" />
           </div>
@@ -308,12 +310,12 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
                 onChange={(e) => setQ(e.target.value)}
                 aria-label="Search lyrics manually"
                 placeholder="Search by title or artist…"
-                className="h-8 min-w-0 flex-1 bg-transparent px-3.5 text-sm text-[var(--np-fg)] placeholder:text-[var(--np-subtle)] focus:outline-none"
+                className="h-8 touch:h-10 touch:text-base min-w-0 flex-1 bg-transparent px-3.5 text-sm text-[var(--np-fg)] placeholder:text-[var(--np-subtle)] focus:outline-none"
               />
               <button
                 type="submit"
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--np-fg)] px-4 text-xs font-semibold text-[#0a0a0a] cursor-pointer transition-opacity hover:opacity-90',
+                  'inline-flex h-8 touch:h-10 items-center gap-1.5 rounded-full bg-[var(--np-fg)] px-4 text-xs font-semibold text-[#0a0a0a] cursor-pointer transition-opacity hover:opacity-90',
                   FOCUS_RING,
                 )}
               >
@@ -331,17 +333,10 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
             onTouchStart={markManualScroll}
             className="sf-scroll sf-lyrics-scroll h-full overflow-y-auto pr-2 md:pr-4"
           >
-            {!synced && (
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs font-medium text-[var(--np-muted)]">
-                <Mic2 size={12} aria-hidden="true" />
-                <span>Lyrics aren&apos;t time-synced for this track</span>
-              </div>
-            )}
-
             <ol
               className={cn(
                 'flex flex-col',
-                synced ? 'gap-3.5 py-[min(20vh,7rem)]' : 'gap-2.5 pb-12 pt-1',
+                synced ? 'gap-3.5 pb-[min(20vh,7rem)] pt-3 lg:pt-[min(20vh,7rem)]' : 'gap-1.5 pb-12 pt-3',
               )}
               aria-label="Lyrics"
             >
@@ -371,6 +366,9 @@ function LyricsView({ song, progress, seekTo, lyricsState, searchOpen, onCloseSe
                           {fmt(l.time)}
                         </span>
                       </button>
+                    ) : /^\[.*\]$/.test(l.text.trim()) ? (
+                      // "[Verse 1: Singer]" becomes a quiet label for the block below it
+                      <p className="pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--np-subtle)] first:pt-0">{l.text.trim().slice(1, -1).split(':')[0]}</p>
                     ) : (
                       <p className={lineClass(i)}>{l.text}</p>
                     )}
@@ -413,11 +411,12 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
   const move = (from, to) => {
     if (to >= 0 && to < queue.length && from !== to) reorderQueue?.(from, to)
   }
+  const { dragging, row, handle } = useDragSort(queue.length, move)
 
   return (
-    <div className="sf-scroll min-h-0 flex-1 overflow-y-auto pr-1 md:pr-3">
+    <div className="sf-scroll min-h-0 flex-1 overscroll-contain overflow-y-auto pr-1 md:pr-3">
       {currentTrack && (
-        <div className="mb-4">
+        <div className="mb-4 max-lg:hidden">
           <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--np-subtle)]">
             Playing now
           </p>
@@ -438,11 +437,11 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
       )}
 
       <div>
-        <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--np-subtle)]">
+        <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--np-subtle)] max-lg:hidden">
           Up next
         </p>
         {!queue.length ? (
-          <div className="flex min-h-[14rem] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.02] px-6 py-10 text-center">
+          <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.02] px-6 py-10 text-center">
             <ListMusic size={26} className="text-[var(--np-subtle)]" aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-sm font-medium text-[var(--np-fg)]">Your queue is empty</p>
@@ -456,7 +455,8 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
               return (
                 <li
                   key={`${s.id}-${i}`}
-                  className="group flex items-center gap-2 rounded-xl p-1.5 pr-2.5 transition-colors duration-150 hover:bg-white/[0.06]"
+                  style={row(i)}
+                  className={cn('group flex items-center gap-2 rounded-xl p-1.5 pr-2.5 hover:bg-white/[0.06] touch:gap-0 touch:p-0 touch:hover:bg-transparent', dragging === i && '!bg-[#242428] shadow-sf-3')}
                 >
                   <button
                     type="button"
@@ -464,12 +464,12 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
                     aria-label={`Play ${t.title} by ${t.artist}`}
                     className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left cursor-pointer', FOCUS_RING)}
                   >
-                    <span className="hidden w-6 shrink-0 text-center text-xs font-medium tabular-nums text-[var(--np-subtle)] sm:inline-block">
+                    <span className="hidden w-6 shrink-0 touch:!hidden text-center text-xs font-medium tabular-nums text-[var(--np-subtle)] sm:inline-block">
                       <span className="group-hover:hidden">{String(i + 1).padStart(2, '0')}</span>
                       <Play size={13} className="mx-auto hidden fill-current text-[var(--np-fg)] group-hover:block" aria-hidden="true" />
                     </span>
                     <div className="relative shrink-0">
-                      <Cover src={t.image} framed className="size-10 !rounded-lg" />
+                      <Cover src={t.image} framed className="size-10 !rounded-lg touch:size-12" />
                       <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/50 opacity-0 transition-opacity group-hover:opacity-100 sm:hidden">
                         <Play size={14} className="fill-current text-white" aria-hidden="true" />
                       </span>
@@ -480,11 +480,11 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
                     </span>
                   </button>
 
-                  <span className="text-xs tabular-nums text-[var(--np-subtle)] group-hover:hidden group-focus-within:hidden">
+                  <span className="text-xs tabular-nums text-[var(--np-subtle)] group-hover:hidden group-focus-within:hidden touch:hidden">
                     {fmt(t.duration)}
                   </span>
 
-                  <span className="hidden items-center gap-0.5 group-hover:flex group-focus-within:flex">
+                  <span className="hidden items-center gap-0.5 group-hover:flex group-focus-within:flex touch:flex">
                     {reorderQueue && (
                       <>
                         <IconButton
@@ -493,7 +493,7 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
                           label={`Move ${t.title} up`}
                           onClick={() => move(i, i - 1)}
                           disabled={i === 0}
-                          className="!size-7 !text-[var(--np-muted)] hover:!bg-white/10 hover:!text-[var(--np-fg)]"
+                          className="!size-7 touch:hidden !text-[var(--np-muted)] hover:!bg-white/10 hover:!text-[var(--np-fg)]"
                         />
                         <IconButton
                           icon={ArrowDown}
@@ -501,7 +501,7 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
                           label={`Move ${t.title} down`}
                           onClick={() => move(i, i + 1)}
                           disabled={i === queue.length - 1}
-                          className="!size-7 !text-[var(--np-muted)] hover:!bg-white/10 hover:!text-[var(--np-fg)]"
+                          className="!size-7 touch:hidden !text-[var(--np-muted)] hover:!bg-white/10 hover:!text-[var(--np-fg)]"
                         />
                       </>
                     )}
@@ -515,6 +515,9 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
                       />
                     )}
                   </span>
+                  <span {...handle(i)} aria-hidden="true" className="grid h-11 w-6 shrink-0 cursor-grab place-items-center text-[var(--np-subtle)] active:cursor-grabbing touch:w-11">
+                    <GripVertical size={18} />
+                  </span>
                 </li>
               )
             })}
@@ -525,7 +528,21 @@ function UpNextView({ currentTrack, isPlaying, queue, playSong, reorderQueue, re
   )
 }
 
-/** Full-screen Now Playing — studio-refined obsidian takeover; artwork + console | lyrics / queue. */
+/** Lyrics / Up next switches under the controls, for screens that show one thing at a time. */
+function ViewButton({ icon: Icon, on, onClick, children }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn('inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors', FOCUS_RING, on ? 'bg-[var(--np-fg)] text-[#0a0a0a]' : 'bg-white/[0.08] text-[var(--np-fg)]')}>
+      <Icon size={18} aria-hidden="true" />
+      {children}
+    </button>
+  )
+}
+
+/**
+ * Full-screen Now Playing. Desktops and iPads on their side show artwork + controls beside lyrics / queue.
+ * Everything narrower shows one thing at a time above the controls: artwork, lyrics or the queue.
+ * Layout lives in tokens.css (.sf-np-*). Pull the artwork or the top bar down to close.
+ */
 export default function NowPlaying({ isOpen, onClose }) {
   const {
     currentSong,
@@ -552,7 +569,13 @@ export default function NowPlaying({ isOpen, onClose }) {
   } = usePlayer()
   const progress = usePlayerProgress()
 
-  const [tab, setTab] = useState('lyrics')
+  const wide = useMedia('(min-width: 1100px) and (min-height: 520.02px)')
+  const [wideTab, setWideTab] = useState('lyrics')
+  const [view, setView] = useState('art') // narrower screens: 'art' | 'lyrics' | 'queue'
+  const tab = wide ? wideTab : view
+  const flip = (id) => { setView((v) => (v === id ? 'art' : id)); setSearchOpen(false) }
+  const root = useRef(null)
+  const grab = useSwipeDown(onClose, root)
   const [showRemaining, setShowRemaining] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const closeRef = useRef(null)
@@ -571,13 +594,13 @@ export default function NowPlaying({ isOpen, onClose }) {
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     document.documentElement.setAttribute('data-now-playing', '')
-    const root = document.getElementById('root')
-    root?.setAttribute('inert', '')
+    const app = document.getElementById('root')
+    app?.setAttribute('inert', '')
     closeRef.current?.focus()
     return () => {
       document.body.style.overflow = prevOverflow
       document.documentElement.removeAttribute('data-now-playing')
-      root?.removeAttribute('inert')
+      app?.removeAttribute('inert')
       prevFocus?.focus?.()
     }
   }, [isOpen, onClose])
@@ -585,6 +608,8 @@ export default function NowPlaying({ isOpen, onClose }) {
   if (!isOpen || !currentSong) return null
 
   const track = toTrack(currentSong)
+  // `Song (From "Film")` reads better as the song, with the film on its own line
+  const [, songName, film] = track.title.match(/^(.+?)\s*[([]from\s+["“']?(.+?)["”']?[)\]]$/i) || [null, track.title, '']
   const liked = !!(likedSongIds?.has ? likedSongIds.has(track.id) : likedSongIds?.includes?.(track.id))
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat
   const repeatOn = repeatMode && repeatMode !== 'none' && repeatMode !== 'off'
@@ -598,9 +623,99 @@ export default function NowPlaying({ isOpen, onClose }) {
   const chromeBtn = '!text-[var(--np-muted)] hover:!bg-white/10 hover:!text-[var(--np-fg)]'
   const chromeBtnOn = '!bg-white/[0.08] !text-[var(--np-fg)] hover:!bg-white/[0.14]'
 
+  const panel = (
+    <section
+      aria-label="Lyrics and queue"
+      className="sf-np-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-col lg:max-w-none lg:py-2"
+    >
+      {/* Segmented tabs + contextual toolbar */}
+      <div className="mb-3 flex min-h-11 shrink-0 flex-wrap land:mb-0 items-center justify-between gap-3">
+        {wide ? (
+          <NowPlayingTabs
+            idPrefix={idPrefix}
+            tabs={[
+              { id: 'lyrics', label: 'Lyrics' },
+              { id: 'queue', label: 'Up next', badge: upNext.length > 0 ? upNext.length : undefined },
+            ]}
+            value={tab}
+            onChange={setWideTab}
+          />
+        ) : (
+          <h3 className="text-base font-semibold text-[var(--np-fg)]">{tab === 'queue' ? 'Up next' : 'Lyrics'}</h3>
+        )}
+        <div className="flex items-center gap-2">
+          {tab === 'lyrics' && lyricsState.status === 'ready' && !lyricsState.synced && (
+            <span className="text-xs text-[var(--np-subtle)]">Not synced</span>
+          )}
+          {tab === 'lyrics' ? (
+            <>
+              <IconButton
+                icon={SearchIcon}
+                label={searchOpen ? 'Hide lyrics search' : 'Search different lyrics'}
+                size="sm"
+                active={searchOpen}
+                onClick={() => setSearchOpen((v) => !v)}
+                className={searchOpen ? chromeBtnOn : chromeBtn}
+              />
+            </>
+          ) : (
+            upNext.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="hidden text-xs font-medium text-[var(--np-subtle)] sm:inline">
+                  {upNext.length} {upNext.length === 1 ? 'track' : 'tracks'} · {fmtMinutes(queueTotalSecs)}
+                </span>
+                {clearQueue && (
+                  <button
+                    type="button"
+                    onClick={clearQueue}
+                    className={cn(
+                      'inline-flex h-7 touch:h-10 touch:px-4 touch:text-sm items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 text-xs font-medium text-[var(--np-muted)] cursor-pointer transition-colors hover:bg-white/[0.1] hover:text-[var(--np-fg)]',
+                      FOCUS_RING,
+                    )}
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                    Clear
+                  </button>
+                )}
+              </div>
+            )
+          )}
+        </div>
+      </div>
+      {/* Active panel */}
+      <div
+        id={`${idPrefix}-panel-${tab}`}
+        role={wide ? 'tabpanel' : undefined}
+        aria-labelledby={wide ? `${idPrefix}-tab-${tab}` : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {tab === 'lyrics' ? (
+          <LyricsView
+            song={currentSong}
+            progress={progress || 0}
+            seekTo={seekTo}
+            lyricsState={lyricsState}
+            searchOpen={searchOpen}
+            onCloseSearch={() => setSearchOpen(false)}
+          />
+        ) : (
+          <UpNextView
+            currentTrack={track}
+            isPlaying={isPlaying}
+            queue={upNext}
+            playSong={playSong}
+            reorderQueue={reorderQueue}
+            removeFromQueue={removeFromQueue}
+          />
+        )}
+      </div>
+    </section>
+  )
+
   return createPortal(
     <MotionConfig reducedMotion="user">
       <div
+        ref={root}
         role="dialog"
         aria-modal="true"
         aria-label="Now playing"
@@ -619,20 +734,19 @@ export default function NowPlaying({ isOpen, onClose }) {
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_24%_48%,transparent_0%,rgba(5,5,5,0.68)_52%,rgba(5,5,5,0.94)_100%)]" />
         </div>
 
-        <header className="relative z-20 mx-auto flex h-16 w-full max-w-[1220px] shrink-0 items-center px-3 md:px-6">
-          <IconButton ref={closeRef} icon={ChevronDown} label="Close now playing" onClick={onClose} className={chromeBtn} />
+        <header {...grab} className="relative z-20 mx-auto mt-[env(safe-area-inset-top)] flex h-14 w-full max-w-[1120px] shrink-0 items-center px-2 md:px-6 lg:h-16 land:h-12 land:px-[max(1rem,env(safe-area-inset-left))]">
+          <IconButton ref={closeRef} icon={ChevronDown} iconSize={26} label="Close now playing" onClick={onClose} className={chromeBtn} />
+          <div className="ml-auto flex items-center gap-1">
+            <IconButton icon={Scissors} size="sm" label="Make a clip" onClick={() => openClip(currentSong)} className={chromeBtn} />
+            {canAsk(currentSong) && <IconButton icon={Sparkles} size="sm" label="Ask about this song" onClick={() => askAbout(currentSong)} className={chromeBtn} />}
+            <PlaybackOptions below className="shrink-0" />
+          </div>
         </header>
 
-        {/* Main 2-column stage */}
-        <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1220px] flex-1 flex-col overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:flex-row lg:items-stretch lg:gap-16 lg:overflow-hidden lg:px-8 lg:pb-8 xl:gap-24 land:flex-row land:items-stretch land:gap-8 land:overflow-hidden land:px-6 land:pb-3">
-          {/* Left column — artwork + transport console */}
-          <section
-            aria-label="Player"
-            className="flex shrink-0 flex-col py-2 lg:w-[360px] lg:overflow-y-auto lg:py-2 xl:w-[400px] land:w-[44%] land:overflow-y-auto sf-no-scrollbar"
-          >
-            <div className="my-auto w-full">
-              {/* Album Artwork — viewport-height capped so it never clips on shorter desktop windows */}
-              <div className="relative mx-auto w-[min(260px,36dvh)] sm:w-[min(300px,40dvh)] lg:w-[min(100%,40dvh)] land:w-[min(100%,22dvh)]">
+        <div className="sf-np-stage relative z-10 mx-auto min-h-0 w-full max-w-[1120px] flex-1 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-10 lg:px-8 lg:pb-8 land:pb-[max(0.5rem,env(safe-area-inset-bottom))] land:pl-[max(1.5rem,env(safe-area-inset-left))] land:pr-[max(1.5rem,env(safe-area-inset-right))]">
+          {wide || view === 'art' ? (
+            <div {...grab} className="sf-np-art">
+              <div className="sf-np-cover relative">
                 {track.image && (
                   <div
                     aria-hidden="true"
@@ -645,7 +759,7 @@ export default function NowPlaying({ isOpen, onClose }) {
                 )}
                 <div
                   className={cn(
-                    'relative overflow-hidden rounded-xl ring-1 ring-white/[0.14] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.9)] transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transform-none',
+                    'relative overflow-hidden rounded-xl phone:rounded-2xl ring-1 ring-white/[0.14] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.9)] transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transform-none',
                     isPlaying ? 'scale-100 opacity-100' : 'scale-[0.96] opacity-90',
                   )}
                 >
@@ -653,7 +767,7 @@ export default function NowPlaying({ isOpen, onClose }) {
                     src={track.image}
                     alt={`${track.title} cover`}
                     priority
-                    sizes="(min-width: 1024px) 400px, 90vw"
+                    sizes="(min-width: 1100px) 400px, 90vw"
                     className="aspect-square w-full !rounded-none"
                   />
                   <div
@@ -662,211 +776,131 @@ export default function NowPlaying({ isOpen, onClose }) {
                   />
                 </div>
               </div>
+            </div>
+          ) : panel}
 
-              {/* Track identity + controls */}
-              <div className="mx-auto mt-6 w-full max-w-[360px] lg:max-w-[400px] land:mt-3">
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="min-w-0 flex-1">
-                    <h2 title={track.title} className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-[var(--np-fg)] sm:text-2xl">
-                      {track.title}
-                    </h2>
-                    <p className="mt-1 truncate text-sm text-[var(--np-muted)]">
-                      {track.artistHref ? (
-                        <a href={track.artistHref} onClick={onClose} className="hover:text-[var(--np-fg)] hover:underline">
-                          {track.artist}
-                        </a>
-                      ) : (
-                        track.artist
-                      )}
-                    </p>
-                  </div>
-
-                  <IconButton
-                    icon={Heart}
-                    label={liked ? 'Remove from liked songs' : 'Add to liked songs'}
-                    active={liked}
-                    size="sm"
-                    onClick={() => toggleLikeSong?.(currentSong)}
-                    className={cn(
-                      'mt-0.5 !size-8 border border-transparent transition-transform active:scale-90',
-                      liked
-                        ? '!text-sf-accent hover:!bg-sf-accent-soft [&_svg]:fill-current'
-                        : cn(chromeBtn, 'hover:border-white/[0.08]'),
-                    )}
-                  />
-                </div>
-
-                {/* Seek scrubber */}
-                <div className="mt-5 land:mt-1">
-                  <NowPlayingSeek
-                    value={safeProgress}
-                    max={duration || 1}
-                    onChange={seekTo}
-                    label="Seek"
-                    valueText={`${fmt(progress)} of ${fmt(duration)}`}
-                    disabled={!duration}
-                  />
-                  <div className="mt-0.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-[var(--np-subtle)]">
-                    <span>{fmt(progress)}</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowRemaining((v) => !v)}
-                      aria-label={showRemaining ? 'Show total duration' : 'Show remaining time'}
-                      className={cn('cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-[var(--np-muted)]', FOCUS_RING)}
-                    >
-                      {showRemaining && duration ? `-${fmt(remaining)}` : fmt(duration)}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Transport deck */}
-                <div className="mt-3 flex items-center justify-between sm:justify-center sm:gap-2.5">
-                  <div className="relative flex flex-col items-center">
-                    <IconButton
-                      icon={Shuffle}
-                      label="Shuffle"
-                      size="sm"
-                      active={!!shuffleMode}
-                      onClick={toggleShuffle}
-                      className={cn('!size-9', shuffleMode ? chromeBtnOn : chromeBtn)}
-                    />
-                    {shuffleMode && (
-                      <span aria-hidden="true" className="absolute -bottom-0.5 size-1 rounded-full bg-sf-accent" />
-                    )}
-                  </div>
-
-                  <IconButton
-                    icon={SkipBack}
-                    label="Previous"
-                    onClick={handlePrevious}
-                    className={cn('!size-9 [&_svg]:fill-current', chromeBtn)}
-                  />
-
-                  <IconButton
-                    icon={isPlaying ? Pause : Play}
-                    label={isPlaying ? 'Pause' : 'Play'}
-                    solid
-                    onClick={togglePlay}
-                    className="!size-12 [&_svg]:fill-current !bg-[var(--np-fg)] !text-[#0a0a0a] !shadow-[0_10px_28px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.2)] hover:!scale-[1.05]"
-                  />
-
-                  <IconButton
-                    icon={SkipForward}
-                    label="Next"
-                    onClick={handleNext}
-                    className={cn('!size-9 [&_svg]:fill-current', chromeBtn)}
-                  />
-
-                  <div className="relative flex flex-col items-center">
-                    <IconButton
-                      icon={RepeatIcon}
-                      label="Repeat"
-                      size="sm"
-                      active={repeatOn}
-                      onClick={toggleRepeat}
-                      className={cn('!size-9', repeatOn ? chromeBtnOn : chromeBtn)}
-                    />
-                    {repeatOn && (
-                      <span aria-hidden="true" className="absolute -bottom-0.5 size-1 rounded-full bg-sf-accent" />
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center gap-3">
-                  <IconButton icon={VolIcon} size="sm" label={volume === 0 ? 'Unmute' : 'Mute'} onClick={() => setVolume(volume === 0 ? 0.7 : 0)} className={chromeBtn} />
-                  <div className="min-w-0 flex-1">
-                    <NowPlayingVolume value={volPct} onChange={(v) => setVolume(v / 100)} label="Volume" valueText={`${volPct} percent`} />
-                  </div>
-                  <IconButton icon={Scissors} size="sm" label="Make a clip" onClick={() => openClip(currentSong)} className={chromeBtn} />
-                  {canAsk(currentSong) && <IconButton icon={Sparkles} size="sm" label="Ask about this song" onClick={() => askAbout(currentSong)} className={chromeBtn} />}
-                  <PlaybackOptions className="shrink-0" />
-                </div>
+          <section aria-label="Player" className="sf-np-console mx-auto w-full max-w-[34rem] pt-6 land:pt-0">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <h2 title={track.title} className="line-clamp-2 text-[1.375rem] font-bold leading-snug tracking-tight text-[var(--np-fg)] sm:text-2xl land:line-clamp-1 land:text-lg">
+                  {songName}
+                </h2>
+                {film && <p className="mt-1 truncate text-[13px] text-[var(--np-subtle)] land:hidden">From {film}</p>}
+                <p className="mt-1 truncate text-sm touch:text-base text-[var(--np-muted)]">
+                  {track.artistHref ? (
+                    <a href={track.artistHref} onClick={onClose} className="hover:text-[var(--np-fg)] hover:underline touch:-my-2.5 touch:inline-block touch:max-w-full touch:truncate touch:py-2.5 touch:align-top">
+                      {track.artist}
+                    </a>
+                  ) : (
+                    track.artist
+                  )}
+                </p>
+              </div>
+              <IconButton
+                icon={Heart}
+                iconSize={wide ? undefined : 24}
+                label={liked ? 'Remove from liked songs' : 'Add to liked songs'}
+                active={liked}
+                size="sm"
+                onClick={() => toggleLikeSong?.(currentSong)}
+                className={cn(
+                  'mt-0.5 !size-8 border border-transparent transition-transform active:scale-90',
+                  liked
+                    ? '!text-sf-accent hover:!bg-sf-accent-soft [&_svg]:fill-current'
+                    : cn(chromeBtn, 'hover:border-white/[0.08]'),
+                )}
+              />
+            </div>
+            {/* Seek scrubber */}
+            <div className="mt-5 touch:mt-3 land:!mt-0">
+              <NowPlayingSeek
+                value={safeProgress}
+                max={duration || 1}
+                onChange={seekTo}
+                label="Seek"
+                valueText={`${fmt(progress)} of ${fmt(duration)}`}
+                disabled={!duration}
+              />
+              <div className="mt-0.5 flex items-center justify-between text-[11px] font-medium touch:text-xs tabular-nums text-[var(--np-subtle)]">
+                <span>{fmt(progress)}</span>
+                <button
+                  type="button"
+                  onClick={() => setShowRemaining((v) => !v)}
+                  aria-label={showRemaining ? 'Show total duration' : 'Show remaining time'}
+                  className={cn('cursor-pointer rounded px-1 py-0.5 touch:-my-2.5 touch:-mr-3 touch:px-3 touch:py-3 transition-colors hover:text-[var(--np-muted)]', FOCUS_RING)}
+                >
+                  {showRemaining && duration ? `-${fmt(remaining)}` : fmt(duration)}
+                </button>
               </div>
             </div>
-          </section>
-
-          {/* Right column — lyrics & up next stage */}
-          <section
-            aria-label="Lyrics and queue"
-            className="flex min-h-[22rem] flex-1 flex-col pt-4 lg:min-h-0 lg:py-2 land:min-h-0 land:py-2"
-          >
-            {/* Segmented tabs + contextual toolbar */}
-            <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3">
-              <NowPlayingTabs
-                idPrefix={idPrefix}
-                tabs={[
-                  { id: 'lyrics', label: 'Lyrics' },
-                  { id: 'queue', label: 'Up next', badge: upNext.length > 0 ? upNext.length : undefined },
-                ]}
-                value={tab}
-                onChange={setTab}
+            {/* Transport deck */}
+            <div className="mt-3 flex items-center justify-between lg:justify-center lg:gap-2.5 md:justify-evenly land:mt-0">
+              <div className="relative flex flex-col items-center">
+                <IconButton
+                  icon={Shuffle}
+                  iconSize={wide ? 16 : 22}
+                  label="Shuffle"
+                  size="sm"
+                  active={!!shuffleMode}
+                  onClick={toggleShuffle}
+                  className={cn('!size-9', shuffleMode ? chromeBtnOn : chromeBtn)}
+                />
+                {shuffleMode && (
+                  <span aria-hidden="true" className="absolute -bottom-0.5 size-1 rounded-full bg-sf-accent" />
+                )}
+              </div>
+              <IconButton
+                icon={SkipBack}
+                iconSize={wide ? 20 : 30}
+                label="Previous"
+                onClick={handlePrevious}
+                className={cn('!size-9 [&_svg]:fill-current', wide ? chromeBtn : '!size-14 !text-[var(--np-fg)]')}
               />
-
-              <div className="flex items-center gap-2">
-                {tab === 'lyrics' ? (
-                  <>
-                    <IconButton
-                      icon={SearchIcon}
-                      label={searchOpen ? 'Hide lyrics search' : 'Search different lyrics'}
-                      size="sm"
-                      active={searchOpen}
-                      onClick={() => setSearchOpen((v) => !v)}
-                      className={searchOpen ? chromeBtnOn : chromeBtn}
-                    />
-                  </>
-                ) : (
-                  upNext.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <span className="hidden text-xs font-medium text-[var(--np-subtle)] sm:inline">
-                        {upNext.length} {upNext.length === 1 ? 'track' : 'tracks'} · {fmtMinutes(queueTotalSecs)}
-                      </span>
-                      {clearQueue && (
-                        <button
-                          type="button"
-                          onClick={clearQueue}
-                          className={cn(
-                            'inline-flex h-7 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 text-xs font-medium text-[var(--np-muted)] cursor-pointer transition-colors hover:bg-white/[0.1] hover:text-[var(--np-fg)]',
-                            FOCUS_RING,
-                          )}
-                        >
-                          <Trash2 size={12} aria-hidden="true" />
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                  )
+              <IconButton
+                icon={isPlaying ? Pause : Play}
+                iconSize={wide ? 20 : 30}
+                label={isPlaying ? 'Pause' : 'Play'}
+                solid
+                onClick={togglePlay}
+                className="!size-12 max-lg:!size-17 land:!size-14 [&_svg]:fill-current !bg-[var(--np-fg)] !text-[#0a0a0a] !shadow-[0_10px_28px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.2)] hover:!scale-[1.05]"
+              />
+              <IconButton
+                icon={SkipForward}
+                iconSize={wide ? 20 : 30}
+                label="Next"
+                onClick={handleNext}
+                className={cn('!size-9 [&_svg]:fill-current', wide ? chromeBtn : '!size-14 !text-[var(--np-fg)]')}
+              />
+              <div className="relative flex flex-col items-center">
+                <IconButton
+                  icon={RepeatIcon}
+                  iconSize={wide ? 16 : 22}
+                  label="Repeat"
+                  size="sm"
+                  active={repeatOn}
+                  onClick={toggleRepeat}
+                  className={cn('!size-9', repeatOn ? chromeBtnOn : chromeBtn)}
+                />
+                {repeatOn && (
+                  <span aria-hidden="true" className="absolute -bottom-0.5 size-1 rounded-full bg-sf-accent" />
                 )}
               </div>
             </div>
-
-            {/* Active panel */}
-            <div
-              id={`${idPrefix}-panel-${tab}`}
-              role="tabpanel"
-              aria-labelledby={`${idPrefix}-tab-${tab}`}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              {tab === 'lyrics' ? (
-                <LyricsView
-                  song={currentSong}
-                  progress={progress || 0}
-                  seekTo={seekTo}
-                  lyricsState={lyricsState}
-                  searchOpen={searchOpen}
-                  onCloseSearch={() => setSearchOpen(false)}
-                />
-              ) : (
-                <UpNextView
-                  currentTrack={track}
-                  isPlaying={isPlaying}
-                  queue={upNext}
-                  playSong={playSong}
-                  reorderQueue={reorderQueue}
-                  removeFromQueue={removeFromQueue}
-                />
-              )}
+            <div className="mt-4 flex items-center gap-3 touch:hidden land:hidden">
+              <IconButton icon={VolIcon} size="sm" label={volume === 0 ? 'Unmute' : 'Mute'} onClick={() => setVolume(volume === 0 ? 0.7 : 0)} className={chromeBtn} />
+              <div className="min-w-0 flex-1">
+                <NowPlayingVolume value={volPct} onChange={(v) => setVolume(v / 100)} label="Volume" valueText={`${volPct} percent`} />
+              </div>
             </div>
+            {!wide && (
+              <div role="group" aria-label="Show" className="mt-4 flex gap-2 land:mt-1">
+                <ViewButton icon={Mic2} on={view === 'lyrics'} onClick={() => flip('lyrics')}>Lyrics</ViewButton>
+                <ViewButton icon={ListMusic} on={view === 'queue'} onClick={() => flip('queue')}>Up next</ViewButton>
+              </div>
+            )}
           </section>
+
+          {wide && panel}
         </div>
       </div>
     </MotionConfig>,

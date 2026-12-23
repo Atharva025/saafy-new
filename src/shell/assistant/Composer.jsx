@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUp, Disc3, Scissors, X } from 'lucide-react'
+import { ArrowUp, Scissors, X } from 'lucide-react'
 import { Cover, IconButton, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { openClip } from '../clip'
@@ -13,23 +13,16 @@ const MAX_LENGTH = 600
 function AttachedSong({ song, busy }) {
   const track = toTrack(song)
   return (
-    <div className="border-b border-sf-border bg-sf-surface-2/40 px-3.5 py-2.5">
-      <div className="flex items-center gap-3">
-        <Cover src={track.image} alt="" sizes="40px" framed className="size-10 shrink-0 !rounded-sf-md" />
-        <div className="min-w-0 flex-1">
-          <p className="sf-eyebrow flex items-center gap-1 text-[10px]">
-            <Disc3 size={10} aria-hidden="true" className="shrink-0 text-sf-accent" />
-            <span>Asking about</span>
-          </p>
-          <p className="mt-0.5 truncate text-sm font-semibold leading-tight text-sf-fg">{track.title}</p>
-          <p className="truncate text-xs text-sf-fg-muted">{track.artist}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton icon={Scissors} size="sm" label="Make a clip" onClick={() => openClip(song)} />
-          <IconButton icon={X} size="sm" label="Stop asking about this song" onClick={clearAbout} />
-        </div>
+    <div className="px-3 pt-3">
+      <div className="flex items-center gap-2.5">
+        <Cover src={track.image} alt="" sizes="32px" className="size-8 shrink-0 !rounded-md" />
+        <p className="min-w-0 flex-1 truncate text-xs text-sf-fg-muted">
+          <span className="font-semibold text-sf-fg">{track.title}</span> · {track.artist}
+        </p>
+        <IconButton icon={Scissors} size="sm" label="Make a clip" onClick={() => openClip(song)} />
+        <IconButton icon={X} size="sm" label="Stop asking about this song" onClick={clearAbout} />
       </div>
-      <div className="sf-assistant-scroll-fade mt-2.5 flex gap-1.5 overflow-x-auto sf-no-scrollbar">
+      <div className="sf-assistant-scroll-fade mt-2 flex gap-1.5 overflow-x-auto sf-no-scrollbar">
         {SONG_QUESTIONS.map((q) => (
           <button
             key={q.label}
@@ -61,7 +54,7 @@ export function Composer({ about, busy }) {
   }
 
   return (
-    <div className="shrink-0 pt-2.5">
+    <div className="shrink-0 pt-2 pb-1">
       <form onSubmit={send} className="sf-assistant-composer overflow-hidden rounded-[1.5rem]">
         {about && <AttachedSong song={about} busy={busy} />}
         <div className="flex items-end gap-2 py-2 pl-5 pr-2">
@@ -93,9 +86,6 @@ export function Composer({ about, busy }) {
           </button>
         </div>
       </form>
-      <p className="mt-1.5 text-center text-[11px] text-sf-fg-subtle max-sm:hidden [@media(max-height:680px)]:hidden">
-        Enter to send · Shift+Enter for new line
-      </p>
     </div>
   )
 }

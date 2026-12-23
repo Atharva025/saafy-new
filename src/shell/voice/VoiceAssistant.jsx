@@ -85,7 +85,7 @@ export function VoiceAssistant() {
       aria-label="Voice assistant"
       aria-live="polite"
       className="sf-voice sf-elevated fixed left-1/2 z-[70] flex w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 items-center gap-3 rounded-[1.5rem] border border-sf-border px-3.5 py-3 shadow-sf-3"
-      style={{ bottom: 'calc(var(--sf-player-h) + var(--sf-mobile-nav-h, 0px) + var(--sf-player-gap) * 2 + 14px)' }}
+      style={{ bottom: 'calc(var(--sf-dock) + 14px)' }}
     >
       <button
         type="button"

@@ -66,7 +66,7 @@ function ArtistTile({ artist, onPlay }) {
           type="button"
           onClick={() => onPlay(artist)}
           aria-label={`Play top songs by ${name}`}
-          className={cn('pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full bg-sf-primary text-sf-on-primary opacity-0 sf-transition group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100', FOCUS_RING)}
+          className={cn('pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full bg-sf-primary text-sf-on-primary opacity-0 sf-transition group-hover:opacity-100 focus-visible:opacity-100 touch:hidden', FOCUS_RING)}
         >
           <Play size={18} fill="currentColor" aria-hidden="true" />
         </button>
@@ -77,7 +77,7 @@ function ArtistTile({ artist, onPlay }) {
 
 function ArtistGrid({ artists, onPlay }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-8">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-8 phone:grid-cols-3 phone:gap-x-3 phone:gap-y-5">
       {artists.map((a) => <ArtistTile key={a.id} artist={a} onPlay={onPlay} />)}
     </ul>
   )
@@ -85,7 +85,7 @@ function ArtistGrid({ artists, onPlay }) {
 
 function GridSkeleton() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-8" aria-hidden="true">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-8 phone:grid-cols-3 phone:gap-x-3 phone:gap-y-5" aria-hidden="true">
       {Array.from({ length: 12 }, (_, i) => (
         <div key={i}>
           <Skeleton className="aspect-square w-full !rounded-full" />
@@ -158,7 +158,7 @@ export default function ArtistsPage() {
 
   return (
     <div className="sf-artists-page">
-      <header className="sf-page-header mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="sf-page-head sf-page-header mb-5 phone:!gap-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="sf-eyebrow">Discover</p>
           <h1 className="sf-page-title mt-1.5">Artists</h1>
@@ -172,7 +172,7 @@ export default function ArtistsPage() {
             placeholder="Find an artist"
             aria-label="Find an artist"
             className={cn(
-              'sf-inline-search-input h-10 w-full rounded-full bg-transparent pl-9 pr-8 text-sm text-sf-fg placeholder:text-sf-fg-muted',
+              'sf-inline-search-input h-10 touch:h-11 w-full rounded-full bg-transparent pl-9 pr-8 text-sm text-sf-fg placeholder:text-sf-fg-muted',
               '[&::-webkit-search-cancel-button]:hidden',
               FOCUS_RING,
             )}
@@ -186,7 +186,7 @@ export default function ArtistsPage() {
       </header>
 
       {!searching && (
-        <div className="sf-no-scrollbar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0" role="group" aria-label="Filter artists">
+        <div className="sf-no-scrollbar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0 phone:mb-5" role="group" aria-label="Filter artists">
           {FILTERS.map((f) => (
             <button
               key={f}

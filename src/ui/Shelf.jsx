@@ -8,7 +8,7 @@ import { IconButton } from './IconButton'
  * The scroller is pulled out by the cards' own padding so artwork lines up with the title;
  * on phones it runs to the screen edges. Arrows and the fade only show when there is more to see.
  */
-export function Shelf({ title, subtitle, action, children, className }) {
+export function Shelf({ title, subtitle, action, toolbar, children, className }) {
   const scroller = useRef(null)
   const [edge, setEdge] = useState({ start: true, end: true })
   const count = Children.count(children)
@@ -41,13 +41,14 @@ export function Shelf({ title, subtitle, action, children, className }) {
         <div className="flex shrink-0 items-center gap-2">
           {action}
           {!(edge.start && edge.end) && (
-            <div className="hidden items-center gap-1 md:inline-flex">
+            <div className="hidden items-center gap-1 md:inline-flex touch:!hidden">
               <IconButton icon={ChevronLeft} label={`Scroll ${title} left`} size="sm" onClick={() => scrollBy(-1)} disabled={edge.start} />
               <IconButton icon={ChevronRight} label={`Scroll ${title} right`} size="sm" onClick={() => scrollBy(1)} disabled={edge.end} />
             </div>
           )}
         </div>
       </header>
+      {toolbar && <div className="mb-2">{toolbar}</div>}
       <div
         ref={scroller}
         onScroll={measure}

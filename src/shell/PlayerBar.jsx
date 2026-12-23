@@ -1,47 +1,19 @@
-import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, Heart, ListMusic, Maximize2, Volume2, Volume1, VolumeX, Scissors, Sparkles } from 'lucide-react'
+import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, Heart, ListMusic, Maximize2, Volume2, Volume1, VolumeX } from 'lucide-react'
 import { IconButton, Cover, Slider, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer, usePlayerProgress } from '@/context/PlayerContext'
-import { AddToPlaylistMenu } from './AddToPlaylistMenu'
+import TrackMenu from './TrackMenu'
 import { useLocation } from 'react-router-dom'
 import { MiniPlayerBar } from './MiniPlayerBar'
+import { useIsPhone } from '@/ui/touch'
 import { toTrack } from './track'
-import { openClip } from './clip'
-import { askAbout, canAsk } from './assistantStore'
 
 const fmt = (s) => {
   if (!Number.isFinite(s) || s < 0) return '0:00'
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 }
 
-/** Tiny animated equalizer shown while audio plays. */
-function Eq({ playing }) {
-  return (
-    <span aria-hidden="true" className="flex h-3 items-end gap-[2px]">
-      {[0, 0.2, 0.4].map((d) => (
-        <span
-          key={d}
-          className={cn('h-full w-0.5 origin-bottom rounded-full bg-sf-accent', playing ? 'animate-[sf-eq_0.9s_ease-in-out_infinite] motion-reduce:animate-none' : 'scale-y-[0.35]')}
-          style={{ animationDelay: `${d}s` }}
-        />
-      ))}
-    </span>
-  )
-}
-
-/** Add to playlist, clip, ask. Sits beside the title on tablets and with the extras on wide screens. */
-function SongActions({ song, className }) {
-  return (
-    <div className={cn('items-center gap-0.5', className)}>
-      <AddToPlaylistMenu song={song} className="inline-flex" />
-      <IconButton icon={Scissors} label="Make a clip" size="sm" onClick={() => openClip(song)} />
-      {canAsk(song) && <IconButton icon={Sparkles} label="Ask about this song" size="sm" onClick={() => askAbout(song)} />}
-    </div>
-  )
-}
-
 /**
- * Floating glass player: centered within the main workspace on desktop,
- * raised above the bottom edge (and above the mobile tab bar).
+ * Floating glass player, centered within the main workspace. Phones get a strip joined to the tab bar.
  */
 export function PlayerBar() {
   const {
@@ -50,6 +22,7 @@ export function PlayerBar() {
     toggleQueue, isQueueOpen, setIsImmersiveOpen, isImmersiveOpen,
   } = usePlayer()
   const progress = usePlayerProgress()
+  const phone = useIsPhone()
   const compact = useLocation().pathname === '/assistant'
 
   const track = currentSong ? toTrack(currentSong) : null
@@ -60,11 +33,12 @@ export function PlayerBar() {
   const VolIcon = volPct === 0 ? VolumeX : volPct < 50 ? Volume1 : Volume2
   const pct = duration ? Math.min(100, ((progress || 0) / duration) * 100) : 0
 
-  if (!track || isImmersiveOpen) return null
+  // phones have theirs in MobileNav, joined to the tabs
+  if (!track || isImmersiveOpen || phone) return null
 
   if (compact) {
     return (
-      <div role="region" aria-label="Player" className="fixed bottom-[calc(var(--sf-mobile-nav-h,0px)+var(--sf-player-gap))] left-1/2 z-30 w-[min(48rem,calc(100vw-1.5rem))] -translate-x-1/2 md:left-[calc(50%+var(--sf-sidebar-w)/2)] md:w-[min(48rem,calc(100vw-var(--sf-sidebar-w)-4rem))]">
+      <div role="region" aria-label="Player" className="fixed bottom-[var(--sf-player-gap)] left-[calc(50%+var(--sf-sidebar-w)/2)] z-30 -translate-x-1/2 w-[min(48rem,calc(100vw-var(--sf-sidebar-w)-4rem))]">
         <MiniPlayerBar />
       </div>
     )
@@ -74,11 +48,11 @@ export function PlayerBar() {
     <div
       role="region"
       aria-label="Player"
-      className="fixed bottom-[calc(var(--sf-mobile-nav-h,0px)+var(--sf-player-gap))] left-1/2 z-30 w-[min(68rem,calc(100vw-1.5rem))] -translate-x-1/2 md:left-[calc(50%+var(--sf-sidebar-w)/2)] md:w-[min(68rem,calc(100vw-var(--sf-sidebar-w)-2.5rem))]"
+      className="fixed bottom-[var(--sf-player-gap)] left-[calc(50%+var(--sf-sidebar-w)/2)] z-30 -translate-x-1/2 w-[min(68rem,calc(100vw-var(--sf-sidebar-w)-2.5rem))]"
     >
       <div
         className={cn(
-          'sf-player-chrome sf-glass-strong relative grid h-[var(--sf-player-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-sf-xl !border-sf-border-strong pl-3 pr-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-5 lg:pl-3.5 lg:pr-4',
+          'sf-player-chrome sf-glass-strong relative grid h-[var(--sf-player-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-sf-xl !border-sf-border-strong pl-3 pr-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] lg:gap-5 lg:pl-3.5 lg:pr-4',
           isPlaying && 'sf-glass-glow',
         )}
       >
@@ -111,27 +85,22 @@ export function PlayerBar() {
             )}
           </button>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              {isPlaying && <Eq playing />}
-              <p className="truncate text-sm font-semibold tracking-tight text-sf-fg lg:text-[14.5px]">{track ? track.title : 'Nothing playing'}</p>
-            </div>
+            <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setIsImmersiveOpen(true)} className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold tracking-tight text-sf-fg touch:pt-1 lg:text-[14.5px]">{track.title}</button>
             <p className="mt-0.5 truncate text-xs text-sf-fg-muted lg:text-[12.5px]">
               {track ? (track.artistHref ? <a href={track.artistHref} className="-my-1.5 inline-block max-w-full truncate py-1.5 align-top hover:text-sf-fg hover:underline">{track.artist}</a> : track.artist) : 'Pick something to play'}
             </p>
           </div>
-          {track && currentSong && (
-            <div className="flex shrink-0 items-center gap-0.5 max-[480px]:hidden">
-              <SongActions song={currentSong} className="hidden sm:max-lg:flex" />
-              <IconButton
-                icon={Heart}
-                label={liked ? 'Remove from liked songs' : 'Add to liked songs'}
-                active={liked}
-                size="sm"
-                onClick={() => toggleLikeSong?.(currentSong)}
-                className={cn('!size-8', liked && '[&_svg]:fill-current')}
-              />
-            </div>
-          )}
+          <div className="flex shrink-0 items-center">
+            <IconButton
+              icon={Heart}
+              label={liked ? 'Remove from liked songs' : 'Add to liked songs'}
+              active={liked}
+              size="sm"
+              onClick={() => toggleLikeSong?.(currentSong)}
+              className={cn('!size-8', liked && '[&_svg]:fill-current')}
+            />
+            <TrackMenu song={currentSong} current className="!size-8" />
+          </div>
         </div>
 
         {/* Transport + seek */}
@@ -141,7 +110,7 @@ export function PlayerBar() {
               <IconButton icon={Shuffle} label="Shuffle" active={!!shuffleMode} size="sm" onClick={toggleShuffle} className="!size-7" />
               {shuffleMode && <span aria-hidden="true" className="absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-sf-accent" />}
             </div>
-            <IconButton icon={SkipBack} label="Previous" size="sm" onClick={handlePrevious} disabled={!track} className="hidden !size-8 sm:inline-flex [&_svg]:fill-current" />
+            <IconButton icon={SkipBack} label="Previous" size="sm" onClick={handlePrevious} disabled={!track} className="!size-8 [&_svg]:fill-current" />
             <IconButton
               icon={isPlaying ? Pause : Play}
               label={isPlaying ? 'Pause' : 'Play'}
@@ -153,7 +122,7 @@ export function PlayerBar() {
             />
             <IconButton icon={SkipForward} label="Next" size="sm" onClick={handleNext} disabled={!track} className="!size-8 [&_svg]:fill-current" />
             {/* below lg the Extras column is hidden, so the queue gets its own button here */}
-            <IconButton icon={ListMusic} label="Queue" active={!!isQueueOpen} size="sm" onClick={toggleQueue} className="hidden !size-8 min-[420px]:inline-flex lg:!hidden" />
+            <IconButton icon={ListMusic} label="Queue" active={!!isQueueOpen} size="sm" onClick={toggleQueue} className="!size-8 lg:!hidden" />
             <div className="relative hidden lg:inline-flex">
               <IconButton icon={RepeatIcon} label="Repeat" active={repeatOn} size="sm" onClick={toggleRepeat} className="!size-7" />
               {repeatOn && <span aria-hidden="true" className="absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-sf-accent" />}
@@ -177,9 +146,8 @@ export function PlayerBar() {
 
         {/* Extras */}
         <div className="relative hidden items-center justify-end gap-0.5 lg:flex">
-          <SongActions song={currentSong} className="hidden xl:flex" />
           <IconButton icon={ListMusic} label="Queue" active={!!isQueueOpen} size="sm" onClick={toggleQueue} className="!size-8" />
-          <div className="flex items-center gap-1 pr-1">
+          <div className="flex items-center gap-1 pr-1 touch:hidden">
             <button
               type="button"
               onClick={() => setVolume(volume === 0 ? 0.7 : 0)}
@@ -202,7 +170,7 @@ export function PlayerBar() {
             size="sm"
             onClick={() => setIsImmersiveOpen(true)}
             disabled={!track}
-            className="!size-8"
+            className="!size-8 touch:!hidden"
           />
         </div>
       </div>

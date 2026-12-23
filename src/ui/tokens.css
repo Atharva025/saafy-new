@@ -114,7 +114,7 @@
   --sf-player-gap: 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 704px) {
   :root { --sf-player-h: 80px; }
 }
 
@@ -989,7 +989,7 @@ html[data-now-playing] {
   --sf-topbar-h: calc(3.75rem + env(safe-area-inset-top, 0px));
   --sf-page-pt: 1.5rem;
 }
-@media (min-width: 768px) { .sf-app { --sf-page-pt: 2rem; } }
+@media (min-width: 704px) { .sf-app { --sf-page-pt: 2rem; } }
 .sf-app .sf-hero-bg {
   position: relative;
   margin-top: calc(-1 * (var(--sf-topbar-h) + var(--sf-page-pt)));
@@ -1271,11 +1271,8 @@ html[data-now-playing] {
 .sf-app .sf-stage { background-color: var(--sf-pane); background-image: none; }
 .sf-app .sf-sidebar { background-color: var(--sf-pane-side); border-color: var(--sf-glass-edge); border-color: color-mix(in srgb, var(--sf-glass-edge) 40%, transparent); }
 
-/* every translucent surface is frosted, with a lit top edge and a faint sheen */
-.sf-app :is(.sf-panel, .sf-elevated, .sf-featured, .sf-chip, .sf-list-panel, .sf-dropzone, .sf-alert, .sf-empty-state, [class^="bg-sf-surface-2"], [class*=" bg-sf-surface-2"]) {
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-}
+/* Panels sit on a flat pane, so blurring behind them would cost GPU time on every
+   scroll frame without changing a pixel. Only floating layers are frosted. */
 .sf-app :is(.sf-panel:not(.sf-list-panel), .sf-elevated, .sf-featured) {
   background-image: var(--sf-glass-shine);
   border-color: color-mix(in srgb, var(--sf-glass-edge) 35%, var(--sf-border));
@@ -1307,10 +1304,6 @@ html[data-now-playing] {
 /* page panels use the same pane of glass instead of a solid fill */
 .sf-app .sf-dropzone,
 .sf-app .sf-empty-state { background-color: var(--sf-surface-2); }
-.sf-app .sf-list-panel {
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  backdrop-filter: blur(22px) saturate(145%);
-}
 .sf-app .sf-chip:not(.sf-mood-chip) { box-shadow: inset 0 1px 0 var(--sf-glass-edge); }
 .sf-app .sf-chip[aria-pressed="true"] { box-shadow: var(--sf-shadow-2); }
 
@@ -1445,11 +1438,7 @@ html[data-now-playing] {
 .sf-app .sf-stage { overscroll-behavior: contain; }
 
 /* cheaper glass on small screens: lower blur radius, no saturate pass */
-@media (max-width: 767px) {
-  .sf-app :is(.sf-panel, .sf-elevated, .sf-featured, .sf-chip, .sf-list-panel, .sf-dropzone, .sf-alert, .sf-empty-state, .sf-search-chrome, [class^="bg-sf-surface-2"], [class*=" bg-sf-surface-2"]) {
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
+@media (max-width: 703.98px) {
   .sf-app .sf-glass-strong, .sf-app .sf-glass, .sf-app .sf-dialog {
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
@@ -1480,19 +1469,15 @@ html[data-perf="low"] .sf-app .sf-list-panel {
 
 /* ═══ RESPONSIVE ════════════════════════════════════════════
    Tablet (md → lg): sidebar becomes an icon rail so the page keeps its room. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  :root { --sf-sidebar-w: 76px; }
+@media (min-width: 704px) and (max-width: 1099.98px) {
+  :root { --sf-sidebar-w: 92px; --sf-player-h: 72px; }
 }
 
 /* Respect notches and dynamic browser bars; stop iOS from inflating text or zooming on focus. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-@media (max-width: 767px) {
+@media (max-width: 703.98px) {
   .sf-app input, .sf-app select, .sf-app textarea { font-size: max(16px, 1em); }
   .sf-app .sf-search-shell .sf-search-input { font-size: 16px; }
-}
-/* very small phones: tighter page gutters */
-@media (max-width: 359px) {
-  .sf-app .sf-page { padding-left: 0.75rem; padding-right: 0.75rem; }
 }
 /* big screens: let content breathe instead of stretching edge to edge */
 @media (min-width: 1920px) { html { font-size: 17px; } }
@@ -1509,24 +1494,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .sf-app .sf-page { padding-top: 1rem; padding-bottom: 1rem; }
   .sf-app .sf-hero-bg { padding-top: calc(var(--sf-topbar-h) + 1rem); padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
 }
-@media (max-width: 767px) and (orientation: landscape) and (max-height: 520px) {
-  .sf-app { --sf-mobile-nav-h: calc(44px + env(safe-area-inset-bottom, 0px)); }
-  .sf-app .sf-mobile-nav a { flex-direction: row; gap: 0.4rem; font-size: 11px; }
-  .sf-app .sf-mobile-nav a svg { width: 18px; height: 18px; }
-  .sf-app .sf-mobile-nav a::after { top: 0 !important; }
-}
-
 /* the icon rail must never lose items on short screens: scroll, and pack tighter */
-@media (max-width: 1023px) {
+@media (max-width: 1099.98px) {
   .sf-app .sf-sidebar { overflow-y: auto; scrollbar-width: none; }
   .sf-app .sf-sidebar::-webkit-scrollbar { display: none; }
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  .sf-app .sf-sidebar { gap: 0.5rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
-  .sf-app .sf-sidebar nav a, .sf-app .sf-sidebar ul a { width: 2.25rem; height: 2.25rem; }
-  .sf-app .sf-sidebar ul { padding-bottom: 0; }
-}
-
 @keyframes sf-fade { from { opacity: 0; } }
 
 /* command palette: the field sits flush in the panel, no focus box of its own */
@@ -1586,72 +1558,6 @@ html, body, .sf-app, .sf-app *, .sf-dialog, .sf-dialog *, .sf-now-playing, .sf-n
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--sf-accent) 38%, transparent),
     0 0 18px -4px color-mix(in srgb, var(--sf-accent) 45%, transparent);
-}
-
-@media (min-width: 768px) {
-  .sf-app .sf-assistant-artist {
-    border: 1px solid var(--sf-border);
-    background: color-mix(in srgb, var(--sf-surface-2) 68%, transparent);
-    box-shadow: var(--sf-inset-highlight);
-  }
-  .sf-app .sf-assistant-artist:hover {
-    border-color: var(--sf-border-strong);
-    background: color-mix(in srgb, var(--sf-surface-3) 82%, transparent);
-    box-shadow: var(--sf-shadow-1), var(--sf-inset-highlight);
-  }
-  :root[data-theme="light"] .sf-app .sf-assistant-artist {
-    background: rgba(255, 255, 255, 0.76);
-    box-shadow: 0 2px 8px -6px rgba(40, 32, 20, 0.14), inset 0 1px 0 #ffffff;
-  }
-  :root[data-theme="light"] .sf-app .sf-assistant-artist:hover {
-    background: #ffffff;
-    border-color: rgba(40, 32, 20, 0.18);
-  }
-}
-
-.sf-app .sf-assistant-idea {
-  border: 1px solid var(--sf-border);
-  background: color-mix(in srgb, var(--sf-surface-2) 60%, transparent);
-  background-image: var(--sf-glass-shine);
-  box-shadow: var(--sf-inset-highlight);
-  transition:
-    background-color var(--sf-dur-2) var(--sf-ease),
-    border-color var(--sf-dur-2) var(--sf-ease),
-    box-shadow var(--sf-dur-2) var(--sf-ease),
-    transform var(--sf-dur-1) var(--sf-ease);
-}
-.sf-app .sf-assistant-idea:hover {
-  border-color: color-mix(in srgb, var(--sf-accent) 26%, var(--sf-border-strong));
-  background: color-mix(in srgb, var(--sf-surface-3) 68%, var(--sf-surface-2));
-  box-shadow: var(--sf-shadow-2), var(--sf-inset-highlight);
-  transform: translateY(-1px);
-}
-.sf-app .sf-assistant-idea:active {
-  transform: translateY(0) scale(0.985);
-}
-.sf-app .sf-assistant-idea-icon {
-  background: color-mix(in srgb, var(--sf-accent) 11%, transparent);
-  color: var(--sf-accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sf-accent) 18%, transparent);
-  transition:
-    background-color var(--sf-dur-2) var(--sf-ease),
-    box-shadow var(--sf-dur-2) var(--sf-ease),
-    transform var(--sf-dur-2) var(--sf-ease);
-}
-.sf-app .sf-assistant-idea:hover .sf-assistant-idea-icon {
-  background: color-mix(in srgb, var(--sf-accent) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sf-accent) 30%, transparent);
-  transform: scale(1.04);
-}
-:root[data-theme="light"] .sf-app .sf-assistant-idea {
-  background: rgba(255, 255, 255, 0.78);
-  background-image: none;
-  box-shadow: 0 4px 14px -10px rgba(40, 32, 20, 0.14), inset 0 1px 0 #ffffff;
-}
-:root[data-theme="light"] .sf-app .sf-assistant-idea:hover {
-  background: #ffffff;
-  border-color: color-mix(in srgb, var(--sf-accent) 28%, rgba(40, 32, 20, 0.14));
-  box-shadow: 0 10px 22px -12px rgba(40, 32, 20, 0.18), inset 0 1px 0 #ffffff;
 }
 
 .sf-app .sf-assistant-bubble {
@@ -1740,7 +1646,7 @@ html, body, .sf-app, .sf-app *, .sf-dialog, .sf-dialog *, .sf-now-playing, .sf-n
   border-color: color-mix(in srgb, var(--sf-accent) 32%, rgba(40, 32, 20, 0.16));
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1099.98px) {
   .sf-app .sf-assistant-scroll-fade {
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
@@ -1780,7 +1686,7 @@ html, body, .sf-app, .sf-app *, .sf-dialog, .sf-dialog *, .sf-now-playing, .sf-n
   100% { background-position: -100% 0; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 703.98px) {
   .sf-app .sf-assistant-composer {
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
@@ -1790,10 +1696,6 @@ html, body, .sf-app, .sf-app *, .sf-dialog, .sf-dialog *, .sf-now-playing, .sf-n
   .sf-app .sf-assistant-msg,
   .sf-app .sf-assistant-thinking-text {
     animation: none;
-  }
-  .sf-app .sf-assistant-idea:hover,
-  .sf-app .sf-assistant-idea:hover .sf-assistant-idea-icon {
-    transform: none;
   }
   .sf-app .sf-assistant-thinking-text {
     -webkit-text-fill-color: var(--sf-fg-muted);
@@ -2151,6 +2053,164 @@ html[data-perf="low"][data-theme] .sf-app .sf-player-chrome { background-color: 
     radial-gradient(28rem 14rem at 50% 115%, color-mix(in srgb, var(--sf-accent) 24%, transparent), transparent 75%),
     color-mix(in srgb, var(--sf-fg) 3%, transparent);
 }
-@media (min-width: 768px) {
+@media (min-width: 704px) {
   .sf-news-stage { border-top: 0; }
+}
+
+/* Sign in / sign up: the wrapper carries focus, so the input itself stays bare */
+.sf-auth-input,
+.sf-auth-input:hover,
+.sf-auth-input:focus,
+.sf-auth-input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.sf-auth-input:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  transition: background-color 9999s linear;
+}
+
+/* ── Responsiveness ─────────────────────────────────────── */
+/* taps register at once, and a press answers immediately */
+/* in the base layer so drag handles and sliders can still opt out with a utility */
+@layer base {
+  :is(button, a, [role="button"], label) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}
+/* not `filter`: it would make the button the containing block of its own ::after, and cards whose tap area is stretched
+   that way (MediaCard) would lose the click half-way through */
+:is(.sf-app, .sf-dialog) button:not(:disabled):active { opacity: 0.8; }
+
+/* ambient light holds still while a full-screen layer covers it */
+:root[data-now-playing] .sf-app .sf-ambient-orb { animation-play-state: paused; }
+
+
+/* ═══ PHONES AND TABLETS ═════════════════════════════════════
+   One block for everything that differs on a touch screen.
+   Tiers: phone (< 704px) · rail (704 – 1099px, and phones held sideways) · desktop (≥ 1100px). */
+
+/* what covers the bottom of the page: tabs + player + gaps. Pages and floating messages both use it. */
+.sf-app { --sf-dock: calc(var(--sf-player-h) + var(--sf-player-gap) * 2 + var(--sf-mobile-nav-h, 0px)); }
+.sf-app[data-idle] { --sf-player-h: 0px; }
+
+@media ((max-width: 703.98px) and (min-height: 520.02px)) or ((max-width: 703.98px) and (orientation: portrait)) {
+  :root { --sf-player-h: 64px; --sf-player-gap: 0px; }
+  .sf-app {
+    --sf-tabs-h: 60px;
+    --sf-dock-inset: max(10px, env(safe-area-inset-bottom, 0px) - 8px);
+    --sf-mobile-nav-h: calc(var(--sf-tabs-h) + var(--sf-dock-inset));
+    --sf-topbar-h: calc(3.25rem + env(safe-area-inset-top, 0px));
+    --sf-page-pt: 0.25rem;
+  }
+  .sf-app .sf-page { padding-top: 0.25rem; padding-bottom: 1rem; }
+
+  /* page titles: one line, no kicker. On the tab pages it shares the row with the account button */
+  .sf-app .sf-page-title { margin-top: 0; font-size: 1.75rem; line-height: 2.75rem; }
+  .sf-app .sf-page-head .sf-eyebrow { display: none; }
+  .sf-app[data-bar='root'] .sf-page-head { margin-top: -3.25rem; padding-top: 0.25rem; }
+  .sf-app[data-bar='root'] .sf-page-head .sf-page-title { overflow: hidden; padding-right: 3.5rem; text-overflow: ellipsis; white-space: nowrap; }
+  /* the greeting is small and the name is the title, so a long name still fits */
+  .sf-app .sf-page-title:has(.sf-greeting-name) { line-height: 1.2; }
+  .sf-app .sf-greeting-time { display: block; font-size: 0.8125rem; font-weight: 500; line-height: 1.125rem; letter-spacing: 0; color: var(--sf-fg-muted); }
+  .sf-app .sf-greeting-name { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 1.5rem; line-height: 1.875rem; }
+
+  .sf-app[data-bar='detail'] .sf-page-head { margin-top: -3.25rem; padding-top: 0.25rem; }
+  .sf-app[data-bar='detail'] .sf-page-head .sf-page-title { padding-left: 2.5rem; font-size: 1.5rem; }
+  .sf-app .sf-section-title { font-size: 1.1875rem; }
+  .sf-app .sf-shelf { padding-block: 0.875rem; }
+  .sf-app .sf-hero-bg { padding-top: calc(var(--sf-topbar-h) + 0.5rem); padding-bottom: 1rem; margin-bottom: 0.5rem; }
+  .sf-app .sf-hero-title { font-size: 1.75rem; line-height: 1.15; }
+
+  /* song lists run edge to edge instead of sitting in a box */
+  .sf-app .sf-panel.sf-list-panel, .sf-app .sf-list-panel, :root[data-theme='light'] .sf-app .sf-panel.sf-list-panel {
+    margin-inline: -0.5rem; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+  }
+  .sf-app .sf-list-panel .sf-track-row + .sf-track-row, :root[data-theme='light'] .sf-app .sf-list-panel .sf-track-row + .sf-track-row { box-shadow: none; }
+
+  /* filters scroll sideways in one row */
+  .sf-app .sf-chip-row { flex-wrap: nowrap; margin-inline: -1rem; padding-inline: 1rem; overflow-x: auto; scrollbar-width: none; }
+  .sf-app .sf-chip-row::-webkit-scrollbar { display: none; }
+  .sf-app .sf-chip-row > * { flex-shrink: 0; }
+}
+
+/* fingers need about 44px; icons and type keep their size */
+@media (hover: none) {
+  .sf-app .sf-icon-btn { min-width: 2.75rem; min-height: 2.75rem; }
+  .sf-app .sf-btn { min-height: 2.5rem; padding-inline: 1.125rem; }
+  .sf-app .sf-btn.text-xs { font-size: 0.8125rem; }
+  .sf-app .sf-chip, .sf-app .sf-tab { height: 2.5rem; }
+  .sf-app .sf-tabs { padding: 0.1875rem; }
+  .sf-app .sf-mood-chip { height: 2.75rem; }
+  .sf-app .sf-track-row:hover:not(.sf-track-row--active) { background: transparent; }
+  .sf-app .sf-track-row:active { background: var(--sf-surface-2) !important; }
+}
+
+/* iPads sit further away than phones: everything a step larger */
+@media (hover: none) and (min-width: 704px) and (min-height: 520.02px) {
+  html { font-size: 17px; }
+  .sf-app .text-xs { font-size: 0.8125rem; }
+  .sf-app .text-\[13px\] { font-size: 0.9375rem; }
+}
+
+/* top bar on phones and tablets: clear until the page moves under it */
+/* solid, not frosted: it carries the page title, so nothing may read through it */
+.sf-app .sf-topbar[data-compact]::before {
+  inset: 0; animation: none; opacity: 0; transition: none;
+  background: var(--sf-bg); -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--sf-fg) 10%, transparent);
+}
+.sf-app .sf-topbar[data-compact][data-frost]::before { opacity: 1; }
+
+/* the rail keeps every destination on a short screen */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --sf-sidebar-w: calc(72px + env(safe-area-inset-left, 0px)); }
+  .sf-app .sf-sidebar { gap: 0; padding: 0.25rem 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-left, 0px)); }
+}
+
+/* bottom sheets */
+@keyframes sf-sheet-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .sf-sheet { animation: none !important; } }
+
+/* Full-screen player. Upright: artwork (or lyrics, or the queue) above the controls.
+   Sideways: next to each other. Desktop and iPad on its side: artwork and controls left, lyrics right. */
+.sf-np-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.sf-np-art { container-type: size; display: grid; place-items: center; min-height: 0; }
+.sf-np-cover { width: min(100cqw, 100cqh); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .sf-np-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr); column-gap: 2rem; align-items: center; }
+  .sf-np-stage > * { height: 100%; }
+  .sf-np-stage > .sf-np-console { height: auto; }
+}
+@media (min-width: 1100px) and (min-height: 520.02px) {
+  .sf-np-stage { grid-template-columns: 25rem minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 5rem; }
+  .sf-np-art { container-type: normal; grid-row: 2; }
+  .sf-np-cover { width: min(100%, calc(100dvh - 25rem)); }
+  .sf-np-console { grid-row: 3; }
+  .sf-np-panel { grid-area: 1 / 2 / -1 / 3; }
+}
+
+/* player and tabs on a phone: one floating panel. It is opaque, so nothing shows through or between them */
+.sf-app .sf-phone-dock {
+  position: fixed; z-index: 30; inset-inline: 10px; bottom: var(--sf-dock-inset);
+  border-radius: 24px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--sf-orb-a) 9%, transparent), transparent 55%), var(--sf-dock-bg);
+  box-shadow: 0 0 0 1px var(--sf-border-strong), 0 12px 32px -8px rgb(0 0 0 / 0.45), var(--sf-inset-highlight);
+}
+.sf-app { --sf-dock-bg: #1b1a1c; }
+:root[data-theme='light'] .sf-app { --sf-dock-bg: #fffdfa; }
+:root[data-theme='light'] .sf-app .sf-phone-dock { box-shadow: 0 0 0 1px var(--sf-border), 0 12px 32px -10px rgb(40 32 20 / 0.28); }
+.sf-app .sf-dock-divide::before { content: ''; position: absolute; inset: 0 16px auto; height: 1px; background: var(--sf-border); }
+/* the page fades out under the panel instead of running past its edges */
+.sf-app .sf-dock-scrim {
+  position: fixed; z-index: 29; inset: auto 0 0; height: calc(var(--sf-dock) + 20px); pointer-events: none;
+  background: linear-gradient(to top, var(--sf-bg) 45%, transparent);
+}
+.sf-app .sf-tab-marker { position: absolute; inset: 0.5rem auto auto 0; display: grid; place-items: center; transition: transform 260ms var(--sf-ease), opacity 160ms linear; }
+.sf-app .sf-tab-marker > span { width: 3.25rem; height: 1.75rem; border-radius: 999px; background: color-mix(in srgb, var(--sf-accent) 17%, transparent); }
+@media (prefers-reduced-motion: reduce) { .sf-app .sf-tab-marker { transition: none; } }
+
+/* account button on phones and tablets */
+.sf-app .sf-avatar {
+  background: linear-gradient(145deg, #ff7a52, #d63d1c);
+  box-shadow: 0 0 0 2px var(--sf-bg), 0 0 0 3.5px color-mix(in srgb, var(--sf-accent) 55%, transparent);
 }

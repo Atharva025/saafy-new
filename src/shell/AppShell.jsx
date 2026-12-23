@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { cn } from '@/ui/cn'
 import { TruncationTooltip } from '@/ui/Tooltip'
@@ -30,17 +30,41 @@ import { Titlebar } from './Titlebar'
 import { isDesktop } from '@/lib/desktop'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { useShortcuts } from './useShortcuts'
+import { barFor } from './nav'
+
+// Once the app is idle, fetch the other screens so opening them is instant.
+const warmPages = () => Promise.allSettled([
+  import('./pages/HomePage'), import('./pages/SearchPage'), import('./pages/LibraryPage'),
+  import('./pages/ArtistsPage'), import('./pages/ArtistPage'), import('./pages/AlbumPage'),
+  import('./pages/PlaylistPage'), import('./pages/ClipsPage'), import('./pages/AssistantPage'),
+  import('./pages/SettingsPage'), import('./pages/StatsPage'),
+  import('./NowPlaying'), import('./QueueDrawer'),
+])
+
+// only shows if a screen takes noticeably long to arrive
+const PageLoading = () => (
+  <div role="status" aria-label="Loading" className="grid min-h-[40vh] place-items-center opacity-0 [animation:sf-rise_240ms_250ms_forwards]">
+    <span className="size-6 animate-spin rounded-full border-2 border-sf-border border-t-sf-accent" />
+  </div>
+)
 
 /**
  * New application frame:
- *   [ Sidebar | TopBar + scrolling page ]
- *   [ PlayerBar (persistent) ]   [ MobileNav (<md) ]
+ *   desktop  [ Sidebar | TopBar + scrolling page ]  PlayerBar floats over it
+ *   tablet   [ Rail    | search + page ]            same player
+ *   phone    [ title or back + page ]               player and tabs docked at the bottom
  * Pages render through <Outlet/>.
  */
 export default function AppShell() {
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined
+    const timer = setTimeout(warmPages, 2500)
+    return () => clearTimeout(timer)
+  }, [])
+
   const { user, onLoginSuccess, signOut } = useAccount()
   usePerfProbe()
-  const { createPlaylist } = usePlayer()
+  const { createPlaylist, currentSong } = usePlayer()
   const toast = useToast()
   const [authOpen, setAuthOpen] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -97,7 +121,9 @@ export default function AppShell() {
   return (
     <ShellContext.Provider value={shell}>
     <div
-      className={cn('sf-app fixed inset-0 flex bg-sf-bg text-sf-fg [--sf-mobile-nav-h:calc(60px_+_env(safe-area-inset-bottom,0px))] md:gap-0 md:p-2 md:[--sf-mobile-nav-h:0px]', pathname === '/assistant' && '[--sf-player-h:56px] [--sf-player-gap:10px]')}
+      data-bar={barFor(pathname)}
+      data-idle={currentSong ? undefined : ''}
+      className={cn('sf-app fixed inset-0 flex bg-sf-bg text-sf-fg lg:p-2', pathname === '/assistant' && 'md:[--sf-player-h:56px] md:[--sf-player-gap:10px]')}
     >
       <div aria-hidden="true" className="sf-ambient">
         <div className="sf-ambient-orb sf-ambient-orb-a" />
@@ -134,18 +160,20 @@ export default function AppShell() {
 
       <Sidebar onCreatePlaylist={openCreate} />
 
-      <div className="sf-workspace relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden md:rounded-sf-xl md:border md:border-sf-border md:shadow-sf-2">
+      <div className="sf-workspace relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-sf-xl lg:border lg:border-sf-border lg:shadow-sf-2">
         <div
           id="main-content"
           tabIndex={-1}
           className={cn('sf-scroll sf-stage flex-1 overflow-y-auto outline-none', pathname === '/assistant'
             // a fixed-height page: the chat scrolls inside it, so nothing slides under the composer or player
-            ? 'flex flex-col pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)+8px)] [&>:first-child]:shrink-0'
-            : 'pb-[calc(var(--sf-player-h)+var(--sf-mobile-nav-h)+var(--sf-player-gap)*2+12px)]')}
+            ? 'flex flex-col pb-[calc(var(--sf-dock)+8px)] [&>:first-child]:shrink-0'
+            : 'pb-[calc(var(--sf-dock)+12px)]')}
         >
           <TopBar user={user} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} onOpenPalette={() => setPaletteOpen(true)} onInstall={install} />
-          <main className={cn('mx-auto w-full max-w-screen-2xl sf-page px-4 md:px-8', pathname === '/assistant' ? 'flex min-h-0 flex-1 flex-col pt-2.5 md:pt-4' : 'py-6 md:py-8')}>
-            <Outlet context={shell} />
+          <main className={cn('mx-auto w-full max-w-screen-2xl sf-page px-4 md:px-6 lg:px-8', pathname === '/assistant' ? 'flex min-h-0 flex-1 flex-col pt-2.5 md:pt-4' : 'py-6 md:py-8')}>
+            <Suspense fallback={<PageLoading />}>
+              <Outlet context={shell} />
+            </Suspense>
           </main>
         </div>
       </div>

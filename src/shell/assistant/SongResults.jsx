@@ -1,24 +1,26 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ListMusic, ListPlus, Pencil, Play, X } from 'lucide-react'
+import { Check, ChevronDown, ListPlus, Play, X } from 'lucide-react'
 import { Button, Cover, IconButton, Surface, TrackRow, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 import { toTrack } from '../track'
 import { updateMessage } from '../assistantStore'
 
+const PREVIEW = 5
+const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`
 const summary = (songs) => {
   const minutes = Math.round(songs.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) / 60)
-  return `${songs.length} ${songs.length === 1 ? 'song' : 'songs'}${minutes ? ` · ${minutes} min` : ''}`
+  return `${count(songs.length)}${minutes ? ` · ${minutes} min` : ''}`
 }
 
-/** Four covers for a playlist that has no artwork of its own yet. */
+/** Up to four covers in one square. */
 function Mosaic({ songs }) {
   const art = [...new Set(songs.map((s) => toTrack(s).image).filter(Boolean))].slice(0, 4)
-  if (art.length < 4) return <Cover src={art[0]} alt="" framed className="size-20 shrink-0 !rounded-sf-md" />
+  if (art.length < 4) return <Cover src={art[0]} alt="" sizes="64px" className="size-12 shrink-0 !rounded-sf-md sm:size-16" />
   return (
-    <div aria-hidden="true" className="sf-art-frame grid size-20 shrink-0 grid-cols-2 gap-px overflow-hidden rounded-sf-md bg-sf-border/60">
-      {art.map((src) => <Cover key={src} src={src} alt="" sizes="40px" className="!rounded-none" />)}
+    <div aria-hidden="true" className="grid size-12 shrink-0 grid-cols-2 sm:size-16 overflow-hidden rounded-sf-md">
+      {art.map((src) => <Cover key={src} src={src} alt="" sizes="32px" className="!rounded-none" />)}
     </div>
   )
 }
@@ -28,18 +30,21 @@ export function SongResults({ message, index, userId }) {
   const { currentSong, isPlaying, playSong, togglePlay, addToQueue, createPlaylist } = usePlayer()
   const toast = useToast()
   const [failed, setFailed] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const { songs, isDraft: draft, playlistName = '', saving, savedId } = message
   const name = playlistName.trim()
-  const backdrop = draft ? toTrack(songs[0]).image : null
+
+  if (!songs.length) return null
+
+  const shown = expanded ? songs : songs.slice(0, PREVIEW)
 
   const queueAll = () => {
     songs.forEach(addToQueue)
-    toast.success(`${summary(songs).split(' · ')[0]} added to queue`)
+    toast.success(`${count(songs.length)} added to queue`)
   }
 
-  const save = async (e) => {
-    e.preventDefault()
-    if (!name || !songs.length || saving) return
+  const save = async () => {
+    if (!name || saving) return
     setFailed(false)
     updateMessage(index, { saving: true })
     const created = await createPlaylist(userId, name, null, songs)
@@ -47,81 +52,39 @@ export function SongResults({ message, index, userId }) {
     setFailed(!created)
   }
 
-  if (!songs.length) return null
-
-  const actions = (
-    <>
-      <Button size="sm" variant="primary" icon={Play} onClick={() => playSong(songs[0], songs)}>Play all</Button>
-      <Button size="sm" variant="ghost" icon={ListPlus} onClick={queueAll}>Queue</Button>
-    </>
-  )
-
   return (
     <Surface level={1} className="sf-list-panel mt-3 overflow-hidden">
-      {draft ? (
-        <form onSubmit={save} className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 overflow-hidden border-b border-sf-border p-4">
-          {backdrop && (
-            <div aria-hidden="true" className="sf-wash pointer-events-none absolute inset-0 overflow-hidden">
-              <div
-                className="absolute inset-0 scale-125 bg-cover bg-center opacity-20 blur-3xl saturate-150"
-                style={{ backgroundImage: `url("${backdrop}")` }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-sf-surface-1/75 via-sf-surface-1/60 to-sf-surface-1/75" />
-            </div>
+      <div className="flex items-center gap-2.5 p-3 sm:gap-3.5 sm:p-3.5">
+        <Mosaic songs={songs} />
+        <div className="min-w-0 flex-1">
+          {draft ? (
+            <input
+              value={playlistName}
+              onChange={(e) => updateMessage(index, { playlistName: e.target.value })}
+              readOnly={!!savedId}
+              maxLength={80}
+              aria-label="Playlist name"
+              className="sf-inline-search-input sf-assistant-draft-input w-full min-w-0 truncate !px-0 !py-0 text-base font-bold text-sf-fg"
+            />
+          ) : (
+            <p className="truncate text-base font-bold text-sf-fg">Songs for you</p>
           )}
-          <div className="relative z-[1]">
-            <Mosaic songs={songs} />
-          </div>
-          <div className="relative z-[1] min-w-0 self-center">
-            <p className="sf-eyebrow flex items-center gap-1.5">
-              <ListMusic size={12} aria-hidden="true" className="text-sf-accent" />
-              <span>Playlist draft</span>
-            </p>
-            <div className="group/title relative mt-1 flex items-center gap-2">
-              <input
-                value={playlistName}
-                onChange={(e) => updateMessage(index, { playlistName: e.target.value })}
-                readOnly={!!savedId}
-                maxLength={80}
-                aria-label="Playlist name"
-                className="sf-inline-search-input sf-assistant-draft-input w-full min-w-0 truncate !px-0 !py-0.5 text-xl font-bold tracking-tight text-sf-fg"
-              />
-              {!savedId && (
-                <Pencil
-                  size={13}
-                  aria-hidden="true"
-                  className="shrink-0 text-sf-fg-subtle opacity-0 sf-transition group-hover/title:opacity-100 group-focus-within/title:opacity-0"
-                />
-              )}
-            </div>
-            <p className="mt-0.5 text-xs tabular-nums text-sf-fg-muted">{summary(songs)}</p>
-          </div>
-          <div className="relative z-[1] col-span-2 sm:col-span-1 sm:col-start-2">
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              {actions}
-              {savedId ? (
-                <p role="status" className="inline-flex items-center gap-1.5 rounded-full border border-sf-accent/25 bg-sf-accent-soft px-3 py-1 text-xs font-semibold text-sf-fg">
-                  <Check size={13} aria-hidden="true" className="text-sf-accent" /> Saved
-                  <Link to={`/playlist/${savedId}`} className={cn('ml-1 rounded text-sf-accent underline underline-offset-2 hover:opacity-80', FOCUS_RING)}>Open playlist</Link>
-                </p>
-              ) : (
-                <Button size="sm" type="submit" loading={saving} disabled={!name}>Save playlist</Button>
-              )}
-            </div>
-            {failed && <p role="alert" className="mt-2 text-xs text-sf-danger">Couldn’t save the playlist. Try again.</p>}
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sf-border bg-sf-surface-2/35 px-4 py-2.5">
-          <p className="flex items-center gap-1.5 text-xs font-semibold tabular-nums text-sf-fg-muted">
-            <ListMusic size={13} aria-hidden="true" className="text-sf-accent" />
-            <span>{summary(songs)}</span>
-          </p>
-          <div className="flex items-center gap-1.5">{actions}</div>
+          <p className="text-xs tabular-nums text-sf-fg-muted">{draft && 'Playlist · '}{summary(songs)}</p>
         </div>
-      )}
-      <div className="p-1.5">
-        {songs.map((s, i) => (
+        <IconButton icon={ListPlus} label="Add all to queue" title="Add all to queue" onClick={queueAll} />
+        <button
+          type="button"
+          aria-label="Play all"
+          title="Play all"
+          onClick={() => playSong(songs[0], songs)}
+          className={cn('grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-2 sf-transition hover:scale-105', FOCUS_RING)}
+        >
+          <Play size={17} fill="currentColor" aria-hidden="true" className="translate-x-px" />
+        </button>
+      </div>
+
+      <div className="border-t border-sf-border p-1.5">
+        {shown.map((s, i) => (
           <TrackRow
             key={s.id}
             index={i}
@@ -141,6 +104,25 @@ export function SongResults({ message, index, userId }) {
           />
         ))}
       </div>
+
+      {(draft || songs.length > PREVIEW) && (
+        <div className="flex min-h-12 items-center justify-between gap-2 border-t border-sf-border px-2">
+          {songs.length > PREVIEW ? (
+            <Button size="sm" variant="ghost" icon={ChevronDown} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={expanded ? '[&_svg]:rotate-180' : ''}>
+              {expanded ? 'Show less' : `Show all ${songs.length}`}
+            </Button>
+          ) : <span />}
+          {draft && (savedId ? (
+            <p role="status" className="flex items-center gap-1.5 pr-2 text-xs text-sf-fg-muted">
+              <Check size={13} aria-hidden="true" className="text-sf-accent" /> Saved
+              <Link to={`/playlist/${savedId}`} className={cn('rounded font-semibold text-sf-accent hover:underline', FOCUS_RING)}>Open</Link>
+            </p>
+          ) : (
+            <Button size="sm" variant="secondary" loading={saving} disabled={!name} onClick={save}>Save playlist</Button>
+          ))}
+        </div>
+      )}
+      {failed && <p role="alert" className="px-4 pb-3 text-xs text-sf-danger">Couldn’t save the playlist. Try again.</p>}
     </Surface>
   )
 }

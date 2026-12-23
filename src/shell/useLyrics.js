@@ -12,8 +12,14 @@ const cleanTrackName = (name) =>
 
 const firstArtist = (s) => String(s || '').split(/[,;&]|\band\b/i)[0].trim()
 
-const pick = (results) =>
-  results?.find((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics)) || results?.find((r) => r.syncedLyrics || r.plainLyrics) || results?.[0]
+/** Time-synced first, as long as it's the same cut of the song; plain lyrics otherwise. */
+const pick = (results, seconds = 0) =>
+  results?.find((r) => r.syncedLyrics && (!seconds || Math.abs(r.duration - seconds) <= 4)) ||
+  results?.find((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics)) ||
+  results?.[0]
+
+// Plain lyrics often carry the source site's title line, e.g. `... "Song" Lyrics]`.
+const isHeading = (text) => /(lyrics|के बोल)\s*\]?$/i.test(text.trim())
 
 function toLines(match) {
   if (!match || match.instrumental) return { instrumental: !!match?.instrumental, lines: [], synced: false }
@@ -23,7 +29,11 @@ function toLines(match) {
   }
   if (match.plainLyrics) {
     const parsed = parseLocalLyrics(match.plainLyrics)?.unsynced
-    if (parsed?.length) return { lines: parsed.map((l) => ({ time: 0, text: l.text || '' })), synced: false }
+    if (parsed?.length) {
+      const lines = parsed.map((l) => ({ time: 0, text: l.text || '' }))
+      if (isHeading(lines[0].text)) lines.shift()
+      return { lines, synced: false }
+    }
   }
   return { lines: [], synced: false }
 }
@@ -40,7 +50,7 @@ export async function fetchLyrics(song, customQuery) {
     results = await client.searchLyrics({ ...base, artist_name: firstArtist(artists) })
   }
   if (!results?.length) results = await client.searchLyrics({ query: title })
-  return toLines(pick(results))
+  return toLines(pick(results, dur))
 }
 
 /** Fetch lyrics from LRCLIB for a song; refetches when the song changes. */

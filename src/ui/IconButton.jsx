@@ -9,7 +9,7 @@ const ICON = { sm: 16, md: 20, lg: 24 }
  * `active` renders the pressed/toggled state (aria-pressed).
  */
 export const IconButton = forwardRef(function IconButton(
-  { icon: Icon, label, size = 'md', active, solid = false, className, type = 'button', ...rest },
+  { icon: Icon, label, size = 'md', iconSize, active, solid = false, className, type = 'button', ...rest },
   ref,
 ) {
   return (
@@ -22,7 +22,7 @@ export const IconButton = forwardRef(function IconButton(
       className={cn(
         // a caller-supplied `hidden` (e.g. 'hidden md:inline-flex') must win over the default display
         /(^|\s)hidden(\s|$)/.test(className || '') ? '' : 'inline-flex',
-        'shrink-0 items-center justify-center rounded-full cursor-pointer sf-transition active:scale-95',
+        'sf-icon-btn shrink-0 items-center justify-center rounded-full cursor-pointer sf-transition active:scale-95',
         'disabled:opacity-40 disabled:pointer-events-none',
         FOCUS_RING,
         SIZES[size],
@@ -35,7 +35,7 @@ export const IconButton = forwardRef(function IconButton(
       )}
       {...rest}
     >
-      <Icon size={ICON[size]} aria-hidden="true" />
+      <Icon size={iconSize || ICON[size]} aria-hidden="true" />
     </button>
   )
 })

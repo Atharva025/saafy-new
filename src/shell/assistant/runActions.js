@@ -72,7 +72,10 @@ export function AssistantActions({ userId }) {
     const index = messages.findIndex((m) => m.actions?.length && !m.done)
     if (index < 0) return
     const lastSongs = messages.slice(0, index + 1).findLast((m) => m.songs?.length)?.songs || []
-    const done = messages[index].actions.map((a) => (a.type === 'save_playlist' ? saveDraft(a, index) : perform(a, player, lastSongs))).filter(Boolean)
+    const done = messages[index].actions.map((a) => {
+      const result = a.type === 'save_playlist' ? saveDraft(a, index) : perform(a, player, lastSongs)
+      return result && { ...result, type: a.type }
+    }).filter(Boolean)
     updateMessage(index, { done })
 
     // The draft is saved only when the listener asked for it, in words or by voice.

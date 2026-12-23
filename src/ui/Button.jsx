@@ -30,7 +30,7 @@ export const Button = forwardRef(function Button(
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-full font-semibold select-none cursor-pointer sf-transition active:scale-[0.97]',
+        'sf-btn inline-flex items-center justify-center whitespace-nowrap rounded-full font-semibold select-none cursor-pointer sf-transition active:scale-[0.97]',
         'disabled:opacity-50 disabled:pointer-events-none',
         FOCUS_RING,
         VARIANTS[variant],

@@ -41,7 +41,7 @@ export function MediaCard({ image, title, subtitle, round = false, active = fals
                 onPlay()
               }}
               className={cn(
-                'absolute bottom-2 right-2 z-10 grid size-10 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-3 cursor-pointer hover:scale-105',
+                'absolute bottom-2 right-2 z-10 grid size-10 touch:size-11 place-items-center rounded-full bg-sf-primary text-sf-on-primary shadow-sf-3 cursor-pointer hover:scale-105',
                 'sf-transition',
                 active && playing
                   ? 'translate-y-0 opacity-100'

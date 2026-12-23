@@ -43,20 +43,20 @@ function Section({ id, title, children }) {
       <h2 id={id} className="sf-section-title mb-3">
         {title}
       </h2>
-      <Surface level={1} className="sf-settings-panel divide-y divide-sf-border px-5">{children}</Surface>
+      <Surface level={1} className="sf-settings-panel divide-y divide-sf-border px-5 phone:px-4">{children}</Surface>
     </section>
   )
 }
 
-/** One setting: text on the left, its control on the right (stacks on phones). */
-function Row({ title, description, children }) {
+/** One setting: text on the left, its control on the right. `wide` controls go underneath on phones. */
+function Row({ title, description, wide, children }) {
   return (
-    <div className="flex flex-col gap-x-6 gap-y-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className={cn('flex items-center justify-between gap-x-6 gap-y-3 py-4 phone:gap-x-4', wide && 'phone:flex-col phone:items-stretch')}>
       <div className="min-w-0">
         <p className="text-sm font-medium text-sf-fg">{title}</p>
         {description && <p className="mt-0.5 break-words text-sm text-sf-fg-muted">{description}</p>}
       </div>
-      {children && <div className="flex shrink-0 sm:w-56 sm:max-w-[45%] sm:justify-end">{children}</div>}
+      {children && <div className="flex shrink-0 justify-end md:w-56 md:max-w-[45%] land:w-56 land:max-w-[45%]">{children}</div>}
     </div>
   )
 }
@@ -178,21 +178,21 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <header className="sf-page-header mb-8">
+      <header className="sf-page-head sf-page-header mb-8 phone:mb-3">
         <p className="sf-eyebrow">Preferences</p>
         <h1 className="sf-page-title mt-1.5">Settings</h1>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
-        <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0">
+        <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 phone:hidden lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0">
           {NAV.map(([id, label, Icon]) => (
-            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => go(id)} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium sf-transition hover:bg-sf-surface-2 hover:text-sf-fg lg:rounded-sf-md lg:px-3', FOCUS_RING, section === id ? 'bg-sf-surface-3 text-sf-fg' : 'text-sf-fg-muted')}>
+            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => go(id)} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full px-3.5 py-2 touch:min-h-11 text-[13px] font-medium sf-transition hover:bg-sf-surface-2 hover:text-sf-fg lg:rounded-sf-md lg:px-3', FOCUS_RING, section === id ? 'bg-sf-surface-3 text-sf-fg' : 'text-sf-fg-muted')}>
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           ))}
         </nav>
 
-        <div className="flex min-w-0 max-w-2xl flex-col gap-10">
+        <div className="flex min-w-0 max-w-2xl flex-col gap-10 phone:gap-7">
           <Section id="account" title="Account">
             {user && account ? (
               <form onSubmit={saveProfile} className="space-y-5 py-5">
@@ -248,14 +248,14 @@ export default function SettingsPage() {
           </Section>
 
           <Section id="playback" title="Playback">
-            <Row title="Streaming quality" description="Lower quality uses less data.">
+            <Row wide title="Streaming quality" description="Lower quality uses less data.">
               <Field as="select" className="w-full" label="Streaming quality" hideLabel value={prefs.audioQuality} onChange={(e) => setPref({ audioQuality: e.target.value })}>
                 <option value="low">Low · 96 kbps</option>
                 <option value="medium">Medium · 128 kbps</option>
                 <option value="high">High · 320 kbps</option>
               </Field>
             </Row>
-            <Row title="Crossfade" description={crossfadeTime > 0 ? `Songs blend over ${crossfadeTime} seconds.` : 'Songs play back to back.'}>
+            <Row wide title="Crossfade" description={crossfadeTime > 0 ? `Songs blend over ${crossfadeTime} seconds.` : 'Songs play back to back.'}>
               <Slider label="Crossfade seconds" value={crossfadeTime || 0} min={0} max={12} step={1} onChange={setCrossfadeTime} valueText={crossfadeTime > 0 ? `${crossfadeTime} seconds` : 'Off'} />
             </Row>
             {PREMIUM.map(({ key, label, description }) => (
@@ -279,7 +279,7 @@ export default function SettingsPage() {
               </Row>
             )}
             {windowsApp && (
-              <Row title="Saafy for Windows" description="A separate app that keeps playing in the tray and works with your media keys.">
+              <Row wide title="Saafy for Windows" description="A separate app that keeps playing in the tray and works with your media keys.">
                 <Button variant="secondary" size="sm" icon={Download} onClick={() => downloadWindowsApp(windowsApp)}>Download for Windows</Button>
               </Row>
             )}

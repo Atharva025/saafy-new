@@ -64,7 +64,7 @@ const KINDS = {
 
 function ToastContainer({ toasts, removeToast }) {
     return (
-        <div aria-live="polite" className="sf-app pointer-events-none fixed left-1/2 top-5 z-[9999] flex w-max max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2">
+        <div aria-live="polite" className="sf-app pointer-events-none fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top,0px))] z-[9999] flex w-max max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2">
             {toasts.map(toast => (
                 <Toast key={toast.id} toast={toast} onClose={() => removeToast(toast.id)} />
             ))}

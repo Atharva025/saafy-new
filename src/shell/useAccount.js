@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { encryptedGetItem, encryptedSetItem } from '@/lib/encryption'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { useToast } from '@/context/ToastContext'
 
 /** Current signed-in user + sign-in/out actions (mirrors what the legacy HomePage does). */

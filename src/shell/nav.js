@@ -1,4 +1,4 @@
-import { Home, Library, Mic2, BarChart3, Settings, Scissors, Sparkles } from 'lucide-react'
+import { Home, Library, Mic2, BarChart3, Settings, Scissors, Sparkles, Search } from 'lucide-react'
 
 const BASE = ''
 
@@ -18,6 +18,12 @@ export const SECONDARY_NAV = [
   { to: `${BASE}/settings`, label: 'Settings', icon: Settings },
 ]
 
-// phone tab bar: the main pages, then Artists and Settings
-export const MOBILE_NAV = [...PRIMARY_NAV, ...SECONDARY_NAV.filter((n) => n.label === 'Artists' || n.label === 'Settings')]
+const at = (path) => PRIMARY_NAV.find((n) => n.to === path)
+export const SEARCH = { to: `${BASE}/search`, label: 'Search', icon: Search }
+
+/** Phone tab bar, and the top of the tablet rail. */
+export const TABS = [at('/'), SEARCH, at('/library'), at('/clips'), at('/assistant')].filter(Boolean)
+
+/** What the phone's top bar holds: the search field, the title of a tab, or a back button. */
+export const barFor = (pathname) => (pathname === SEARCH.to ? 'search' : TABS.some((t) => t.to === pathname) ? 'root' : 'detail')
 export { BASE }

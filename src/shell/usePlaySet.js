@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { usePlayer } from '@/context/PlayerContext'
+import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 
 /** Play / shuffle-play a list of songs through the existing player. */
 export function usePlaySet(songs) {

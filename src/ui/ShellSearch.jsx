@@ -25,7 +25,7 @@ export const ShellSearch = forwardRef(function ShellSearch({
       role="search"
       onSubmit={onSubmit}
       data-focused={focused || undefined}
-      className={cn('sf-search-shell relative min-w-0 flex-1 md:max-w-[34rem] lg:max-w-[38rem]', className)}
+      className={cn('sf-search-shell relative min-w-0 flex-1 lg:max-w-[38rem]', className)}
     >
       <label className="sf-search-chrome flex w-full cursor-text items-center gap-2.5 px-3.5 py-0">
         <Search
@@ -66,7 +66,7 @@ export const ShellSearch = forwardRef(function ShellSearch({
               onClick={onClear}
               aria-label="Clear search"
               className={cn(
-                'sf-search-clear grid size-8 place-items-center rounded-full text-sf-fg-muted sf-transition',
+                'sf-search-clear grid size-8 touch:size-10 touch:-mr-2 place-items-center rounded-full text-sf-fg-muted sf-transition',
                 'hover:bg-[color-mix(in_srgb,var(--sf-fg)_10%,transparent)] hover:text-sf-fg',
                 FOCUS_RING,
               )}
@@ -74,7 +74,7 @@ export const ShellSearch = forwardRef(function ShellSearch({
               <X size={15} strokeWidth={2.25} aria-hidden="true" />
             </button>
           ) : (
-            <kbd aria-hidden="true" className="sf-search-kbd hidden sm:inline">
+            <kbd aria-hidden="true" className="sf-search-kbd hidden sm:inline touch:!hidden">
               /
             </kbd>
           )}

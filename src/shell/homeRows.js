@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getSongSuggestions, searchSongs } from '@/lib/api'
+import { searchSongs } from '@/lib/api'
+import { buildRadio } from '@/lib/radio'
 import { isImitation } from '@/lib/isImitation'
 import { isAvoided } from '@/backend/preferences.js'
 import { topArtists } from './assistant/forYou'
@@ -71,9 +72,8 @@ export function useHomeRows(taste, history, liked) {
   useEffect(() => {
     if (!seedId) return undefined
     let alive = true
-    const heard = new Set([...history, ...liked].map((s) => s?.id))
-    getSongSuggestions(seedId, 30)
-      .then((r) => alive && setRows((x) => ({ ...x, because: { title: toTrack(seed.current).title, songs: tidy(r?.data || [], taste.avoid, heard) } })))
+    buildRadio(seed.current, { limit: 30, exclude: [...history, ...liked] })
+      .then((songs) => alive && setRows((x) => ({ ...x, because: { title: toTrack(seed.current).title, songs: tidy(songs, taste.avoid) } })))
       .catch(() => {})
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps

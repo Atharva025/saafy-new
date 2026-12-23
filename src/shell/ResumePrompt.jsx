@@ -47,7 +47,7 @@ export function ResumePrompt({ user, hidden }) {
   }
 
   return (
-    <div role="region" aria-label="Continue listening" className="sf-glass-strong fixed bottom-[calc(var(--sf-player-h,76px)+var(--sf-player-gap,12px)+0.75rem)] left-1/2 z-[1400] flex w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 items-center gap-3 rounded-sf-xl p-3 shadow-sf-3 max-md:bottom-[calc(var(--sf-player-h,76px)+4.5rem)]">
+    <div role="region" aria-label="Continue listening" className="sf-glass-strong fixed bottom-[calc(var(--sf-dock)+0.5rem)] left-1/2 z-[1400] flex w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 items-center gap-3 rounded-sf-xl p-3 shadow-sf-3">
       <Cover src={t.image} sizes="48px" alt="" className="size-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-sf-fg-subtle"><MonitorSmartphone size={12} aria-hidden="true" /> On your other device</p>
