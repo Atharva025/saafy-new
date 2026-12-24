@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import TastePicker from './TastePicker'
 import { readTaste } from './taste'
 import { syncTaste } from './tasteSync'
+import { syncFollowing } from './following'
 
-/** Keeps the taste profile in step with the account, and greets a new one with the setup. */
+/** Keeps the taste profile and the artists you follow in step with the account, and greets a new one with the setup. */
 export function TasteProfile({ userId }) {
   const [setup, setSetup] = useState(null)
 
-  useEffect(() => { syncTaste(userId) }, [userId])
+  useEffect(() => { syncTaste(userId); syncFollowing(userId) }, [userId])
 
   useEffect(() => {
     const open = () => setSetup(readTaste())

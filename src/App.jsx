@@ -38,6 +38,8 @@ const ShellSettings = lazy(() => import('@/shell/pages/SettingsPage'))
 const ShellStats = lazy(() => import('@/shell/pages/StatsPage'))
 const ShellPlaylist = lazy(() => import('@/shell/pages/PlaylistPage'))
 const ShellArtists = lazy(() => import('@/shell/pages/ArtistsPage'))
+const ShellReleases = lazy(() => import('@/shell/pages/ReleasesPage'))
+const ShellCharts = lazy(() => import('@/shell/pages/ChartsPage'))
 const ShellClips = lazy(() => import('@/shell/pages/ClipsPage'))
 const ShellAssistant = lazy(() => import('@/shell/pages/AssistantPage'))
 const ShellClip = lazy(() => import('@/shell/pages/ClipPage'))
@@ -4129,6 +4131,8 @@ function AppContent() {
               <Route path="search" element={<ShellSearch />} />
               <Route path="library" element={<ShellLibrary />} />
               <Route path="artists" element={<ShellArtists />} />
+              <Route path="releases" element={<ShellReleases />} />
+              <Route path="charts" element={<ShellCharts />} />
               <Route path="clips" element={<ShellClips />} />
               <Route path="assistant" element={<ShellAssistant />} />
               <Route path="clip/:id" element={<ShellClip />} />

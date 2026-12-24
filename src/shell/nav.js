@@ -1,4 +1,4 @@
-import { Home, Library, Mic2, BarChart3, Settings, Scissors, Sparkles, Search } from 'lucide-react'
+import { Home, Library, Mic2, BarChart3, Settings, Scissors, Sparkles, Search, Disc3, TrendingUp } from 'lucide-react'
 
 const BASE = ''
 
@@ -13,6 +13,8 @@ export const PRIMARY_NAV = [
 ]
 
 export const SECONDARY_NAV = [
+  { to: `${BASE}/releases`, label: 'New releases', short: 'New', icon: Disc3 },
+  { to: `${BASE}/charts`, label: 'Charts', icon: TrendingUp },
   { to: `${BASE}/artists`, label: 'Artists', icon: Mic2 },
   { to: `${BASE}/stats`, label: 'Stats', icon: BarChart3 },
   { to: `${BASE}/settings`, label: 'Settings', icon: Settings },

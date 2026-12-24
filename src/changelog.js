@@ -1,4 +1,4 @@
-import { Command, Download, LayoutGrid, PictureInPicture2, Radio, Scissors, Smartphone } from 'lucide-react'
+import { Command, Disc3, Download, LayoutGrid, PictureInPicture2, Radio, Scissors, Smartphone, TrendingUp } from 'lucide-react'
 
 /**
  * Release notes, newest first: what people read in "What's new". Written by hand, for listeners. Commit messages are
@@ -19,6 +19,29 @@ import { Command, Download, LayoutGrid, PictureInPicture2, Radio, Scissors, Smar
  * improved, fixed       One line each. For the Windows app only: { text, desktop: true }.
  */
 export const CHANGELOG = [
+  {
+    version: '1.3.0',
+    date: '2026-12-24',
+    title: 'Never miss new music',
+    summary: 'Follow the artists you love and hear what they release next. And see what everyone is playing, in your language.',
+    features: [
+      {
+        title: 'Follow artists, get their new releases',
+        body: 'Press Follow on any artist, and their new albums and singles appear on Home and on the New releases page. Saafy leaves out old songs that have only been repackaged.',
+        icon: Disc3,
+        art: 'releases',
+        cta: { label: 'Find artists to follow', to: '/releases' },
+      },
+      {
+        title: 'Charts in 14 languages',
+        body: 'The most popular songs right now, across India or in Hindi, Punjabi, Tamil, Telugu, Marathi and more.',
+        icon: TrendingUp,
+        cta: { label: 'See the charts', to: '/charts' },
+      },
+    ],
+    improved: ['The Artists page now shows everyone you follow at the top.'],
+    fixed: ['Pages for some artists, including Diljit Dosanjh and A.R. Rahman, now open.'],
+  },
   {
     version: '1.2.0',
     date: '2026-12-23',

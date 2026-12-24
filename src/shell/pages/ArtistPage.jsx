@@ -8,6 +8,8 @@ import { toTrack, coverOf } from '../track'
 import { MediaHero, MediaHeroSkeleton } from '../MediaHero'
 import { ErrorState } from '../ErrorState'
 import { usePlaySet } from '../usePlaySet'
+import { FollowButton } from '../FollowButton'
+import { lookUp } from '../artistLookup'
 import { BASE } from '../nav'
 
 // some biographies arrive with UTF-8 punctuation decoded as Windows-1252 ("â€™")
@@ -74,6 +76,14 @@ function About({ artist, sections }) {
   )
 }
 
+/** The source can't read some artists' details (Diljit Dosanjh's biography breaks it), but their songs still name them. */
+async function artistFromSongs(id, songs) {
+  const credit = songs.flatMap((s) => s.artists || []).find((a) => String(a.id) === id)
+  if (!credit) return null
+  const [found] = await lookUp([[plain(credit.name)]])
+  return String(found?.id) === id ? found : credit
+}
+
 const compact = (n) => new Intl.NumberFormat('en', { notation: 'compact' }).format(n)
 
 export default function ArtistPage() {
@@ -90,11 +100,11 @@ export default function ArtistPage() {
     setVisible(5)
     ;(async () => {
       try {
-        const [artistRes, songsRes] = await Promise.all([getArtist(id), getArtistSongs(id, 0, 'popularity', 'desc')])
-        if (cancelled) return
-        if (!artistRes?.success || !artistRes.data) return setState((s) => ({ ...s, loading: false, error: artistRes?.error || 'Artist not found' }))
-        const artist = artistRes.data
+        const [artistRes, songsRes] = await Promise.all([getArtist(id).catch(() => null), getArtistSongs(id, 0, 'popularity', 'desc')])
         const songs = songsRes?.data?.songs || songsRes?.data?.results || []
+        const artist = (artistRes?.success && artistRes.data) || await artistFromSongs(id, songs)
+        if (cancelled) return
+        if (!artist) return setState((s) => ({ ...s, loading: false, error: 'Check your connection and try again.' }))
         setState({ loading: false, error: null, artist, songs, albums: artist.topAlbums || [] })
         if (!artist.topAlbums?.length && artist.name) {
           const alb = await searchAlbums(artist.name, 0, 12)
@@ -134,7 +144,9 @@ export default function ArtistPage() {
         onPlay={playAll}
         onShuffle={shuffleAll}
         disabled={!songs.length}
-      />
+      >
+        <FollowButton artist={artist} size="lg" className="phone:w-full" />
+      </MediaHero>
 
       <section aria-label="Popular songs" className="py-5">
         <h2 className="sf-section-title mb-3">Popular</h2>

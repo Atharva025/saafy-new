@@ -1,4 +1,4 @@
-import { AudioLines, Disc3, Heart, House, Library, Mic2, Music2, Pause, Play, Scissors, Search, SkipBack, SkipForward } from 'lucide-react'
+import { AudioLines, Check, Disc3, Heart, House, Library, Mic2, Music2, Pause, Play, Scissors, Search, SkipBack, SkipForward } from 'lucide-react'
 import { cn } from '@/ui'
 
 // Small pictures for "What's new", drawn with the app's own tokens so they follow the theme.
@@ -120,7 +120,27 @@ function PhoneArt() {
   )
 }
 
-const ART = { mini: MiniArt, phone: PhoneArt, install: InstallArt, clip: ClipArt, palette: PaletteArt, design: DesignArt }
+function ReleasesArt() {
+  return (
+    <div className="flex flex-col items-center gap-5">
+      <div className="flex items-center gap-3 rounded-full border border-sf-border-strong bg-sf-surface-1 py-2 pl-2 pr-3 shadow-sf-2">
+        <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-sf-accent to-sf-accent/40 text-white"><Mic2 size={16} /></span>
+        <Bar className="h-2 w-20 bg-sf-fg/60" />
+        <span className="flex items-center gap-1 rounded-full bg-sf-primary px-2.5 py-1 text-[11px] font-semibold text-sf-on-primary"><Check size={11} strokeWidth={3} />Following</span>
+      </div>
+      <div className="flex gap-3">
+        {['from-sf-accent to-sf-accent/50', 'from-sf-accent/70 to-sf-accent/25', 'from-sf-accent/45 to-sf-accent/15'].map((tone) => (
+          <span key={tone} className="space-y-2">
+            <span className={cn('grid size-20 place-items-center rounded-sf-md bg-gradient-to-br text-white shadow-sf-2', tone)}><Disc3 size={26} /></span>
+            <Bar className="w-14" />
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const ART = { releases: ReleasesArt, mini: MiniArt, phone: PhoneArt, install: InstallArt, clip: ClipArt, palette: PaletteArt, design: DesignArt }
 
 export function WhatsNewArt({ name, icon: Icon }) {
   const Art = ART[name]

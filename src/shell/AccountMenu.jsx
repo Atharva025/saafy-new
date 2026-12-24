@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { BarChart3, ChevronRight, Download, Gift, LogOut, Mic, Mic2, Moon, Settings, Sun } from 'lucide-react'
+import { BarChart3, ChevronRight, Disc3, Download, Gift, LogOut, Mic, Mic2, Moon, Settings, Sun, TrendingUp } from 'lucide-react'
 import { Button, Modal, cn, FOCUS_RING } from '@/ui'
 import { useIsPhone } from '@/ui/touch'
 import { useTheme } from '@/context/ThemeContext'
@@ -53,6 +53,8 @@ export function AccountMenu({ open, onClose, onSignOut }) {
         )}
         {phone && (
           <>
+            <Row icon={Disc3} leads onClick={then(() => navigate('/releases'))}>New releases</Row>
+            <Row icon={TrendingUp} leads onClick={then(() => navigate('/charts'))}>Charts</Row>
             <Row icon={Mic2} leads onClick={then(() => navigate('/artists'))}>Artists</Row>
             <Row icon={BarChart3} leads onClick={then(() => navigate('/stats'))}>Your stats</Row>
           </>

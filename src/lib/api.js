@@ -604,6 +604,12 @@ export const getArtistSongs = async (artistId, page = 0, sortBy = 'popularity', 
     return data
 }
 
+/** What artists released in the last three months: { success, releases: { artistId: [release] } }. Ten artists at most. */
+export const getReleases = async (artistIds) => {
+    const response = await fetch(backendUrl(`/api/releases?artists=${artistIds.map(encodeURIComponent).join(',')}`))
+    return response.json()
+}
+
 /**
  * Get playlist by ID
  */

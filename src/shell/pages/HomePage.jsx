@@ -14,6 +14,9 @@ import { ErrorState } from '../ErrorState'
 import { toTrack } from '../track'
 import { LAST_UPDATED } from '@/updates'
 import { playlistCover } from '../playlistArt'
+import { useFollowing } from '../following'
+import { useNewReleases } from '../newReleases'
+import { ReleaseCard } from '../ReleaseCard'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -161,6 +164,7 @@ export default function HomePage() {
     return () => { alive = false }
   }, [attempt, taste.languages.join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const { releases } = useNewReleases(useFollowing())
   const rows = useHomeRows(taste, listeningHistory, likedSongs)
 
   const recent = useMemo(() => {
@@ -274,6 +278,12 @@ export default function HomePage() {
               onClick={() => navigate(`/playlist/${p._id}`)}
             />
           ))}
+        </Shelf>
+      )}
+
+      {releases.length > 0 && (
+        <Shelf title="New from artists you follow" action={<Button variant="ghost" size="sm" onClick={() => navigate('/releases')}>See all</Button>}>
+          {releases.slice(0, 14).map((r) => <ReleaseCard key={r.id} release={r} />)}
         </Shelf>
       )}
 

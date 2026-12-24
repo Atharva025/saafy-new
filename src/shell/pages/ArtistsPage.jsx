@@ -4,7 +4,9 @@ import { CloudOff, Play, Search, SearchX, X } from 'lucide-react'
 import { Button, Cover, Skeleton, EmptyState, cn, FOCUS_RING } from '@/ui'
 import { usePlayerCore as usePlayer } from '@/context/PlayerContext'
 import { searchArtists, getArtistSongs } from '@/lib/api'
-import { coverOf, toTrack } from '../track'
+import { toTrack } from '../track'
+import { lookUp, photoOf, unique } from '../artistLookup'
+import { useFollowing } from '../following'
 
 const GROUPS = {
   Bollywood: ['Arijit Singh', 'A.R. Rahman', 'Pritam', 'Atif Aslam', 'Jubin Nautiyal', 'Shreya Ghoshal', 'Anirudh Ravichander', 'KK'],
@@ -23,34 +25,7 @@ const MORE_GROUPS = {
 
 const FILTERS = ['All', ...Object.keys(GROUPS)]
 
-const plain = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-
-/** The source often ranks another entry first, so prefer the exact name. */
-function bestMatch(results = [], name) {
-  return results.find((a) => plain(a.name) === plain(name)) || results.find((a) => !/[,&]| and /i.test(a.name))
-}
-
-/** Best match for each name; names that fail to load are skipped. */
-async function lookUp(entries) {
-  const results = await Promise.allSettled(entries.map(([name]) => searchArtists(name, 0, 10)))
-  return results.flatMap((r, i) => {
-    const artist = r.status === 'fulfilled' ? bestMatch(r.value?.data?.results, entries[i][0]) : null
-    return artist ? [{ ...artist, group: entries[i][1] }] : []
-  })
-}
-
 const entriesOf = (groups) => Object.entries(groups).flatMap(([group, names]) => names.map((n) => [n, group]))
-
-const unique = (list) => {
-  const seen = new Set()
-  return list.filter((a) => !seen.has(a.id) && seen.add(a.id))
-}
-
-/** The source's stock camera/microphone pictures count as no photo. */
-const photoOf = (artist) => {
-  const src = coverOf(artist)
-  return src?.includes('artist-default') ? '' : src
-}
 
 function ArtistTile({ artist, onPlay }) {
   const name = toTrack({ name: artist.name }).title
@@ -97,6 +72,7 @@ function GridSkeleton() {
 }
 
 export default function ArtistsPage() {
+  const following = useFollowing()
   const { playSong, listeningHistory, likedSongs, currentSong } = usePlayer()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
@@ -199,6 +175,13 @@ export default function ArtistsPage() {
             </button>
           ))}
         </div>
+      )}
+
+      {!searching && filter === 'All' && following.length > 0 && (
+        <section aria-labelledby="followed-artists" className="sf-shelf mb-10">
+          <h2 id="followed-artists" className="sf-section-title mb-4">Following</h2>
+          <ArtistGrid artists={following} onPlay={play} />
+        </section>
       )}
 
       {!searching && filter === 'All' && yours.length > 0 && (

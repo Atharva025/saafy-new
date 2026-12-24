@@ -7,6 +7,8 @@ import { runAgent, cleanHistory, AgentError } from './agent.js'
 import { listener } from './listener.js'
 import { summarise } from './stats.js'
 import { cleanPreferences, MAX_NOTES } from './preferences.js'
+import { changeFollowing, cleanFollowing } from './following.js'
+import { findReleases, RELEASE_ID } from './releases.js'
 
 // Load .env manually to ensure environment variables are present
 try {
@@ -435,6 +437,16 @@ try {
 
 export const SaavnCache = mongoose.model('SaavnCache', saavnCacheSchema, 'saavncaches')
 
+// New releases per artist. Checking one artist takes about 20 catalogue requests, so the answer is kept for 6 hours.
+const artistReleasesSchema = new mongoose.Schema({
+  artistId: { type: String, required: true, unique: true },
+  releases: { type: mongoose.Schema.Types.Mixed, required: true },
+  createdAt: { type: Date, default: Date.now }
+})
+artistReleasesSchema.index({ createdAt: 1 }, { expireAfterSeconds: 6 * 60 * 60 })
+const ArtistReleases = mongoose.models.ArtistReleases || mongoose.model('ArtistReleases', artistReleasesSchema, 'artistreleases')
+const MAX_RELEASE_ARTISTS = 10
+
 // Body parser helper
 const MAX_BODY_BYTES = 8 * 1024 * 1024 // playlist covers are sent as base64
 async function readJsonBody(req) {
@@ -509,6 +521,7 @@ export async function viteBackendMiddleware(req, res, next) {
       !req.url.startsWith('/api/sessions') && 
       !req.url.startsWith('/api/analytics') &&
       !req.url.startsWith('/api/agent') &&
+      !req.url.startsWith('/api/releases') &&
       !req.url.startsWith('/api/saavn')) {
     return next()
   }
@@ -566,7 +579,8 @@ export async function viteBackendMiddleware(req, res, next) {
     'POST /api/users/forgot-password',
     'POST /api/users/reset-password',
     'GET /api/playlists/shared',
-    'GET /api/saavn/proxy'
+    'GET /api/saavn/proxy',
+    'GET /api/releases'
   ])
   let authUserId = null
   if (!PUBLIC_ROUTES.has(`${method} ${pathname}`)) {
@@ -625,6 +639,43 @@ export async function viteBackendMiddleware(req, res, next) {
       const preferences = typeof body.addNote === 'string' ? cleanPreferences({ ...merged, notes: [...merged.notes, body.addNote] }) : merged
       await User.updateOne({ _id: authUserId }, { $set: { 'settings.assistant': preferences } })
       return sendJson(res, { success: true, preferences })
+    }
+
+    // Artists you follow: GET, or POST { add: [{ id, name, image }], remove: [id] }
+    if (pathname === '/api/users/following' && (method === 'GET' || method === 'POST')) {
+      const account = await User.findById(authUserId, 'settings').lean()
+      if (!account) return sendJson(res, { success: false, error: 'User not found' }, 404)
+      let following = cleanFollowing(account.settings?.following)
+      if (method === 'POST') {
+        following = changeFollowing(following, await getJsonBody(req))
+        await User.updateOne({ _id: authUserId }, { $set: { 'settings.following': following } })
+      }
+      return sendJson(res, { success: true, following })
+    }
+
+    // New releases: GET /api/releases?artists=459320,468245
+    if (method === 'GET' && pathname === '/api/releases') {
+      const ids = [...new Set((url.searchParams.get('artists') || '').split(','))].filter((id) => RELEASE_ID.test(id)).slice(0, MAX_RELEASE_ARTISTS)
+      if (!ids.length) return sendJson(res, { success: false, error: 'No artists given' }, 400)
+      const saved = await ArtistReleases.find({ artistId: { $in: ids } }).lean()
+      const releases = Object.fromEntries(saved.map((s) => [s.artistId, s.releases]))
+      const missing = ids.filter((id) => !releases[id])
+      if (missing.length) {
+        const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim()
+        if (!(await rateLimiter(req, res, `releases:${ip}`, 20, 60))) {
+          return sendJson(res, { success: false, error: 'Too many requests. Wait a minute and try again.' }, 429)
+        }
+      }
+      await Promise.all(missing.map(async (artistId) => {
+        try {
+          releases[artistId] = await findReleases(artistId)
+          await ArtistReleases.updateOne({ artistId }, { $set: { releases: releases[artistId], createdAt: new Date() } }, { upsert: true })
+        } catch (err) {
+          console.error(`Releases for artist ${artistId} failed:`, err.message)
+        }
+      }))
+      if (!Object.keys(releases).length) return sendJson(res, { success: false, error: 'The music service did not answer' }, 502)
+      return sendJson(res, { success: true, releases })
     }
 
     // Saavn Proxy with Caching: GET /api/saavn/proxy
@@ -1100,8 +1151,11 @@ export async function viteBackendMiddleware(req, res, next) {
         return sendJson(res, { success: false, error: 'User not found' }, 404)
       }
 
-      // The app's settings sync must not wipe what the assistant saved.
-      if (settings !== undefined) user.settings = { ...settings, ...(user.settings?.assistant && { assistant: user.settings.assistant }) }
+      // The app's settings sync must not wipe what the assistant and the follow button saved.
+      if (settings !== undefined) {
+        const { assistant, following } = user.settings || {}
+        user.settings = { ...settings, ...(assistant && { assistant }), ...(following && { following }) }
+      }
       if (customEqPresets !== undefined) user.customEqPresets = customEqPresets
 
       await user.save()

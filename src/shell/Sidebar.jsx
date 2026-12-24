@@ -22,11 +22,11 @@ const railClass = ({ isActive }) =>
     isActive ? 'bg-sf-surface-3 text-sf-accent' : 'text-sf-fg-muted hover:text-sf-fg',
   )
 
-function RailItem({ item: { to, end, label, icon: Icon } }) {
+function RailItem({ item: { to, end, label, short, icon: Icon } }) {
   return (
-    <NavLink to={to} end={end} className={railClass}>
+    <NavLink to={to} end={end} aria-label={label} className={railClass}>
       <Icon size={22} aria-hidden="true" className="land:size-4.5" />
-      {label}
+      {short || label}
     </NavLink>
   )
 }
